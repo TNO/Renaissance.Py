@@ -6,7 +6,6 @@
 
 """AI: Base processor for Python-specific source refactoring recipes."""
 
-import ast
 import importlib
 from pathlib import Path
 from typing import cast
