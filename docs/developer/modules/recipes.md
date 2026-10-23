@@ -226,7 +226,6 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.
-- `Step`/`run_steps` is generic and can be reused by any recipe.
 
 ## Non-goals
 
