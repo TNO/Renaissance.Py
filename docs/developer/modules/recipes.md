@@ -267,7 +267,6 @@ See *Verified by test modules* in [Type parameter modernization](../../user/feat
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.
-- `Step`/`run_steps` is generic and can be reused by any recipe.
 
 ## Non-goals
 
