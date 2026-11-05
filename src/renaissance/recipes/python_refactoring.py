@@ -37,8 +37,8 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         """Prepare a refactoring processor for file, parsed with node_class (the RST backend by default)."""
         factory = PythonFactory(node_class)
         atu = factory.create(file)
-        super().__init__(atu, factory, in_memory=False)
-        self.pattern_factory = PythonPatternFactory(factory)
+        super().__init__(atu, factory, False)
+        self.pattern_factory = PythonPatternFactory(self.factory)
         self.black_list_pattern = ".git"
         self.white_list_pattern = ""
 
@@ -60,7 +60,7 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
             self.replace(replacement, match.nodes, False, False)
 
     @staticmethod
-    def process(class_name: str, file) -> None:
+    def process(class_name, file) -> None:
         """Return a subclass by name using importlib, like Java's Class.forName()."""
         snake = snake_case(class_name)
         module = importlib.import_module(f"renaissance.recipes.{snake}")
@@ -133,4 +133,4 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         return cast("Sequence[NodeT]", root.body)
 
     def run(self) -> None:
-        """Perform this recipe's refactoring; a no-op unless a subclass overrides it."""
+        """AI: Run this refactoring recipe. Subclasses override this to perform the refactoring."""
