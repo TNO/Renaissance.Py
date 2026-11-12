@@ -77,6 +77,12 @@ UNSAFE_RULES: dict[UnsafeReason, UnsafeRule] = {
     UnsafeReason.ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY: UnsafeRule(
         "origin module imports TypeVar/ParamSpec/TypeVarTuple inside an if/try block, e.g. under TYPE_CHECKING or per Python version",
     ),
+    UnsafeReason.NEW_NAME_NOT_FREE: UnsafeRule(
+        "name without its leading underscore is already used in the function or class, or is not a valid name",
+    ),
+    UnsafeReason.USE_NOT_RENAMEABLE: UnsafeRule(
+        "a use of it is written in a form the tool can't rewrite, e.g. an annotation split over concatenated strings",
+    ),
 }
 
 
