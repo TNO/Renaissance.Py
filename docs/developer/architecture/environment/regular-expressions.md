@@ -30,18 +30,18 @@ See the [`re` module documentation](https://docs.python.org/3/library/re.html) a
 
 ## Capabilities of `re`
 
-| Area                         | Support                                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Subject types                | `str` patterns on `str`; `bytes` patterns on bytes-like objects; the two cannot be mixed               |
-| Functions                    | `search`, `match`, `fullmatch`, `finditer`, `findall`, `split`, `sub`, `subn`, `escape`, `compile`     |
-| Match object                 | `group()`, `groups()`, `groupdict()`, `span(g)`, `start(g)`, `end(g)`, `lastgroup`, `expand(template)` |
-| Groups                       | Capturing `(...)`, named `(?P<name>...)`, non-capturing `(?:...)`, backreferences `\1` and `(?P=name)` |
-| Lookarounds                  | `(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`; lookbehind must be fixed-width                           |
-| Conditionals                 | `(?(id)...)`; see [Conditional patterns](#conditional-patterns)                                        |
-| Backtracking control (3.11+) | Atomic groups `(?>...)` and possessive quantifiers `*+`, `++`, `?+`                                    |
-| Flags                        | `IGNORECASE`, `MULTILINE`, `DOTALL`, `VERBOSE`, `ASCII`; inline `(?i)` or scoped `(?i:...)`            |
-| Replacement                  | Template string (`\1`, `\g<name>`, `\g<0>`) or a callable that receives the match object               |
-| Engine                       | Backtracking engine; recently used compiled patterns are cached                                        |
+| Area                         | Support                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Subject types                | `str` patterns on `str`; `bytes` patterns on bytes-like objects; the two cannot be mixed                 |
+| Functions                    | `search`, `prefixmatch`, `fullmatch`, `finditer`, `findall`, `split`, `sub`, `subn`, `escape`, `compile` |
+| Match object                 | `group()`, `groups()`, `groupdict()`, `span(g)`, `start(g)`, `end(g)`, `lastgroup`, `expand(template)`   |
+| Groups                       | Capturing `(...)`, named `(?P<name>...)`, non-capturing `(?:...)`, backreferences `\1` and `(?P=name)`   |
+| Lookarounds                  | `(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`; lookbehind must be fixed-width                             |
+| Conditionals                 | `(?(id)...)`; see [Conditional patterns](#conditional-patterns)                                          |
+| Backtracking control (3.11+) | Atomic groups `(?>...)` and possessive quantifiers `*+`, `++`, `?+`                                      |
+| Flags                        | `IGNORECASE`, `MULTILINE`, `DOTALL`, `VERBOSE`, `ASCII`; inline `(?i)` or scoped `(?i:...)`              |
+| Replacement                  | Template string (`\1`, `\g<name>`, `\g<0>`) or a callable that receives the match object                 |
+| Engine                       | Backtracking engine; recently used compiled patterns are cached                                          |
 
 Bytes-like objects include `bytes`, `bytearray`, `memoryview`, and `mmap`.
 
@@ -74,9 +74,9 @@ import re
 
 pattern = re.compile(r"(<)?(\w+@\w+(?:\.\w+)+)(?(1)>|$)")
 
-pattern.match("<user@host.com>")  # match: group 1 matched, so '>' is required
-pattern.match("user@host.com")  # match: group 1 did not match, so the end of the string is required
-pattern.match("<user@host.com")  # None: '<' without '>'
+pattern.prefixmatch("<user@host.com>")  # match: group 1 matched, so '>' is required
+pattern.prefixmatch("user@host.com")  # match: group 1 did not match, so the end of the string is required
+pattern.prefixmatch("<user@host.com")  # None: '<' without '>'
 ```
 
 A conditional accepts at most two branches. Group the alternatives of a branch to use more of them:

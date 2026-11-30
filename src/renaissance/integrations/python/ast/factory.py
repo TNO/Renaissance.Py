@@ -87,9 +87,9 @@ class PythonPattern:
             signature = _placeholder_name(node)
 
         if node.parser_kind in _PLACEHOLDER_PARSER_KINDS:
-            if _MATCH_ALL_RE.match(signature):
+            if _MATCH_ALL_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ALL
-            elif _MATCH_ONE_RE.match(signature):
+            elif _MATCH_ONE_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ONE
 
 

@@ -250,7 +250,7 @@ class ClangJsonASTNode(ASTNode[dict[str, Any], ClangJsonTranslationUnit]):
         # in a shell process compile the file_path with clang compiler
         try:
             # remove the compiler name if it is the first argument
-            if len(extra_args) > 0 and re.match(r".*(g\+\+|gcc|cl\.exe).*", extra_args[0]):
+            if len(extra_args) > 0 and re.prefixmatch(r".*(g\+\+|gcc|cl\.exe).*", extra_args[0]):
                 extra_args = extra_args[1:]
             # add clang compiler if it is not in the arguments
             if len(extra_args) == 0 or "clang" not in extra_args[0]:
@@ -361,7 +361,7 @@ class ClangJsonASTNode(ASTNode[dict[str, Any], ClangJsonTranslationUnit]):
             return 0
 
     def _is_statement_or_declaration(self):
-        return re.match("(?i).*(Stmt|Decl)", self.kind)
+        return re.prefixmatch("(?i).*(Stmt|Decl)", self.kind)
         return self.semantic_kind in {SemanticKind.STATEMENT, SemanticKind.DECLARATION, SemanticKind.DEFINITION}
 
     # TODO: can @property work here given matches_kind takes a required node argument?

@@ -271,7 +271,7 @@ class CPPPatternFactory(CPatternFactory):
 
     def create_constructor_call(self, pattern: str):
         """AI: Create an AST node for a C++ constructor call matching the given pattern."""
-        class_and_args = re.match(R"([$\w]+)\(([^)]+)\)", pattern.replace(" ", ""))
+        class_and_args = re.prefixmatch(R"([$\w]+)\(([^)]+)\)", pattern.replace(" ", ""))
         if class_and_args:
             class_name = class_and_args.group(1)
             args = class_and_args.group(2).split(",")

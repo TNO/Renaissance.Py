@@ -160,7 +160,7 @@ class ASTNode[NodeT, TranslationUnitT](ABC):
         parent = self.parent
         if not parent:
             return None
-        if pattern.match(parent.kind):
+        if pattern.prefixmatch(parent.kind):
             return parent
         return parent.get_ancestor(pattern)
 
