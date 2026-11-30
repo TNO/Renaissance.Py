@@ -15,6 +15,7 @@ from pathlib import Path
 lazy from types import ModuleType
 
 import pytest
+from hamcrest import assert_that, empty, equal_to, has_items
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -65,37 +66,37 @@ def _pairs(source_root: Path) -> list[tuple[str, str]]:
 def test_import_of_a_lower_layer_is_allowed(source_root: Path) -> None:
     """Assert a parser binding may import the core."""
     _write(source_root, "bindings/parser.py", "from core.node import Node\n")
-    assert _pairs(source_root) == []  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), empty())
 
 
 def test_import_of_a_higher_layer_is_reported(source_root: Path) -> None:
     """Assert the core may not import a parser binding."""
     _write(source_root, "core/node.py", "from bindings.parser import Parser\n")
-    assert _pairs(source_root) == [("core.node", "bindings.parser")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), equal_to([("core.node", "bindings.parser")]))
 
 
 def test_relative_import_is_resolved_before_it_is_judged(source_root: Path) -> None:
     """Assert a relative import that leaves the layer is resolved to its absolute module and reported."""
     _write(source_root, "core/deep/node.py", "from ...bindings.parser import Parser\n")
-    assert _pairs(source_root) == [("core.deep.node", "bindings.parser")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), equal_to([("core.deep.node", "bindings.parser")]))
 
 
 def test_import_inside_a_function_is_reported(source_root: Path) -> None:
     """Assert a deferred import does not escape the check."""
     _write(source_root, "core/node.py", "def build():\n    from bindings.parser import Parser\n    return Parser\n")
-    assert _pairs(source_root) == [("core.node", "bindings.parser")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), equal_to([("core.node", "bindings.parser")]))
 
 
 def test_lazy_import_is_reported(source_root: Path) -> None:
     """Assert a lazy import, which only loads its module on first use, does not escape the check."""
     _write(source_root, "core/node.py", "lazy from bindings.parser import Parser\nlazy import bindings.lexer\n")
-    assert _pairs(source_root) == [("core.node", "bindings.parser"), ("core.node", "bindings.lexer")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), equal_to([("core.node", "bindings.parser"), ("core.node", "bindings.lexer")]))
 
 
 def test_same_layer_and_external_imports_are_ignored(source_root: Path) -> None:
     """Assert imports within a layer, and imports of packages no layer owns, are not violations."""
     _write(source_root, "core/node.py", "import json\n\nfrom core.text import Text\nfrom clang.cindex import Cursor\n")
-    assert _pairs(source_root) == []  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(_pairs(source_root), empty())
 
 
 def test_allowlisted_violation_does_not_fail_the_check(source_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -105,7 +106,7 @@ def test_allowlisted_violation_does_not_fail_the_check(source_root: Path, monkey
     monkeypatch.setattr(check_layering, "ALLOWLIST", (exemption,))
     monkeypatch.setattr(check_layering, "SOURCE_ROOT", source_root)
     monkeypatch.setattr(check_layering, "ROOT", source_root)
-    assert check_layering.main([]) == check_layering.EXIT_OK  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(check_layering.main([]), equal_to(check_layering.EXIT_OK))
 
 
 def test_stale_allowlist_entry_fails_the_check(source_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,7 +115,7 @@ def test_stale_allowlist_entry_fails_the_check(source_root: Path, monkeypatch: p
     monkeypatch.setattr(check_layering, "ALLOWLIST", (exemption,))
     monkeypatch.setattr(check_layering, "SOURCE_ROOT", source_root)
     monkeypatch.setattr(check_layering, "ROOT", source_root)
-    assert check_layering.main([]) == check_layering.EXIT_VIOLATIONS  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(check_layering.main([]), equal_to(check_layering.EXIT_VIOLATIONS))
 
 
 def test_violation_outside_the_allowlist_fails_the_check(source_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -122,11 +123,11 @@ def test_violation_outside_the_allowlist_fails_the_check(source_root: Path, monk
     _write(source_root, "core/node.py", "from bindings.parser import Parser\n")
     monkeypatch.setattr(check_layering, "SOURCE_ROOT", source_root)
     monkeypatch.setattr(check_layering, "ROOT", source_root)
-    assert check_layering.main(["--check"]) == check_layering.EXIT_VIOLATIONS  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(check_layering.main(["--check"]), equal_to(check_layering.EXIT_VIOLATIONS))
 
 
 def test_the_known_violations_of_the_source_tree_are_found() -> None:
     """Assert the core-to-binding imports that the allowlist describes are the ones the tool reports."""
-    found = {(violation.module, violation.imported) for violation in check_layering.find_violations(ROOT / "src")}
+    found = [(violation.module, violation.imported) for violation in check_layering.find_violations(ROOT / "src")]
     known = {(exemption.module, exemption.imported) for exemption in check_layering.ALLOWLIST}
-    assert known <= found  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert_that(found, has_items(*known))
