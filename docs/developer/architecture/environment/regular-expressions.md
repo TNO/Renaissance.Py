@@ -224,7 +224,7 @@ m.span("w"), m.span("r1"), m.span("r2")  # (4, 7), (8, 11), (12, 15)
 
 ### Text and encoding
 
-- Prefer `str`. UTF-8 is the default encoding, so `open(path)` needs no `encoding` argument.
+- Prefer `str`. Omit `encoding` for the default UTF-8 encoding; provide it only for a different encoding.
 - Use `bytes` patterns only for byte offsets, `mmap`, or binary data, and only on UTF-8 input with ASCII patterns.
 - Preserve line endings when rewriting files by opening them with `newline=""`,
   and handle a byte order mark explicitly, for example with the `utf-8-sig` encoding.
