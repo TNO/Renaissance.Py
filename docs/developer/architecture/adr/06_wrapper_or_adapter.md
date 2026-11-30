@@ -14,18 +14,17 @@ Date: 2026-02-25
 
 Authors:
 
-- jinmin.hu@capgemini.com
-- huub.joosten@capgemini.com
-- luna.li@capgemini.com
-- paul.nelissen@esi.nl
-- pierre.vandelaar@tno.nl
+- <jinmin.hu@capgemini.com>
+- <huub.joosten@capgemini.com>
+- <luna.li@capgemini.com>
+- <paul.nelissen@esi.nl>
+- <pierre.vandelaar@tno.nl>
 
 ## Table of contents
 
 - [Context](#context)
 - [Decision](#decision)
 - [Implementation notes](#implementation-notes)
-
 - [Rationale](#rationale)
 - [Consequences](#consequences)
 - [Alternatives considered](#alternatives-considered)

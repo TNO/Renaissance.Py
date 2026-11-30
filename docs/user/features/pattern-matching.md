@@ -92,8 +92,8 @@ In other words, no illegal `match` pattern exists.
 
 1. Match functionality
 
-    1. Elementary matching - "symbols with symbols" - representations of  integers, characters, etc.
-    1. Basic matching - "code with code" - with(out) comment, with white spaces - note: python is sensitive for  indentation
+    1. Elementary matching - "symbols with symbols" - representations of integers, characters, etc.
+    1. Basic matching - "code with code" - with(out) comment, with white spaces - note: python is sensitive for indentation
     1. Single placeholder - "pattern with code" - pattern has only one instance of a single placeholder
     1. Multi placeholder - "pattern with code" - pattern has only one instance of a multi placeholder
     1. different placeholders - "pattern with code" with different placeholders (each placeholder occurs only once & only single assignment)
