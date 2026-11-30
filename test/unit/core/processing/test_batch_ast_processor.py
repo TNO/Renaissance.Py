@@ -15,7 +15,7 @@ from pytest_mock import MockerFixture
 import renaissance.core.processing.batch_ast_processor as bap
 from renaissance.core.model import ASTFactory, SemanticKind
 from renaissance.core.processing import ASTProcessor, BatchASTProcessor
-from renaissance.integrations.clang import ClangASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode
 from renaissance.recipes import CleanupRefactoring
 
 

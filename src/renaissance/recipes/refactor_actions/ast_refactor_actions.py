@@ -17,7 +17,7 @@ from renaissance.core.processing import ASTProcessor
 # TODO(FrancescoPezzella): Replace with a lazy import in Python 3.15.
 #  https://github.com/TNO/Renaissance.Py/issues/275
 if TYPE_CHECKING:
-    from renaissance.integrations.clang.c_pattern_factory import CPPPatternFactory
+    from renaissance.parser_bindings.clang.libclang import CPPPatternFactory
 
 
 def _kind_predicate(kind):

@@ -164,8 +164,8 @@ the two sides can silently disagree, producing incorrect or corrupted output.
 * `src/renaissance/parser_bindings/python/libcst/cst_node.py` - the CST adapter, which converts libcst's line/column
   positions to byte offsets itself.
 * `src/renaissance/parser_bindings/tree_sitter/lst.py` - the tree-sitter adapter.
-* `src/renaissance/integrations/clang/clang_ast_node.py` and
-  `src/renaissance/integrations/clang/clang_json_ast_node.py` - the clang adapters.
+* `src/renaissance/parser_bindings/clang/libclang/clang_ast_node.py` and
+  `src/renaissance/parser_bindings/clang/json_ast/clang_json_ast_node.py` - the clang adapters.
 
 ## Notes
 

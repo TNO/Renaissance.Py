@@ -9,8 +9,8 @@
 from itertools import product
 
 from renaissance.core.model import ASTFactory
-from renaissance.integrations.clang import ClangASTNode
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode
 
 
 class Factories:

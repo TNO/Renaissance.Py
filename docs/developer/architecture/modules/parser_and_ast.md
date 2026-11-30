@@ -18,8 +18,8 @@ A parser integration adapts an external syntax tree to the structural node
 contract used by Renaissance. The integration belongs in its own directory:
 
 ```text
-src/renaissance/integrations/<parser>/
-test/<parser-or-language>/
+src/renaissance/parser_bindings/<parser>/
+test/unit/parser_bindings/<parser>/
 ```
 
 Keep parser-specific code inside that directory. Generic matching, traversal,

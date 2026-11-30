@@ -33,8 +33,7 @@ from pytest_bdd import given, parsers, scenario, then, when
 from renaissance.core.match import match_pattern
 from renaissance.core.model import ASTFactory, find_nodes
 from renaissance.core.rewrite import ASTRewriter
-from renaissance.integrations.clang import ClangASTNode, CPPPatternFactory
-from renaissance.integrations.clang.predicates import is_clang_compound_statement
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPPPatternFactory, is_clang_compound_statement
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.parser_bindings.python.ast.factory import PythonFactory, PythonPatternFactory
 

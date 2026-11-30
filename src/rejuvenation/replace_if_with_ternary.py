@@ -11,7 +11,7 @@
 from renaissance.core.match import find_all
 from renaissance.core.model import ASTFactory
 from renaissance.core.rewrite import ASTRewriter
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 
 example_code = """
         int a = 1;

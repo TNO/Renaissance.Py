@@ -12,8 +12,8 @@ from more_itertools import last
 
 from renaissance.core.match import MatchFinder
 from renaissance.core.model import ASTFactory, SemanticKind, find_nodes
-from renaissance.integrations.clang import CPatternFactory
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import CPatternFactory
 
 
 class TestClangJsonMatchFinder:

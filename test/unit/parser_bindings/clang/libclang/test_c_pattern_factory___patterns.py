@@ -10,9 +10,9 @@ import pytest
 from hamcrest import assert_that, contains_string, greater_than_or_equal_to, is_, less_than_or_equal_to, not_, not_none
 
 from renaissance.core.model import ASTShower, SemanticKind, find_nodes
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
-from renaissance.integrations.clang.c_pattern_factory import derive_header_text
-from renaissance.integrations.clang.predicates import is_clang_compound_statement, is_clang_declaration_reference
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang.c_pattern_factory import derive_header_text
+from renaissance.parser_bindings.clang.libclang.predicates import is_clang_compound_statement, is_clang_declaration_reference
 from test.unit.shared.factories import Factories
 
 

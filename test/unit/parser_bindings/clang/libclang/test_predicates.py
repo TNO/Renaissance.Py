@@ -7,7 +7,7 @@
 """Tests for the Clang AST node kind predicate helpers."""
 
 from renaissance.core.model import SemanticKind
-from renaissance.integrations.clang.predicates import (
+from renaissance.parser_bindings.clang.libclang.predicates import (
     is_clang_compound_statement,
     is_clang_constructor,
     is_clang_declaration_reference,

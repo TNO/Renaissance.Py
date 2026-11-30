@@ -158,6 +158,8 @@ nav:
           - Processing: user/core/processing/processing.md
 
       - Parser bindings:
+          - Clang JSON AST: user/parser_bindings/clang/json_ast/json_ast.md
+          - Clang libclang: user/parser_bindings/clang/libclang/libclang.md
           - Project scanners: user/parser_bindings/project/project.md
           - Python ast: user/parser_bindings/python/ast/ast.md
           - Python libcst: user/parser_bindings/python/libcst/libcst.md
@@ -268,6 +270,16 @@ nav:
               - recipe_ast_processor: developer/core/processing/recipe_ast_processor.md
 
       - Parser bindings:
+          - Clang JSON AST:
+              - clang_json_ast_node: developer/parser_bindings/clang/json_ast/clang_json_ast_node.md
+          - Clang libclang:
+              - c_pattern_factory: developer/parser_bindings/clang/libclang/c_pattern_factory.md
+              - clang_adapter: developer/parser_bindings/clang/libclang/clang_adapter.md
+              - clang_ast_node: developer/parser_bindings/clang/libclang/clang_ast_node.md
+              - clang_compilation_database: developer/parser_bindings/clang/libclang/clang_compilation_database.md
+              - cpp_utils: developer/parser_bindings/clang/libclang/cpp_utils.md
+              - kinds: developer/parser_bindings/clang/libclang/kinds.md
+              - predicates: developer/parser_bindings/clang/libclang/predicates.md
           - Project scanners:
               - project_scanner: developer/parser_bindings/project/project_scanner.md
           - Python ast:

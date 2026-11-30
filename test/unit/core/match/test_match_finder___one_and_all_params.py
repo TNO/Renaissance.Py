@@ -12,7 +12,7 @@ from hamcrest import assert_that, has_length, is_
 
 from renaissance.core.match import MatchFinder, find_in_list
 from renaissance.core.model import ASTFactory
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 
 code = """
 int one(int a);

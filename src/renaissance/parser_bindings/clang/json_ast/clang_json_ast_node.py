@@ -24,9 +24,9 @@ from typing import Any, Self, override
 
 from renaissance.core.model import ASTNode, ASTReference, SemanticKind
 from renaissance.core.pattern import PatternKind
-from renaissance.integrations.clang.cpp_utils import CPPUtils, matches_node_kind
-from renaissance.integrations.clang.kinds import CLANG_KIND_MAP
-from renaissance.integrations.clang.predicates import (
+from renaissance.parser_bindings.clang.libclang.cpp_utils import CPPUtils, matches_node_kind
+from renaissance.parser_bindings.clang.libclang.kinds import CLANG_KIND_MAP
+from renaissance.parser_bindings.clang.libclang.predicates import (
     is_clang_declaration_reference,
     is_clang_kind,
 )

@@ -9,7 +9,7 @@
 import clang
 
 from renaissance.core.model import ASTShower
-from renaissance.integrations.clang.clang_adapter import ClangAdapter
+from renaissance.parser_bindings.clang.libclang import ClangAdapter
 
 adapter = ClangAdapter(clang.__file__.replace("__init__.py", "native"))
 lst = adapter.parse("features/targets/cpp_example.cpp")

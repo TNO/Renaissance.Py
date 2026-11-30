@@ -31,8 +31,8 @@ from rejuvenation.remove_unused_variable import (
 )
 from rejuvenation.replace_if_with_ternary import replace_if_with_ternary
 from renaissance.core.model import ASTFactory, ASTNode
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 from test.unit.shared.factories import Factories
 
 

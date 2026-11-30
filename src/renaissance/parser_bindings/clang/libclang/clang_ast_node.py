@@ -19,9 +19,9 @@ from clang.cindex import TranslationUnit as ClangCindexTranslationUnit
 
 from renaissance.core.model import ASTFinder, ASTNode, ASTReference, SemanticKind
 from renaissance.core.pattern import PatternKind
-from renaissance.integrations.clang.cpp_utils import matches_node_kind
-from renaissance.integrations.clang.kinds import CLANG_KIND_MAP
-from renaissance.integrations.clang.predicates import is_clang_compound_statement, is_clang_macro_definition
+from renaissance.parser_bindings.clang.libclang.cpp_utils import matches_node_kind
+from renaissance.parser_bindings.clang.libclang.kinds import CLANG_KIND_MAP
+from renaissance.parser_bindings.clang.libclang.predicates import is_clang_compound_statement, is_clang_macro_definition
 from renaissance.parser_bindings.shared import equal_in_children, equal_in_properties
 
 EMPTY_DICT = {}

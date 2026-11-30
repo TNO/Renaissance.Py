@@ -4,4 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""AI: Tests for the C/C++ (clang-based) parser integration."""
+"""Tests of the parser bindings for C and C++ source code."""

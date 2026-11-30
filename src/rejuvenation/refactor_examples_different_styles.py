@@ -11,8 +11,7 @@
 from renaissance.core.match import find_all, match_pattern
 from renaissance.core.model import ASTFactory, ASTFinder, ASTShower, find_nodes
 from renaissance.core.rewrite import ASTRewriter
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
-from renaissance.integrations.clang.predicates import is_clang_type_reference
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory, is_clang_type_reference
 
 example_code = """
     typedef int fancy_new;

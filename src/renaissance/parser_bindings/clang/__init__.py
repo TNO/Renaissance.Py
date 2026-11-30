@@ -4,4 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests of the clang adapter, which builds lossless syntax tree (LST) nodes, and of matching these nodes."""
+"""Parser bindings for C and C++ source code: libclang and the JSON AST dump of clang."""

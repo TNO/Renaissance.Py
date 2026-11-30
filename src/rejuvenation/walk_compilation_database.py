@@ -13,8 +13,8 @@ from pathlib import Path
 import targets
 from renaissance.core.model import ASTShower, SemanticKind
 from renaissance.core.processing import ASTProcessor
-from renaissance.integrations.clang import ClangASTNode, CompilationDatabase
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CompilationDatabase
 
 
 def main(args) -> None:

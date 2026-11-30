@@ -12,7 +12,7 @@ from pytest_mock import MockerFixture
 from renaissance.core.match import PatternMatch
 from renaissance.core.model import ASTFactory
 from renaissance.core.processing import ASTProcessor
-from renaissance.integrations.clang import ClangASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode
 
 
 class TestAstProcessor:

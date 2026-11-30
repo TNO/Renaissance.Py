@@ -10,7 +10,7 @@ from hamcrest import assert_that, has_length, is_
 
 from renaissance.core.match import MatchFinder
 from renaissance.core.model import ASTFactory, SemanticKind, find_nodes
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 
 
 class TestClangMatchFinder:

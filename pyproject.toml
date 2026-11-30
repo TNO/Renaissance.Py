@@ -429,6 +429,23 @@ mirror = "test/unit/parser_bindings/python/libcst/test_{path}.py"
 aspects = "instead"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/parser_bindings/clang/libclang"
+units = "modules"
+mirror = "test/unit/parser_bindings/clang/libclang/test_{path}.py"
+aspects = "instead"
+exempt = [
+  "clang_compilation_database", # no unit tests of its own yet
+  "cpp_utils",                  # tested through the nodes and the patterns
+  "kinds",                      # tested through the semantic kinds of the nodes
+]
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/parser_bindings/clang/json_ast"
+units = "modules"
+mirror = "test/unit/parser_bindings/clang/json_ast/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/parser_bindings"
 units = "packages"
 mirror = "docs/developer/parser_bindings/{path}/"
@@ -464,11 +481,23 @@ mirror = "docs/developer/parser_bindings/python/libcst/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/parser_bindings/clang/libclang"
+units = "modules"
+mirror = "docs/developer/parser_bindings/clang/libclang/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/parser_bindings/clang/json_ast"
+units = "modules"
+mirror = "docs/developer/parser_bindings/clang/json_ast/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/parser_bindings"
 units = "packages"
 mirror = "docs/user/parser_bindings/{path}/{name}.md"
 aspects = "beside"
-exempt = [ "python" ]  # A grouping package, without pages.
+exempt = [ "clang", "python" ]  # Grouping packages, without pages.
 
 # Every repository path named in the documentation, in comments and docstrings, and in feature files exists; checked by
 # tools/check_references.py. `exclude` lists the files that are not read; `known_issues` and `stale` list the paths that are
@@ -522,8 +551,7 @@ layers = [
   # recipes
   "renaissance.recipes : rejuvenation : test.recipes : test.examples : test.unit.recipes",
   # parser_bindings
-  """renaissance.integrations : renaissance.parser_bindings
-    : test.c_cpp : test.lst : test.unit.parser_bindings : test.unit.shared.factories""",
+  "renaissance.parser_bindings : test.unit.parser_bindings : test.unit.shared.factories",
   # core.processing
   "renaissance.core.processing : test.unit.core.processing",
   # core.rewrite
@@ -539,25 +567,25 @@ layers = [
 ]
 ignore_imports = [
   # Unit tests of the core that parse real code instead of using test doubles.
-  "test.unit.core.processing.test_ast_processor___find_match -> renaissance.integrations.clang",
-  "test.unit.core.processing.test_batch_ast_processor -> renaissance.integrations.clang",
-  "test.unit.core.processing.test_recipe_ast_processor -> renaissance.integrations.clang",
+  "test.unit.core.processing.test_ast_processor___find_match -> renaissance.parser_bindings.clang.libclang",
+  "test.unit.core.processing.test_batch_ast_processor -> renaissance.parser_bindings.clang.libclang",
+  "test.unit.core.processing.test_recipe_ast_processor -> renaissance.parser_bindings.clang.libclang",
   "test.unit.core.processing.test_ast_processor___semantic_kind -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.processing.test_ast_processor___semantic_kind -> renaissance.parser_bindings.python.ast",
-  "test.unit.core.rewrite.test_ast_rewriter___composition -> renaissance.integrations.clang",
+  "test.unit.core.rewrite.test_ast_rewriter___composition -> renaissance.parser_bindings.clang.libclang",
   "test.unit.core.rewrite.test_ast_rewriter___composition -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.rewrite.test_ast_rewriter___composition -> renaissance.parser_bindings.python.ast",
   "test.unit.core.rewrite.test_ast_rewriter___composition -> test.unit.shared.factories",
-  "test.unit.core.rewrite.test_ast_rewriter___remove_replace_insert -> renaissance.integrations.clang",
+  "test.unit.core.rewrite.test_ast_rewriter___remove_replace_insert -> renaissance.parser_bindings.clang.libclang",
   "test.unit.core.rewrite.test_ast_rewriter___remove_replace_insert -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.rewrite.test_ast_rewriter___remove_replace_insert -> renaissance.parser_bindings.python.ast",
   "test.unit.core.rewrite.test_ast_rewriter___remove_replace_insert -> test.unit.shared.factories",
   "test.unit.core.rewrite.test_ast_rewriter___semantics -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.rewrite.test_ast_rewriter___semantics -> renaissance.parser_bindings.python.ast",
-  "test.unit.core.match.test_match_finder___one_and_all_params -> renaissance.integrations.clang",
+  "test.unit.core.match.test_match_finder___one_and_all_params -> renaissance.parser_bindings.clang.libclang",
   "test.unit.core.match.test_match_finder___multi_assignments -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.match.test_match_finder___multi_assignments -> renaissance.parser_bindings.python.ast",
-  "test.unit.core.match.test_match_finder___match_tree -> renaissance.integrations.clang",
+  "test.unit.core.match.test_match_finder___match_tree -> renaissance.parser_bindings.clang.libclang",
   "test.unit.core.match.test_match_finder___match_tree -> renaissance.parser_bindings.python.ast.factory",
   "test.unit.core.match.test_match_finder___match_tree -> renaissance.parser_bindings.python.ast",
   "test.unit.core.match.test_match_finder___pattern_match -> renaissance.parser_bindings.python.ast.factory",
@@ -581,18 +609,23 @@ layers = [ "match : model : navigate : pattern : processing : rewrite" ]
 exhaustive = true
 broken_contract_guidance = "Add the new core sub-package here, and to its place in the order of the layers contract."
 
+# As above, for the parser bindings: a new binding cannot escape the contracts that keep the bindings independent.
+[[tool.importlinter.contracts]]
+id = "bindings-exhaustive"
+name = "Every parser binding is a sub-package of the parser_bindings layer"
+type = "layers"
+containers = [ "renaissance.parser_bindings" ]
+layers = [ "clang : project : python : shared : tree_sitter" ]
+exhaustive = true
+broken_contract_guidance = """\
+  Add the new parser binding here, with a contract that keeps it independent of the other bindings.\
+  """
+
 [[tool.importlinter.contracts]]
 id = "bindings-use-model-pattern-matching"
 name = "Parser bindings use only core.model, core.pattern and core.match"
 type = "forbidden"
-source_modules = [
-  "renaissance.integrations",
-  "renaissance.parser_bindings",
-  "test.c_cpp",
-  "test.lst",
-  "test.unit.parser_bindings",
-  "test.unit.shared.factories",
-]
+source_modules = [ "renaissance.parser_bindings", "test.unit.parser_bindings", "test.unit.shared.factories" ]
 forbidden_modules = [
   "renaissance.core.processing",
   "renaissance.core.rewrite",
@@ -615,14 +648,7 @@ source_modules = [
   "test.examples",
   "test.unit.recipes",
 ]
-forbidden_modules = [
-  "renaissance.integrations",
-  "renaissance.parser_bindings",
-  "test.c_cpp",
-  "test.lst",
-  "test.unit.parser_bindings",
-  "test.unit.shared.factories",
-]
+forbidden_modules = [ "renaissance.parser_bindings", "test.unit.parser_bindings", "test.unit.shared.factories" ]
 allow_indirect_imports = true
 broken_contract_guidance = """
 Express the recipe in terms of the core. A recipe that relies on what one parser provides is parser specific:
@@ -648,31 +674,36 @@ ignore_imports = [
   # Access to the parameters of a function is missing in the core; convert_function reads stdlib ast.
   "renaissance.recipes.unit_to_pytest -> renaissance.parser_bindings.python.ast",
   # A pattern factory protocol is missing in the core; CPPPatternFactory is used in an annotation only.
-  "renaissance.recipes.refactor_actions.ast_refactor_actions -> renaissance.integrations.clang.c_pattern_factory",
+  "renaissance.recipes.refactor_actions.ast_refactor_actions -> renaissance.parser_bindings.clang.libclang",
   # The examples that show how one parser represents code become unit tests of that binding; the others are violations.
-  "rejuvenation.cpp_clang_lst_example -> renaissance.integrations.**",
-  "rejuvenation.refactor_examples_different_styles -> renaissance.integrations.**",
-  "rejuvenation.refactor_with_nested_compositions -> renaissance.integrations.**",
-  "rejuvenation.remove_unused_variable -> renaissance.integrations.**",
-  "rejuvenation.replace_if_with_ternary -> renaissance.integrations.**",
-  "rejuvenation.walk_compilation_database -> renaissance.integrations.**",
-  "test.examples.test_descendant_search -> renaissance.integrations.**",
+  "rejuvenation.cpp_clang_lst_example -> renaissance.parser_bindings.clang.**",
+  "rejuvenation.refactor_examples_different_styles -> renaissance.parser_bindings.clang.**",
+  "rejuvenation.refactor_with_nested_compositions -> renaissance.parser_bindings.clang.**",
+  "rejuvenation.remove_unused_variable -> renaissance.parser_bindings.clang.**",
+  "rejuvenation.replace_if_with_ternary -> renaissance.parser_bindings.clang.**",
+  "rejuvenation.walk_compilation_database -> renaissance.parser_bindings.clang.**",
+  "test.examples.test_descendant_search -> renaissance.parser_bindings.clang.**",
   "test.examples.test_descendant_search -> test.unit.shared.factories",
-  "test.examples.test_examples -> renaissance.integrations.**",
+  "test.examples.test_examples -> renaissance.parser_bindings.clang.**",
   "test.examples.test_examples -> test.unit.shared.factories",
 ]
 
 # One contract per binding: a binding and its tests import no other binding.
-# Within integrations/clang, the parsers are not yet split, so imports between them are not visible.
 [[tool.importlinter.contracts]]
-id = "clang-independent"
-name = "The clang binding imports no other binding"
+id = "clang-libclang-independent"
+name = "The clang libclang binding imports no other binding"
 type = "forbidden"
-source_modules = [ "renaissance.integrations.clang", "test.c_cpp", "test.lst", "test.unit.shared.factories" ]
+source_modules = [
+  "renaissance.parser_bindings.clang.libclang",
+  "test.unit.parser_bindings.clang.libclang",
+  "test.unit.shared.factories",
+]
 forbidden_modules = [
+  "renaissance.parser_bindings.clang.json_ast",
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python",
   "renaissance.parser_bindings.tree_sitter",
+  "test.unit.parser_bindings.clang.json_ast",
   "test.unit.parser_bindings.project",
   "test.unit.parser_bindings.python",
   "test.unit.parser_bindings.tree_sitter",
@@ -680,10 +711,66 @@ forbidden_modules = [
 allow_indirect_imports = true
 ignore_imports = [
   # clang_adapter builds tree-sitter LST nodes; clang gets its own node type (issue 266).
-  "renaissance.integrations.clang.clang_adapter -> renaissance.parser_bindings.tree_sitter",
+  "renaissance.parser_bindings.clang.libclang.clang_adapter -> renaissance.parser_bindings.tree_sitter",
   # Tests of the clang adapter, which check the LST nodes it builds and match them with tree-sitter patterns.
-  "test.lst.test_clang_adapter -> renaissance.parser_bindings.tree_sitter",
-  "test.lst.test_clang_concrete_pattern_matcher -> renaissance.parser_bindings.tree_sitter",
+  "test.unit.parser_bindings.clang.libclang.test_clang_adapter___parsing -> renaissance.parser_bindings.tree_sitter",
+  "test.unit.parser_bindings.clang.libclang.test_clang_adapter___matcher -> renaissance.parser_bindings.tree_sitter",
+  # CPatternFactory serves the nodes of both clang bindings; each binding gets its own pattern factory.
+  """\
+  test.unit.parser_bindings.clang.libclang.test_c_pattern_factory___matcher -> \
+  renaissance.parser_bindings.clang.json_ast\
+  """,
+  # The shared C/C++ fixtures run each test with the nodes of both clang bindings.
+  "test.unit.shared.factories -> renaissance.parser_bindings.clang.json_ast",
+]
+
+[[tool.importlinter.contracts]]
+id = "clang-json-ast-independent"
+name = "The clang JSON AST binding imports no other binding"
+type = "forbidden"
+source_modules = [ "renaissance.parser_bindings.clang.json_ast", "test.unit.parser_bindings.clang.json_ast" ]
+forbidden_modules = [
+  "renaissance.parser_bindings.clang.libclang",
+  "renaissance.parser_bindings.project",
+  "renaissance.parser_bindings.python",
+  "renaissance.parser_bindings.tree_sitter",
+  "test.unit.parser_bindings.clang.libclang",
+  "test.unit.parser_bindings.project",
+  "test.unit.parser_bindings.python",
+  "test.unit.parser_bindings.tree_sitter",
+  "test.unit.shared.factories",
+]
+allow_indirect_imports = true
+ignore_imports = [
+  # ClangJsonASTNode classifies kinds with the map of the libclang binding; each binding gets its own map (issue 266).
+  "renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> renaissance.parser_bindings.clang.libclang.kinds",
+  # ClangJsonASTNode uses the predicates and CPPUtils of the libclang binding; each binding gets its own.
+  """\
+  renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> \
+  renaissance.parser_bindings.clang.libclang.predicates\
+  """,
+  """\
+  renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> \
+  renaissance.parser_bindings.clang.libclang.cpp_utils\
+  """,
+  # Tests of ClangJsonASTNode that create patterns with CPatternFactory (see the libclang contract).
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___matcher -> \
+  renaissance.parser_bindings.clang.libclang\
+  """,
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___parsing -> \
+  renaissance.parser_bindings.clang.libclang\
+  """,
+  # A test of ClangJsonASTNode that checks the kind map and a predicate it uses (see above).
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___protocol_metadata -> \
+  renaissance.parser_bindings.clang.libclang.kinds\
+  """,
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___protocol_metadata -> \
+  renaissance.parser_bindings.clang.libclang.predicates\
+  """,
 ]
 
 [[tool.importlinter.contracts]]
@@ -692,16 +779,15 @@ name = "The Python ast binding imports no other binding"
 type = "forbidden"
 source_modules = [ "renaissance.parser_bindings.python.ast", "test.unit.parser_bindings.python.ast" ]
 forbidden_modules = [
-  "renaissance.integrations.clang",
+  "renaissance.parser_bindings.clang",
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python.libcst",
   "renaissance.parser_bindings.tree_sitter",
-  "test.c_cpp",
-  "test.unit.shared.factories",
-  "test.lst",
+  "test.unit.parser_bindings.clang",
   "test.unit.parser_bindings.project",
   "test.unit.parser_bindings.python.libcst",
   "test.unit.parser_bindings.tree_sitter",
+  "test.unit.shared.factories",
 ]
 allow_indirect_imports = true
 ignore_imports = [
@@ -724,16 +810,15 @@ name = "The Python libcst binding imports no other binding"
 type = "forbidden"
 source_modules = [ "renaissance.parser_bindings.python.libcst", "test.unit.parser_bindings.python.libcst" ]
 forbidden_modules = [
-  "renaissance.integrations.clang",
+  "renaissance.parser_bindings.clang",
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python.ast",
   "renaissance.parser_bindings.tree_sitter",
-  "test.c_cpp",
-  "test.unit.shared.factories",
-  "test.lst",
+  "test.unit.parser_bindings.clang",
   "test.unit.parser_bindings.project",
   "test.unit.parser_bindings.python.ast",
   "test.unit.parser_bindings.tree_sitter",
+  "test.unit.shared.factories",
 ]
 allow_indirect_imports = true
 ignore_imports = [
@@ -753,14 +838,13 @@ name = "The tree-sitter binding imports no other binding"
 type = "forbidden"
 source_modules = [ "renaissance.parser_bindings.tree_sitter", "test.unit.parser_bindings.tree_sitter" ]
 forbidden_modules = [
-  "renaissance.integrations",
+  "renaissance.parser_bindings.clang",
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python",
-  "test.c_cpp",
-  "test.unit.shared.factories",
-  "test.lst",
+  "test.unit.parser_bindings.clang",
   "test.unit.parser_bindings.project",
   "test.unit.parser_bindings.python",
+  "test.unit.shared.factories",
 ]
 allow_indirect_imports = true
 ignore_imports = [
@@ -774,14 +858,13 @@ name = "The project binding imports no other binding"
 type = "forbidden"
 source_modules = [ "renaissance.parser_bindings.project", "test.unit.parser_bindings.project" ]
 forbidden_modules = [
-  "renaissance.integrations",
+  "renaissance.parser_bindings.clang",
   "renaissance.parser_bindings.python",
   "renaissance.parser_bindings.tree_sitter",
-  "test.c_cpp",
-  "test.unit.shared.factories",
-  "test.lst",
+  "test.unit.parser_bindings.clang",
   "test.unit.parser_bindings.python",
   "test.unit.parser_bindings.tree_sitter",
+  "test.unit.shared.factories",
 ]
 allow_indirect_imports = true
 
@@ -828,8 +911,8 @@ protected_modules = [ "renaissance.core.match.match_finder" ]
 allowed_importers = [ "renaissance.core.match", "test.unit.core.match" ]
 ignore_imports = [
   # Matcher tests under the bindings that inspect the variants of the matcher; issue 396.
-  "test.c_cpp.test_c_match_finder -> renaissance.core.match.match_finder",
-  "test.lst.test_clang_concrete_pattern_matcher -> renaissance.core.match.match_finder",
+  "test.unit.parser_bindings.clang.libclang.test_c_pattern_factory___matcher -> renaissance.core.match.match_finder",
+  "test.unit.parser_bindings.clang.libclang.test_clang_adapter___matcher -> renaissance.core.match.match_finder",
   "test.unit.parser_bindings.python.ast.test_factory___matcher -> renaissance.core.match.match_finder",
 ]
 
@@ -874,6 +957,48 @@ protected_modules = [ "renaissance.recipes.code_graph_extractor.code_graph_extra
 allowed_importers = [ "renaissance.recipes.code_graph_extractor", "test.unit.recipes.code_graph_extractor" ]
 
 # One contract per parser binding package: code outside the package imports only its public API, from the package itself.
+[[tool.importlinter.contracts]]
+id = "parser-bindings-clang-json-ast-api"
+name = "Only parser_bindings.clang.json_ast and its unit tests import the modules of parser_bindings.clang.json_ast"
+type = "protected"
+protected_modules = [ "renaissance.parser_bindings.clang.json_ast.clang_json_ast_node" ]
+allowed_importers = [ "renaissance.parser_bindings.clang.json_ast", "test.unit.parser_bindings.clang.json_ast" ]
+
+[[tool.importlinter.contracts]]
+id = "parser-bindings-clang-libclang-api"
+name = "Only parser_bindings.clang.libclang and its unit tests import the modules of parser_bindings.clang.libclang"
+type = "protected"
+protected_modules = [
+  "renaissance.parser_bindings.clang.libclang.c_pattern_factory",
+  "renaissance.parser_bindings.clang.libclang.clang_adapter",
+  "renaissance.parser_bindings.clang.libclang.clang_ast_node",
+  "renaissance.parser_bindings.clang.libclang.clang_compilation_database",
+  "renaissance.parser_bindings.clang.libclang.cpp_utils",
+  "renaissance.parser_bindings.clang.libclang.kinds",
+  "renaissance.parser_bindings.clang.libclang.predicates",
+]
+allowed_importers = [ "renaissance.parser_bindings.clang.libclang", "test.unit.parser_bindings.clang.libclang" ]
+ignore_imports = [
+  # ClangJsonASTNode uses the kind map, the predicates and CPPUtils of the libclang binding (see clang-json-ast-independent).
+  "renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> renaissance.parser_bindings.clang.libclang.kinds",
+  """\
+  renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> \
+  renaissance.parser_bindings.clang.libclang.predicates\
+  """,
+  """\
+  renaissance.parser_bindings.clang.json_ast.clang_json_ast_node -> \
+  renaissance.parser_bindings.clang.libclang.cpp_utils\
+  """,
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___protocol_metadata -> \
+  renaissance.parser_bindings.clang.libclang.kinds\
+  """,
+  """\
+  test.unit.parser_bindings.clang.json_ast.test_clang_json_ast_node___protocol_metadata -> \
+  renaissance.parser_bindings.clang.libclang.predicates\
+  """,
+]
+
 [[tool.importlinter.contracts]]
 id = "parser-bindings-project-api"
 name = "Only parser_bindings.project and its unit tests import the modules of parser_bindings.project"
@@ -936,11 +1061,8 @@ type = "protected"
 protected_modules = [ "renaissance.core.model.format" ]
 allowed_importers = [
   "renaissance.core",
-  "renaissance.integrations",
   "renaissance.parser_bindings",
   "test.unit.core",
-  "test.c_cpp",
-  "test.lst",
   "test.unit.parser_bindings",
 ]
 
@@ -953,7 +1075,7 @@ source_modules = [ "renaissance.parser_bindings.shared" ]
 forbidden_modules = [
   "renaissance.core",
   "renaissance.recipes",
-  "renaissance.integrations",
+  "renaissance.parser_bindings.clang",
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python",
   "renaissance.parser_bindings.tree_sitter",
@@ -965,13 +1087,7 @@ id = "bindings-shared-api"
 name = "Only the parser bindings and their unit tests import the shared helpers of the parser bindings"
 type = "protected"
 protected_modules = [ "renaissance.parser_bindings.shared" ]
-allowed_importers = [
-  "renaissance.integrations",
-  "renaissance.parser_bindings",
-  "test.unit.parser_bindings",
-  "test.c_cpp",
-  "test.lst",
-]
+allowed_importers = [ "renaissance.parser_bindings", "test.unit.parser_bindings" ]
 
 # The tools and their tests are independent of the rest of the repository.
 [[tool.importlinter.contracts]]

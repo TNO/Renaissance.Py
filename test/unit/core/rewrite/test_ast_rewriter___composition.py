@@ -17,7 +17,7 @@ from renaissance.core.match import PatternMatch, find_all, match_pattern
 from renaissance.core.model import ASTFactory
 from renaissance.core.rewrite import ASTRewriter
 from renaissance.core.rewrite.ast_rewriter import _RewriteAction, _RewriteActions
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.parser_bindings.python.ast.factory import PythonFactory, PythonPatternFactory
 from test.unit.shared.factories import Factories

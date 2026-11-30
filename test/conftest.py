@@ -12,78 +12,78 @@ import pytest
 # See https://github.com/TNO/Renaissance.Py/issues/115
 KNOWN_FAILING_TESTS = {
     (
-        r"test/c_cpp/test_c_match_finder.py::TestExpressions::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestExpressions::test["
         r"clang_json a == 3-factory11-a == 3-expected_full_matches11-expected_dicts_per_match11]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestExpressions::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestExpressions::test["
         r"clang_json a == $x-factory12-a == $x-expected_full_matches12-expected_dicts_per_match12]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestExpressions::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestExpressions::test["
         r"clang_json $y == $x-factory13-$y == $x-expected_full_matches13-expected_dicts_per_match13]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestExpressions::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestExpressions::test["
         r"clang_json b---factory14-b---expected_full_matches14-expected_dicts_per_match14]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestExpressions::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestExpressions::test["
         r"clang_json $x---factory18-$x---expected_full_matches18-expected_dicts_per_match18]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestStatements::test["
         r"clang_json $x;$y;-factory5-$x;$y;-expected_dicts_per_match5]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestStatements::test["
         r"clang_json if($x){$$stmts;}-factory6-if($x){$$stmts;}-expected_dicts_per_match6]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestStatements::test["
         r"clang_json if($x){$$stmts;}else{$single;$$multi;}-factory7-if($x){$$stmts;}else{$single;$$multi;}-expected_dicts_per_mat"
         r"ch7]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestStatements::test["
         r"clang_json if($x){$$stmts;}else{$$multi;$single;}-factory8-if($x){$$stmts;}else{$$multi;$single;}-expected_dicts_per_mat"
         r"ch8]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestStatements::test["
         r"clang_json while(a!=$x){$$stmts;}-factory9-while(a!=$x){$$stmts;}-expected_dicts_per_match9]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestFunctionCallStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestFunctionCallStatements::test["
         r"clang_json $f($a);-factory4-$f($a);-extra_declarations4-expected_dicts_per_match4]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestFunctionCallStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestFunctionCallStatements::test["
         r"clang_json $f($a, $$all);-factory5-$f($a, $$all);-extra_declarations5-expected_dicts_per_match5]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestFunctionCallStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestFunctionCallStatements::test["
         r"clang_json $f($$all, $a);-factory6-$f($$all, $a);-extra_declarations6-expected_dicts_per_match6]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestFunctionCallStatements::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestFunctionCallStatements::test["
         r"clang_json $f($a, $$all, $b);-factory7-$f($a, $$all, $b);-extra_declarations7-expected_dicts_per_match7]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestMultiAssignments::test_args["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestMultiAssignments::test_args["
         r"clang_json $f($$all1);$f($$all2);-factory1-$f($$all1);$f($$all2);-extra_declarations1-expected_dicts_per_match1]"
     ),
     (
-        r"test/c_cpp/test_c_match_finder.py::TestMultiAssignments::test_statements["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py::TestMultiAssignments::test_statements["
         r"clang_json if ($c) {$$before; c=3; $$after;} else {$$before; c=6; $$after;}-factory1-if ($c) {$$before; c=3; $$after;} e"
         r"lse {$$before; c=6; $$after;}-extra_declarations1-expected_dicts_per_match1]"
     ),
     (
-        r"test/c_cpp/test_c_pattern_factory.py::TestUseAtuToCreatePatterns::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___patterns.py::TestUseAtuToCreatePatterns::test["
         r"clang_json const char* foo=FOO;-factory4-const char* foo=FOO;-1-2]"
     ),
     (
-        r"test/c_cpp/test_c_pattern_factory.py::TestUseAtuToCreatePatterns::test["
+        r"test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___patterns.py::TestUseAtuToCreatePatterns::test["
         r"clang_json const char* $x = BAR;-factory5-const char* $x = BAR;-1-2]"
     ),
     (

@@ -25,7 +25,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/unit/parser_bindings/python/ast/test_factory___patterns.py`
     - `test/unit/parser_bindings/python/ast/test_factory___type_parameters.py`
     - `test/unit/parser_bindings/python/ast/test_factory___keywords.py`
-    - `test/c_cpp/test_c_match_finder.py`
+    - `test/unit/parser_bindings/clang/libclang/test_c_pattern_factory___matcher.py`
 - **Code file(s):** `src/renaissance/core/match/match_finder.py`, `src/renaissance/core/pattern/pattern_kind.py`,
   `src/renaissance/core/pattern/placeholders.py`, `src/renaissance/parser_bindings/python/ast/factory.py`
 

@@ -11,9 +11,8 @@ from more_itertools import flatten
 from renaissance.core.model import ASTFactory, ASTNode, ASTShower, SemanticKind, find_nodes
 from renaissance.core.processing import ASTProcessor
 from renaissance.core.rewrite import ASTRewriter
-from renaissance.integrations.clang import ClangASTNode
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
-from renaissance.integrations.clang.predicates import is_clang_compound_statement
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, is_clang_compound_statement
 from renaissance.recipes import CleanupRefactoring
 
 example_code = """

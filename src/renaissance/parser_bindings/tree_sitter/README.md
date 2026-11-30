@@ -102,7 +102,7 @@ which `uv sync` installs into the virtual environment.
 Use `ClangAdapter` instead of `TreeSitterAdapter`:
 
 ```python
-from renaissance.integrations.clang.clang_adapter import ClangAdapter
+from renaissance.parser_bindings.clang.libclang import ClangAdapter
 
 adapter = ClangAdapter()
 lst = adapter.parse("examples/cpp_example.cpp")

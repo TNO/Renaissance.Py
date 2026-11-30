@@ -24,7 +24,7 @@ from renaissance.core.processing import (
     recipe_step,
 )
 from renaissance.core.processing.recipe_ast_processor import annotate_decorator, get_methods_with_decorator
-from renaissance.integrations.clang import ClangASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode
 
 
 class TestRecipeASTProcessor:

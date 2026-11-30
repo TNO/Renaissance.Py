@@ -13,8 +13,8 @@ from more_itertools.more import last
 from renaissance.core.match import PatternMatch, find_in_list, is_match, match_pattern
 from renaissance.core.match.match_finder import find_variants
 from renaissance.core.model import ASTFactory, ASTNode, ASTShower, SemanticKind, find_nodes
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 from test.unit.shared.factories import Factories
 from test.unit.shared.utils_for_tests import compress, debug_mismatch, show_node
 

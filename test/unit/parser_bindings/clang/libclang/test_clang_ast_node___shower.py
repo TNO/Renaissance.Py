@@ -10,7 +10,7 @@ import pytest
 from hamcrest import assert_that, contains_string, matches_regexp, not_, starts_with
 
 from renaissance.core.model import ASTFactory, ASTShower, SemanticKind, find_nodes
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 
 
 class TestCcppShower:

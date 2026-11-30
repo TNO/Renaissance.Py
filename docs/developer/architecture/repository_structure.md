@@ -441,19 +441,15 @@ reason. They include recipes that import parser bindings, and unit tests of the 
 
 ### Imports between parser bindings
 
-Today the libclang and JSON AST parsers share one package, `integrations/clang/`.
-Imports within it are not yet visible to an import check; they become violations once it is split per parser.
+| Importing module                                     | Imported                                                                    | Resolution                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `parser_bindings/python/libcst/cst_node`             | `PYTHON_KIND_MAP`, shared with the `ast` nodes                              | one map per binding (issue 266)                                                   |
+| `parser_bindings/python/ast/factory`                 | `ast`, `libcst` and tree-sitter nodes                                       | one factory and pattern factory per binding                                       |
+| `parser_bindings/clang/json_ast/clang_json_ast_node` | `CLANG_KIND_MAP`, `predicates`, `cpp_utils`, shared with the libclang nodes | one map, one set of predicates and one `CPPUtils` per binding                     |
+| the tests of `parser_bindings/clang/json_ast`        | `CPatternFactory`, which serves the nodes of both clang bindings            | one pattern factory per binding                                                   |
+| `parser_bindings/clang/libclang/clang_adapter`       | `parser_bindings/tree_sitter/lst`                                           | clang gets its own node type; `LSTNode` classifies kinds with the tree-sitter map |
 
-| Importing module                          | Imported                                       | Resolution                                                                        |
-| ----------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| `parser_bindings/python/libcst/cst_node`  | `PYTHON_KIND_MAP`, shared with the `ast` nodes | one map per binding (issue 266)                                                   |
-| `parser_bindings/python/ast/factory`      | `ast`, `libcst` and tree-sitter nodes          | one factory and pattern factory per binding                                       |
-| `integrations/clang/clang_ast_node`       | `CLANG_KIND_MAP`, `predicates`, `cpp_utils`    | one map, one set of predicates and one `CPPUtils` per binding                     |
-| `integrations/clang/clang_json_ast_node`  | `CLANG_KIND_MAP`, `predicates`, `cpp_utils`    | as above                                                                          |
-| `integrations/clang/c_pattern_factory`    | `predicates`, `cpp_utils`, shared by both      | one pattern factory per binding                                                   |
-| `integrations/clang/clang_adapter`        | `parser_bindings/tree_sitter/lst`              | clang gets its own node type; `LSTNode` classifies kinds with the tree-sitter map |
-
-When the migration splits these packages, these imports become visible, and are recorded as `ignore_imports` entries.
+These imports, and those of the tests of these modules, are `ignore_imports` entries.
 
 ### Language-specific facts in the core
 

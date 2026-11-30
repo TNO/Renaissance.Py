@@ -4,4 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""AI: Parser integrations for each supported language (clang, python, tree_sitter)."""
+"""Tests of the libclang binding: its nodes, patterns and predicates, and the clang adapter, which builds LST nodes."""

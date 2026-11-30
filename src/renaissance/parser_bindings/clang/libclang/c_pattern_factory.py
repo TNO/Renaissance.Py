@@ -13,8 +13,8 @@ from more_itertools import first
 from more_itertools.more import last
 
 from renaissance.core.model import ASTFactory, ASTNode, ASTShower, SemanticKind, find_nodes
-from renaissance.integrations.clang.cpp_utils import CPPUtils
-from renaissance.integrations.clang.predicates import (
+from renaissance.parser_bindings.clang.libclang.cpp_utils import CPPUtils
+from renaissance.parser_bindings.clang.libclang.predicates import (
     is_clang_compound_statement,
     is_clang_kind,
     is_clang_macro_definition,

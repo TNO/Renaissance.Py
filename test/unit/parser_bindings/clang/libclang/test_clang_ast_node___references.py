@@ -13,8 +13,8 @@ from hamcrest import assert_that, contains_exactly, contains_string, greater_tha
 from more_itertools.more import first
 
 from renaissance.core.model import ASTNode, ASTShower, SemanticKind, find_nodes
-from renaissance.integrations.clang import ClangASTNode
-from renaissance.integrations.clang.predicates import is_clang_declaration_reference, is_clang_type_reference
+from renaissance.parser_bindings.clang.libclang import ClangASTNode
+from renaissance.parser_bindings.clang.libclang.predicates import is_clang_declaration_reference, is_clang_type_reference
 from test.unit.shared.factories import Factories
 
 

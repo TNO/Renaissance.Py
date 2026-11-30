@@ -12,7 +12,7 @@ from pytest_mock import MockerFixture
 
 from renaissance.core.model import ASTFactory
 from renaissance.core.navigate import is_proper_ancestor_of
-from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 
 
 class TestClangAstNode:

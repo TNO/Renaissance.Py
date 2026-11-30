@@ -12,8 +12,8 @@ import pytest
 from hamcrest import assert_that, is_
 
 from renaissance.core.model import ASTFactory, ASTShower
-from renaissance.integrations.clang import CPatternFactory
-from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import CPatternFactory
 
 
 class TestClangJsonAstNode:
