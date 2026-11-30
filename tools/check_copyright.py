@@ -56,16 +56,18 @@ HASH = CommentStyle(line="#")
 HTML = CommentStyle(block=("<!--", "-->"))
 
 # The comment style per file name or suffix; a file name entry wins over a suffix entry.
-COMMENT_STYLES: dict[str, CommentStyle] = {
-    ".editorconfig": HASH,
-    ".feature": HASH,
-    ".gitattributes": HASH,
-    ".gitignore": HASH,
-    ".md": HTML,
-    ".py": HASH,
-    ".toml": HASH,
-    ".yml": HASH,
-}
+COMMENT_STYLES: frozendict[str, CommentStyle] = frozendict(
+    {  # pyright: ignore[reportCallIssue] (pyright bug with frozendict arguments: https://github.com/microsoft/pyright/issues/11742)
+        ".editorconfig": HASH,
+        ".feature": HASH,
+        ".gitattributes": HASH,
+        ".gitignore": HASH,
+        ".md": HTML,
+        ".py": HASH,
+        ".toml": HASH,
+        ".yml": HASH,
+    }
+)
 
 # Tracked files that cannot or must not carry the notice, as `PurePath.full_match` patterns, with the reason.
 EXCLUDED: dict[str, str] = {
