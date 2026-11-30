@@ -19,6 +19,7 @@ The documentation system can be validated in CI.
 1. `mkdocs build --strict`
 1. documentation link checking
 1. image-policy checking via `tools/check_doc_images_policy.py`
+1. Markdown linting via `rumdl check .`, configured in `[tool.rumdl]` of `pyproject.toml`
 
 ## Interpretation
 

@@ -75,8 +75,8 @@ docs = [
 lint = [
   "codespell>=2.4.3",
   "import-linter>=2.15",
-  "pymarkdownlnt>=0.9.42",
   "pyproject-fmt>=2.30.6",
+  "rumdl>=0.3.10",
   # ruff is a direct dependency
 ]
 
@@ -714,6 +714,7 @@ ignore_imports = [
   "test.unit.parser_bindings.python.ast.test_factory___node_kinds -> renaissance.parser_bindings.tree_sitter",
   "test.unit.parser_bindings.python.ast.test_factory___offset_encoding -> renaissance.parser_bindings.python.libcst",
   "test.unit.parser_bindings.python.ast.test_factory___offset_encoding -> renaissance.parser_bindings.tree_sitter",
+  "test.unit.parser_bindings.python.ast.test_factory___patterns -> renaissance.parser_bindings.python.libcst",
   "test.unit.parser_bindings.python.ast.test_factory___protocol_metadata -> renaissance.parser_bindings.python.libcst",
 ]
 
@@ -738,8 +739,12 @@ allow_indirect_imports = true
 ignore_imports = [
   # PythonCstNode classifies kinds with the map of the ast binding; each binding gets its own map (issue 266).
   "renaissance.parser_bindings.python.libcst.cst_node -> renaissance.parser_bindings.python.ast.kinds",
-  # A test of PythonCstNode that builds the nodes with PythonFactory (see the ast contract).
+  # A test of PythonCstNode that builds the nodes with PythonFactory and marks its unsupported patterns (see the ast contract).
   "test.unit.parser_bindings.python.libcst.test_cst_node___parsing -> renaissance.parser_bindings.python.ast.factory",
+  """\
+  test.unit.parser_bindings.python.libcst.test_cst_node___parsing -> \
+  test.unit.parser_bindings.python.ast.shared.factories\
+  """,
 ]
 
 [[tool.importlinter.contracts]]
@@ -983,12 +988,13 @@ type = "protected"
 protected_modules = [ "tools.**" ]
 allowed_importers = [ "tools", "test.tools" ]
 
-[tool.pymarkdown]
-plugins.md013.heading_line_length = 140
-plugins.md013.line_length = 140
-plugins.md013.tables = false
-plugins.md013.code_blocks = false
-# Python-Markdown needs 4-space anchored list indentation; md007 expects CommonMark's 3, pml101 checks the 4-space style.
-plugins.md007.enabled = false
-plugins.pml101.enabled = true
-extensions.markdown-tables.enabled = true
+[tool.rumdl]
+flavor = "mkdocs"
+# Test inputs, see the Ruff exclusion above.
+exclude = [ "features/targets" ]
+MD013.line-length = 140
+MD013.heading-line-length = 140
+MD013.tables = false
+MD013.code-blocks = false
+MD060.enabled = true
+MD060.style = "aligned"

@@ -14,11 +14,11 @@ Date: 2026-02-25
 
 Authors:
 
-- jinmin.hu@capgemini.com
-- huub.joosten@capgemini.com
-- luna.li@capgemini.com
-- paul.nelissen@esi.nl
-- pierre.vandelaar@tno.nl
+- <jinmin.hu@capgemini.com>
+- <huub.joosten@capgemini.com>
+- <luna.li@capgemini.com>
+- <paul.nelissen@esi.nl>
+- <pierre.vandelaar@tno.nl>
 
 ## Table of contents
 

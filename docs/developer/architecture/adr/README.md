@@ -16,7 +16,7 @@ The goal of ADR is to give the developer of new language AST for Renaissance a g
 * how to make correct design choice coherent to the ADR during the implementation and gives
   rationale on why each decision are made.
 * minimize the effort for the developer of the new language for renaissance.
-* provide  insight to the design and evolution of the project for developer of new language and
+* provide insight to the design and evolution of the project for developer of new language and
   future maintainers and contributors.
 
 ## Index
@@ -62,6 +62,7 @@ Revision history:
 ```
 
 ---
+
 Revision history:
 
 * 2026-03-27: Created index.

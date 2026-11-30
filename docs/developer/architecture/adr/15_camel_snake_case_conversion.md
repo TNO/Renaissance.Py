@@ -14,8 +14,8 @@ Date: 2026-09-09
 
 Authors:
 
-- francesco.pezzella15@gmail.com
-- pierre.vandelaar@tno.nl
+- <francesco.pezzella15@gmail.com>
+- <pierre.vandelaar@tno.nl>
 
 ## Context
 

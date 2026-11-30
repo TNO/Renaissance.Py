@@ -188,7 +188,7 @@ error and nothing is changed. The version is never guessed. Newer syntax is writ
 
 Below 3.13 a declaration with `default=` is not converted, since dropping the default would change what type
 checkers infer. Other declarations in the file are still converted, except in functions that also use it (see
-*A function also uses a type variable that can't be converted* below).
+*A function also uses an unconvertible type variable* below).
 
 **Before:**
 
@@ -226,7 +226,7 @@ The file is unchanged.
 
 **To fix this yourself:** keep the declaration.
 
-### A function also uses a type variable that can't be converted { #feature-type-parameter-modernization-shares-function-with-unconvertible }
+### A function also uses an unconvertible type variable { #feature-type-parameter-modernization-shares-function-with-unconvertible }
 
 [PEP 695](https://peps.python.org/pep-0695/#compatibility-with-traditional-typevars) forbids a function from mixing
 `[...]` type parameters with legacy ones of its own. A function that uses a declaration refused for a version gate or

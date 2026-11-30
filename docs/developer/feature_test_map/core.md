@@ -22,6 +22,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/unit/core/match/test_match_finder___pattern_match.py`
     - `test/unit/core/pattern/test_pattern_kind.py`
     - `test/unit/parser_bindings/python/ast/test_factory___matcher.py`
+    - `test/unit/parser_bindings/python/ast/test_factory___patterns.py`
     - `test/unit/parser_bindings/python/ast/test_factory___type_parameters.py`
     - `test/unit/parser_bindings/python/ast/test_factory___keywords.py`
     - `test/c_cpp/test_c_match_finder.py`

@@ -40,6 +40,7 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
 ## Public entry points
 
 - `TypeParameterCheck.check()` (and `run()`): runs the three phases through `run_steps`, committing to disk between them.
+
 - The phases, each returning `{name: "fixed" | "unsafe"}` and recording the `UnsafeReason` of each unsafe name:
 
     | Phase                                                        | Reasons attribute           |
@@ -49,11 +50,13 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
     | `remove_orphaned_declarations()` (only removes declarations) | `orphaned_unsafe_reasons`   |
 
 - `type_param_kinds`: maps each type parameter name the phases see to `"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`.
+
 - Attributes set by the CLI (`migration_type_recipes.py`): `min_python`, `project_root` (falls back to the file's
   folder), `project_wide_imported_names` (from `collect_project_imported_names`), `ignore_localize_origins` (absolute
   paths of the files `--ignore` names) and `localize_imports` (`False` with `--no-localization`). `ignored_names` holds
   the type parameter names this file imports from those files, or from any project file when `localize_imports` is
   `False`.
+
 - `PythonRefactoring.process("TypeParameterCheck", file)`, used by `cli.py refactor`, never sets those attributes, so
   `min_python` stays `MIN_SUPPORTED_PYTHON` there and a `default=` declaration is reported `"unsafe"`.
 
@@ -92,7 +95,7 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
 
 - **One edit per function.** All type parameters of a function go into one `replace()`, in declaration order, with
   the defaulted ones last (`type_params_bracket`). Two edits on one node would be rejected as conflicting rewrites.
-  
+
 - **Owning function.** A legacy type parameter belongs to the function whose signature uses it. `signature_function`
   finds the functions whose parameter or return annotations use the name, and `owning_function` gives each use to the
   outermost of them that encloses it. A nested function whose enclosing function's signature also uses `T` gets no
@@ -113,10 +116,10 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
   (`declaration_argument_names`) under `if TYPE_CHECKING:` or this file binds it to something else
   (`from_import_sources`). All names localized from one import statement are handled together.
 
-  A name the origin imports, the constructor or one an argument uses, is imported here from the module the origin
-  gets it from, with its alias (`from_import_binding`). A relative import of the origin is re-anchored on this file
-  by `rebase_relative_module`. A name the origin defines itself, or one whose module this file can't name, is
-  imported from the origin.
+    A name the origin imports, the constructor or one an argument uses, is imported here from the module the origin
+    gets it from, with its alias (`from_import_binding`). A relative import of the origin is re-anchored on this file
+    by `rebase_relative_module`. A name the origin defines itself, or one whose module this file can't name, is
+    imported from the origin.
 
 - **Imports.** An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its
   trailing comment when no name remains. The needed imports, each once per file, and then the declarations go after

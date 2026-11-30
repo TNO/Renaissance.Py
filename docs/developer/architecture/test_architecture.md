@@ -129,14 +129,14 @@ We prefer the highest ASTnode
 This expresses a constraint: same placeholder enforces same value in instance
 
 Unfortunately, the same placeholder can have multiple classes in a single pattern!
-We are aware of the following cases in C++  (in arbitrary order)
+We are aware of the following cases in C++ (in arbitrary order)
 
 1. $type* ptr = new $type();
-        Class of $type is first IASTNamedTypeSpecifier and second IASTTypeId
+    Class of $type is first IASTNamedTypeSpecifier and second IASTTypeId
 1. const $type* ptr = new $type();
-     Class of $type is first IASTName and second IASTTypeId
+    Class of $type is first IASTName and second IASTTypeId
 1. { int $x = 1; int y = $x; }
-     Class of $x is first IASTName and second IASTIdExpression
+    Class of $x is first IASTName and second IASTIdExpression
 1. int $var; $var = 1;
     Class of $var is first IASTDeclarator and second IASTIdExpression
 1. $f; var = $f;
@@ -151,10 +151,10 @@ The fifth and sixth cases show
 
 1. It is not limited to declarations and references
    (so using the declarations and references in the pattern and
-   check that the instances have similar relations will only solve part of the problem).
+    check that the instances have similar relations will only solve part of the problem).
 1. The comparison of the ASTNodes is not a comparison of IASTNames:
-     We have to compare expressions (the arguments) of the instance f(1); x = f(2);
-     to find that it doesn't match the pattern $f; $var = $f;
+    We have to compare expressions (the arguments) of the instance f(1); x = f(2);
+    to find that it doesn't match the pattern $f; $var = $f;
 
 Solution:
 Pick the highest AST node allowed by the all placeholder together in the pattern!
@@ -178,7 +178,7 @@ Pick the highest AST node allowed by the all placeholder together in the pattern
 | String   concatenation                               | "con"   "cat" | "concat"  |
 
 * Symmetry
-    * Operators, like ==, are symmetric (for some data types), and hence `0 == x` matches     `x == 0`
+    * Operators, like ==, are symmetric (for some data types), and hence `0 == x` matches `x == 0`
 
 * Purpose
     * E.g. in C++ exist multiple ways to initialize a variable:    `int x = 1;` matches `int x { 1 };` and `int x(1);`
@@ -214,8 +214,11 @@ If you're already using pytest (which most Python projects do), this means:
     * Familiar reporting
 
 * *Active Development*: Regular updates and maintenance with good GitHub activity
+
 * *Modern Python Support*: Excellent support for recent Python versions
+
 * *Strong Documentation*: Clear, comprehensive documentation with examples
+
 * *Industry Adoption*: Used by many companies including some large enterprises
 
 #### Strong Alternative: Behave
@@ -226,7 +229,8 @@ Behave is a very close second and might be preferable if:
 * You need a standalone BDD solution not tied to pytest
 * You prefer its slightly more mature feature set
 
-Behave has slightly higher raw usage numbers historically, but pytest-bdd is gaining ground rapidly due to pytest's dominance in the Python ecosystem.
+Behave has slightly higher raw usage numbers historically,
+but pytest-bdd is gaining ground rapidly due to pytest's dominance in the Python ecosystem.
 
 #### Robot Framework Consideration
 

@@ -58,10 +58,11 @@ Note that when a filter function returns `undecisive` the next filter function w
 
 After filtering, yet before modification a switch step could be added.
 Switch functionality would enable different modifications for different situations,
-for example choosing between the replacements  `f(1)` and `f($$before, 1)` depending
+for example choosing between the replacements `f(1)` and `f($$before, 1)` depending
 on whether the placeholder `$$before` is empty.
 
-The same result can be achieved by using multiple find, filter, modify workflows with slightly different filter functions for the different situations.
+The same result can be achieved by using multiple find, filter, modify workflows
+with slightly different filter functions for the different situations.
 In the example, one needs to duplicate the find, filter, modify workflow and extend with an additional filter
 to check that the placeholder `$$before` is empty or not before applying
 the replacements `f(1)` and `f($$before, 1)`, respectively.

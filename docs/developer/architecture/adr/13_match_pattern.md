@@ -14,11 +14,11 @@ Date: 2026-03-27
 
 Authors:
 
-- jinmin.hu@capgemini.com
-- huub.joosten@capgemini.com
-- luna.li@capgemini.com
-- paul.nelissen@esi.nl
-- pierre.vandelaar@tno.nl
+- <jinmin.hu@capgemini.com>
+- <huub.joosten@capgemini.com>
+- <luna.li@capgemini.com>
+- <paul.nelissen@esi.nl>
+- <pierre.vandelaar@tno.nl>
 
 ## Table of contents
 
@@ -82,7 +82,7 @@ way. Two design questions drive this ADR:
 ## Example
 
 | Pattern                    | Matches                        |
-|----------------------------|--------------------------------|
+| -------------------------- | ------------------------------ |
 | `int $$x;`                 | `int a=4, b=5, c;`             |
 | `$type v;`                 | `const myclass v;`             |
 | `x = $value;`              | `x = 1 + 2;`                   |

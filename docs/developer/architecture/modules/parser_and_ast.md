@@ -119,7 +119,9 @@ The native Python `ast.AST` adapter is a lightweight structural adapter and
 does not preserve source trivia in the same way as the lossless Python RST/CST
 adapters. Use the lossless adapter when source-preserving rewriting is needed.
 `PythonRefactoring` parses with the RST adapter by default; pass
-`node_class=PythonCstNode` to use the CST adapter instead.
+`node_class=PythonCstNode` to use the CST adapter instead. Patterns need the
+RST adapter: on the CST adapter, the `create*` methods of `PythonPatternFactory`
+and `replace_stmt` raise `NotImplementedError`.
 
 ## Classify nodes
 
@@ -198,10 +200,10 @@ reparse behavior remain tests and responsibilities of the selected adapter.
 The repository has two independent Clang backends, and they obtain Clang in
 different ways:
 
-| Backend | Needs | Obtained from |
-| --- | --- | --- |
-| `ClangASTNode` | the `libclang` library | the pinned `libclang-ng` wheel, installed by `uv sync` |
-| `ClangJsonASTNode` | the `clang` or `clang++` driver | an LLVM installation on the machine |
+| Backend            | Needs                           | Obtained from                                          |
+| ------------------ | ------------------------------- | ------------------------------------------------------ |
+| `ClangASTNode`     | the `libclang` library          | the pinned `libclang-ng` wheel, installed by `uv sync` |
+| `ClangJsonASTNode` | the `clang` or `clang++` driver | an LLVM installation on the machine                    |
 
 `ClangASTNode` works without extra setup: `clang_ast_node.py` points libclang
 at the bundled native library, so its version is pinned by `pyproject.toml`
