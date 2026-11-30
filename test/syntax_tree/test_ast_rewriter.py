@@ -7,11 +7,11 @@
 """Tests for the ASTRewriter."""
 
 import sys
-from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Sequence
 
 import pytest
 from hamcrest import assert_that, has_length, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from c_cpp.factories import Factories
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory

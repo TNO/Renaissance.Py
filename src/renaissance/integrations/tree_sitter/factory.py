@@ -6,11 +6,11 @@
 
 """AI: Factory for building tree-sitter AST patterns from text."""
 
-from collections.abc import Sequence
+lazy from collections.abc import Sequence
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
-from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.utils.ast_utils import replace_dollar
+lazy from renaissance.integrations.tree_sitter.lst import LSTNode
 
 
 class TreeSitterPatternFactory:

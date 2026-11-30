@@ -15,7 +15,7 @@ import importlib.util
 import shutil
 import subprocess
 from pathlib import Path
-from types import ModuleType
+lazy from types import ModuleType
 
 import pytest
 

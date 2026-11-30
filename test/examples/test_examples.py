@@ -6,7 +6,7 @@
 
 """Tests for the C refactoring example scripts."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import (
@@ -34,7 +34,7 @@ from rejuvenation.replace_if_with_ternary import replace_if_with_ternary
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
 from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
 from renaissance.syntax_tree import ASTFactory
-from renaissance.syntax_tree.ast_node import ASTNode
+lazy from renaissance.syntax_tree.ast_node import ASTNode
 
 
 class TestRefactorWithNestedCompositions:

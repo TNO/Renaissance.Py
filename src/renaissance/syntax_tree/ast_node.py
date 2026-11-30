@@ -11,15 +11,15 @@ from __future__ import annotations
 import re
 import sys
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
 from enum import Enum
 from pathlib import Path
 from typing import Any, Self
+lazy from collections.abc import Callable, Sequence
 
 from renaissance.syntax_tree.node_protocol import NodeProtocol
-from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import format_node, next_sibling, preceding_sibling, process_node
 from renaissance.utils.text_utils import TextUtils
+lazy from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 
 # enum with ABORT, CONTINUE and SKIP
@@ -160,7 +160,7 @@ class ASTNode[NodeT, TranslationUnitT](ABC):
         parent = self.parent
         if not parent:
             return None
-        if pattern.match(parent.kind):
+        if pattern.prefixmatch(parent.kind):
             return parent
         return parent.get_ancestor(pattern)
 

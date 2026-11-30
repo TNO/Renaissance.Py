@@ -8,8 +8,8 @@
 
 from typing import Any
 
-from renaissance.syntax_tree.syntax_node import SyntaxNode
 from test.syntax_tree.infra_text_segment import assert_valid_text_segment
+lazy from renaissance.syntax_tree.syntax_node import SyntaxNode
 
 
 def assert_valid_syntax_node(node: SyntaxNode[Any]) -> None:

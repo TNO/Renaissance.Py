@@ -11,8 +11,8 @@ must be expressed in UTF-8 bytes. These tests pin which backends honour that and
 """
 
 import sys
-from collections.abc import Callable
 from typing import cast
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, greater_than, is_

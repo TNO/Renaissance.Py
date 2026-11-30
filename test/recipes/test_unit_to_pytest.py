@@ -17,7 +17,7 @@ from typing import Protocol, cast
 
 import pytest
 from hamcrest import assert_that, contains_string, ends_with, equal_to, is_, not_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 import targets
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -426,7 +426,7 @@ def _known_bug(reason: str) -> pytest.MarkDecorator:
 def _write_test_file(tmp_path: Path, source: str) -> Path:
     """Write the dedented source to test_foo.py in tmp_path and return its path."""
     target = tmp_path / "test_foo.py"
-    target.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+    target.write_text(textwrap.dedent(source).lstrip())
     return target
 
 

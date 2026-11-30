@@ -55,10 +55,9 @@ Every violation is reported on one line, naming the file and the line number so 
 src\renaissance\utils\ast_utils.py:7: renaissance.utils.ast_utils (core) imports renaissance.integrations (parser_bindings)
 ```
 
-Violations are reported wherever they are written: at the top of a module, inside a function body, inside a `try` block, and inside
-an `if TYPE_CHECKING:` block. The last kind is marked `[type-checking only]`. Such an import does not exist at run time, but it is
-still a design dependency — the core cannot be type-checked, documented or understood without the binding — so it is reported like
-any other.
+Violations are reported wherever they are written: at the top of a module, inside a function body, inside a `try` block, and as a
+`lazy` import. A lazy import that is only used in annotations never loads its module at run time, but it is still a design
+dependency: the core cannot be type-checked, documented or understood without the binding. So it is reported like any other.
 
 Relative imports are resolved against the package of the importing module before they are judged, so `from ..integrations import x`
 is reported as an import of `renaissance.integrations`.

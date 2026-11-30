@@ -6,10 +6,10 @@
 
 """AI: Load a Clang compilation database and iterate its translation units as AST nodes."""
 
-from collections.abc import Iterator
 from pathlib import Path
+lazy from collections.abc import Iterator
 
-from clang.cindex import CompilationDatabase as ClangCompilationDatabase
+lazy from clang.cindex import CompilationDatabase as ClangCompilationDatabase
 
 from renaissance.syntax_tree import ASTFactory, ASTNode
 

@@ -8,11 +8,11 @@
 
 from unittest.mock import MagicMock, patch
 
-import networkx as nx
 import pytest
-import tree_sitter_python
 from hamcrest import assert_that, has_item, instance_of, is_, not_
-from pytest_mock import MockerFixture
+lazy import networkx as nx
+lazy import tree_sitter_python
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.tree_sitter.extractor import (
     BaseCodeGraphExtractor,

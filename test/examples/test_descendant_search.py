@@ -15,7 +15,7 @@ from renaissance.integrations.clang import ClangASTNode, CPatternFactory
 from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
 from renaissance.syntax_tree import ASTFactory
 from renaissance.syntax_tree.match_finder import is_match, match_pattern
-from renaissance.syntax_tree.node_protocol import NodeProtocol
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 
 class TestFindDescendantMatch:

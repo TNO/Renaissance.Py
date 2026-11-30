@@ -6,7 +6,7 @@
 
 """Tests for the AST navigation helpers in ast_utils."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, equal_to, none, same_instance

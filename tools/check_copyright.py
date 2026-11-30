@@ -34,10 +34,10 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
+lazy from collections.abc import Iterable, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTICE_FILE = ROOT / "COPYRIGHT.txt"
@@ -56,16 +56,18 @@ HASH = CommentStyle(line="#")
 HTML = CommentStyle(block=("<!--", "-->"))
 
 # The comment style per file name or suffix; a file name entry wins over a suffix entry.
-COMMENT_STYLES: dict[str, CommentStyle] = {
-    ".editorconfig": HASH,
-    ".feature": HASH,
-    ".gitattributes": HASH,
-    ".gitignore": HASH,
-    ".md": HTML,
-    ".py": HASH,
-    ".toml": HASH,
-    ".yml": HASH,
-}
+COMMENT_STYLES: frozendict[str, CommentStyle] = frozendict(
+    {  # pyright: ignore[reportCallIssue] (pyright bug with frozendict arguments: https://github.com/microsoft/pyright/issues/11742)
+        ".editorconfig": HASH,
+        ".feature": HASH,
+        ".gitattributes": HASH,
+        ".gitignore": HASH,
+        ".md": HTML,
+        ".py": HASH,
+        ".toml": HASH,
+        ".yml": HASH,
+    }
+)
 
 # Tracked files that cannot or must not carry the notice, as `PurePath.full_match` patterns, with the reason.
 EXCLUDED: dict[str, str] = {
@@ -117,7 +119,7 @@ class Analysis:
 
 def load_notice(path: Path) -> tuple[str, ...]:
     """Return the lines of the notice in `path`, without trailing empty lines."""
-    text = path.read_bytes().decode("utf-8")
+    text = path.read_bytes().decode()
     lines = text.splitlines()
     while lines and not lines[-1]:
         lines.pop()
@@ -162,7 +164,7 @@ def tracked_files(root: Path, paths: Sequence[Path] = ()) -> list[PurePosixPath]
     if result.returncode != 0:
         message = f"git ls-files failed: {result.stderr.decode('utf-8', errors='replace').strip()}"
         raise ValueError(message)
-    return [PurePosixPath(name) for name in result.stdout.decode("utf-8").split("\0") if name]
+    return [PurePosixPath(name) for name in result.stdout.decode().split("\0") if name]
 
 
 def is_test_input(path: PurePosixPath, pattern: str) -> bool:
@@ -225,7 +227,7 @@ def _lines(data: bytes, start: int) -> list[tuple[int, int, int]]:
 def _python_encoding(contents: Sequence[bytes]) -> tuple[int, str]:
     """Return the number of leading lines up to the encoding declaration (0 if absent), and the encoding."""
     for index, content in enumerate(contents[:2]):
-        match = CODING.match(content)
+        match = CODING.prefixmatch(content)
         if match:
             return index + 1, match.group(1).decode("ascii")
         if not BLANK_OR_COMMENT.fullmatch(content):
@@ -270,7 +272,7 @@ def locate(data: bytes, path: PurePosixPath) -> tuple[int, str]:
     if path.suffix == ".py":
         declaration_lines, encoding = _python_encoding(contents)
         leading = max(leading, declaration_lines)
-    elif path.suffix == ".feature" and contents and GHERKIN_LANGUAGE.match(contents[0]):
+    elif path.suffix == ".feature" and contents and GHERKIN_LANGUAGE.prefixmatch(contents[0]):
         leading = 1
     elif path.suffix == ".md":
         leading = max(leading, _front_matter_length(contents))
@@ -325,7 +327,7 @@ def header_comment(text: str, style: CommentStyle) -> list[str]:
 def _follows_too_late(following: bytes, path: PurePosixPath) -> bool:
     """Return whether the line after the notice should have preceded it."""
     first = LINE_END.split(following, maxsplit=1)[0]
-    return first.startswith(SHEBANG) or (path.suffix == ".py" and CODING.match(first) is not None)
+    return first.startswith(SHEBANG) or (path.suffix == ".py" and CODING.prefixmatch(first) is not None)
 
 
 def _problem_without_notice(data: bytes, text: str, block: bytes, style: CommentStyle, notice: Sequence[str]) -> str | None:

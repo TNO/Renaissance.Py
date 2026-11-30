@@ -6,15 +6,14 @@
 
 """Tests for the RecipeASTProcessor and its decorator helpers."""
 
-from collections.abc import Callable, Iterator
+lazy from collections.abc import Callable, Iterator
 
 import pytest
 from hamcrest import assert_that, equal_to, has_length, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
 from renaissance.syntax_tree import ASTFactory, ASTProcessor
-from renaissance.syntax_tree.batch_ast_processor import AST_FACTORY_AND_ATU, IterableProvider
 from renaissance.syntax_tree.recipe_ast_processor import (
     BatchASTProcessor,
     RecipeASTProcessor,
@@ -25,6 +24,7 @@ from renaissance.syntax_tree.recipe_ast_processor import (
     recipe_step,
 )
 from renaissance.syntax_tree.semantic_kind import SemanticKind
+lazy from renaissance.syntax_tree.batch_ast_processor import AST_FACTORY_AND_ATU, IterableProvider
 
 
 class TestRecipeASTProcessor:

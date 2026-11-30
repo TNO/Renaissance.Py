@@ -8,11 +8,11 @@
 
 import ast
 import re
-from collections.abc import Sequence
-from pathlib import Path
+lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
-import tree_sitter_python
 from libcst import SimpleStatementLine
+lazy import tree_sitter_python
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
@@ -21,10 +21,10 @@ from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.syntax_tree.match_finder import is_match
-from renaissance.syntax_tree.node_protocol import NodeProtocol
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import replace_dollar, use_dollar
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 _MATCH_ALL_RE = re.compile(r"^" + re.escape(MATCH_ALL) + r"\w+$")
 _MATCH_ONE_RE = re.compile(r"^" + re.escape(MATCH_ONE) + r"\w+$")
@@ -87,9 +87,9 @@ class PythonPattern:
             signature = _placeholder_name(node)
 
         if node.parser_kind in _PLACEHOLDER_PARSER_KINDS:
-            if _MATCH_ALL_RE.match(signature):
+            if _MATCH_ALL_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ALL
-            elif _MATCH_ONE_RE.match(signature):
+            elif _MATCH_ONE_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ONE
 
 

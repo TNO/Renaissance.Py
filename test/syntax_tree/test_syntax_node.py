@@ -13,7 +13,7 @@ import pytest
 
 import test.syntax_tree.infra_syntax_node
 import test.syntax_tree.infra_text_segment
-from renaissance.syntax_tree.text_segment import TextSegment
+lazy from renaissance.syntax_tree.text_segment import TextSegment
 
 
 def _offset_to_line_col(text: str, offset: int) -> tuple[int, int]:

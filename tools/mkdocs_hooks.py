@@ -11,9 +11,9 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from mkdocs.config.defaults import MkDocsConfig
 from mkdocs.plugins import event_priority, get_plugin_logger
 from mkdocs.utils.cache import download_and_cache_url
+lazy from mkdocs.config.defaults import MkDocsConfig
 
 log = get_plugin_logger(__name__)
 

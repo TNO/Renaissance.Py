@@ -7,7 +7,7 @@
 """Tests for the ASTRefactorActions helper."""
 
 from hamcrest import assert_that, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.syntax_tree import ASTRefactorActions
 from renaissance.syntax_tree.semantic_kind import SemanticKind

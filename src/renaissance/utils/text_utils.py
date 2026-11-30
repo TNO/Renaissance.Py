@@ -9,7 +9,7 @@
 import re
 from pathlib import Path
 
-import pyperclip
+lazy import pyperclip
 
 
 class TextUtils:

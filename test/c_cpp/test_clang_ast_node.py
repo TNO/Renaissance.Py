@@ -8,7 +8,7 @@
 
 import pytest
 from hamcrest import assert_that, has_length, has_string, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
 from renaissance.syntax_tree import ASTFactory

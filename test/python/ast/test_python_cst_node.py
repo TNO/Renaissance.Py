@@ -112,7 +112,7 @@ class TestPythonCstNode:
     def test_load_file_decodes_utf8(self, tmp_path: Path, source: str) -> None:
         """Verify load reads the file as UTF-8, whatever the locale's default encoding is."""
         path = tmp_path / "utf8.py"
-        path.write_bytes(source.encode("utf-8"))
+        path.write_bytes(source.encode())
 
         atu = PythonCstNode.load(path)
 
@@ -169,7 +169,7 @@ class _SubclassNode(PythonCstNode):
 def test_load_builds_every_node_from_the_subclass(source: str, tmp_path: Path) -> None:
     """Verify a subclass's load yields a tree whose nodes, roots, parents and siblings are all of that subclass."""
     file = tmp_path / "module.py"
-    file.write_text(source, encoding="utf-8", newline="\n")
+    file.write_text(source, newline="\n")
     pending: list[PythonCstNode] = [_SubclassNode.load(file)]
     while pending:
         node = pending.pop()

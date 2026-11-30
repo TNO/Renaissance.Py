@@ -12,10 +12,10 @@ import hypothesis
 import hypothesmith
 import libcst
 import pytest
-import tree_sitter
-import tree_sitter_python
 from hamcrest import assert_that, is_
 from hypothesis import HealthCheck, given, settings
+lazy import tree_sitter
+lazy import tree_sitter_python
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.tree_sitter.lst import LSTNode

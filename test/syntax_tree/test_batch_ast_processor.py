@@ -6,11 +6,11 @@
 
 """Tests for the BatchASTProcessor."""
 
-from collections.abc import Callable, Iterator
+lazy from collections.abc import Callable, Iterator
 
 import pytest
 from hamcrest import assert_that, equal_to, has_length, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
 from renaissance.recipes import CleanupRefactoring

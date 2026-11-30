@@ -6,10 +6,10 @@
 
 """AI: Structural protocol describing the interface consumed by generic syntax-tree algorithms."""
 
-from collections.abc import Mapping, Sequence
 from typing import Any, Protocol, Self, runtime_checkable
+lazy from collections.abc import Mapping, Sequence
 
-from renaissance.syntax_tree.semantic_kind import SemanticKind
+lazy from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 
 @runtime_checkable

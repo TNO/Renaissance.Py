@@ -26,9 +26,9 @@ import argparse
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+lazy from collections.abc import Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,7 +98,7 @@ def list_tracked_files(root: Path) -> list[TrackedFile]:
     if result.returncode != 0:
         message = f"git ls-files failed (exit code {result.returncode}):\n{result.stderr.decode('utf-8', 'replace').strip()}"
         raise RuntimeError(message)
-    return parse_ls_files_eol(result.stdout.decode("utf-8"))
+    return parse_ls_files_eol(result.stdout.decode())
 
 
 def find_violations(files: Iterable[TrackedFile]) -> list[Violation]:

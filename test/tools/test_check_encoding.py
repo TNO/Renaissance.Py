@@ -12,7 +12,7 @@ The tests run against byte strings and temporary files, so they do not depend on
 
 import importlib.util
 from pathlib import Path
-from types import ModuleType
+lazy from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
 

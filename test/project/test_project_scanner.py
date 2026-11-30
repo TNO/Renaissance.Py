@@ -12,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 from hamcrest import assert_that, calling, contains_inanyorder, empty, equal_to, is_, raises
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.project.project_scanner import (
     BearCppScanner,

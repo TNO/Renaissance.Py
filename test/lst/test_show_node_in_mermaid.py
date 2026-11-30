@@ -11,8 +11,8 @@ import textwrap
 import pytest
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
-import tree_sitter_python as tspython
 from hamcrest import assert_that, empty, is_not
+lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.integrations.tree_sitter.visualizer import LstVisualizer
@@ -41,6 +41,6 @@ class TestShowNodeInMermaid:
     def test_create_diagrams(self, raw, module) -> None:
         """AI: Verify rendering source code in each language grammar produces a non-empty Mermaid diagram."""
         result = self.process_code(module, raw)
-        # with open(f"lst_output_{module.__name__}.mmd", "w", encoding="utf-8") as f:
+        # with open(f"lst_output_{module.__name__}.mmd", "w") as f:
         #     f.write(mermaid)
         assert_that(textwrap.dedent(result), is_not(empty()))
