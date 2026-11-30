@@ -43,7 +43,7 @@ def source_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(check_layering, "ALLOWLIST", ())
     for package in ("core", "bindings"):
         (tmp_path / package).mkdir()
-        (tmp_path / package / "__init__.py").write_text("", encoding="utf-8")
+        (tmp_path / package / "__init__.py").write_text("")
     return tmp_path
 
 
@@ -55,7 +55,7 @@ def _write(source_root: Path, relative: str, source: str) -> None:
         if package == source_root:
             break
         (package / "__init__.py").touch()
-    path.write_text(source, encoding="utf-8")
+    path.write_text(source)
 
 
 def _pairs(source_root: Path) -> list[tuple[str, str]]:

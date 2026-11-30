@@ -149,7 +149,7 @@ def violations_in(path: Path, source_root: Path) -> list[Violation]:
         return []
     package = module if path.name == "__init__.py" else module.rpartition(".")[0]
     allowed = ALLOWED_DEPENDENCIES.get(source_layer, frozenset())
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    tree = ast.parse(path.read_text(), filename=str(path))
     violations: list[Violation] = []
     for site in iter_import_sites(tree.body, package):
         target_layer = layer_of(site.module)

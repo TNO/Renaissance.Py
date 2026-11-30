@@ -119,7 +119,7 @@ class Analysis:
 
 def load_notice(path: Path) -> tuple[str, ...]:
     """Return the lines of the notice in `path`, without trailing empty lines."""
-    text = path.read_bytes().decode("utf-8")
+    text = path.read_bytes().decode()
     lines = text.splitlines()
     while lines and not lines[-1]:
         lines.pop()
@@ -164,7 +164,7 @@ def tracked_files(root: Path, paths: Sequence[Path] = ()) -> list[PurePosixPath]
     if result.returncode != 0:
         message = f"git ls-files failed: {result.stderr.decode('utf-8', errors='replace').strip()}"
         raise ValueError(message)
-    return [PurePosixPath(name) for name in result.stdout.decode("utf-8").split("\0") if name]
+    return [PurePosixPath(name) for name in result.stdout.decode().split("\0") if name]
 
 
 def is_test_input(path: PurePosixPath, pattern: str) -> bool:

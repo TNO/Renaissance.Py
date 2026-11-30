@@ -11,7 +11,7 @@ decodes with the ANSI code page by default, so a file written as Latin-1 or UTF-
 mojibake, breaks `ruff`, `pyright`, `mkdocs` or a parser test, and produces a diff full of unrelated
 changes the first time somebody saves it again.
 
-A byte order mark is rejected as well. It is valid UTF-8, but it is not stripped by `encoding="utf-8"`,
+A byte order mark is rejected as well. It is valid UTF-8, but decoding as UTF-8 does not strip it,
 so it turns up as a stray U+FEFF character at the start of the first token, in a shebang, in a YAML
 document or in a Markdown heading.
 
@@ -76,7 +76,7 @@ def encoding_problem(data: bytes) -> str | None:
     if is_binary(data):
         return None
     try:
-        data.decode("utf-8")
+        data.decode()
     except UnicodeDecodeError as error:
         return f"not valid UTF-8: byte 0x{data[error.start]:02x} at offset {error.start} ({error.reason})"
     return None
@@ -93,7 +93,7 @@ def tracked_files(root: Path) -> list[Path]:
     if result.returncode != 0:
         message = f"git ls-files failed (exit code {result.returncode}):\n{result.stderr.decode('utf-8', 'replace').strip()}"
         raise RuntimeError(message)
-    names = result.stdout.decode("utf-8").split("\0")
+    names = result.stdout.decode().split("\0")
     return [root / name for name in names if name]
 
 

@@ -15,7 +15,6 @@ from steps.conftest import FEATURES_BASE_DIR
 @scenario(
     "convert-unit-to-pytest.feature",
     "convert unittest to pytest",
-    encoding="utf-8",
     features_base_dir=str(FEATURES_BASE_DIR),
 )
 def test_convert_unit_to_pytest() -> None:

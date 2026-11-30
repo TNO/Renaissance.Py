@@ -356,7 +356,7 @@ class PythonRstNode:
         # Keep a uniform loader signature across AST node implementations.
         # Python's AST parser does not need extra arguments or a working dir.
         _ = extra_args, working_dir
-        with Path(file_path).open(encoding="utf-8") as file:
+        with Path(file_path).open() as file:
             content = file.read()
             return PythonRstNode.load_from_text(content, str(file_path))
 

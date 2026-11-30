@@ -426,7 +426,7 @@ def _known_bug(reason: str) -> pytest.MarkDecorator:
 def _write_test_file(tmp_path: Path, source: str) -> Path:
     """Write the dedented source to test_foo.py in tmp_path and return its path."""
     target = tmp_path / "test_foo.py"
-    target.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+    target.write_text(textwrap.dedent(source).lstrip())
     return target
 
 

@@ -231,7 +231,7 @@ class PythonCstNode:
     @classmethod
     def load(cls, file_path: Path) -> Self:
         """Parse the Python source file at file_path into a tree of nodes of this class."""
-        with Path(file_path).open(encoding="utf-8") as file:
+        with Path(file_path).open() as file:
             content = file.read()
             return cls.load_from_text(content, str(file_path))
 

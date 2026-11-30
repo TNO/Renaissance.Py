@@ -40,7 +40,6 @@ def context():
 @scenario(
     "refactor-python-file.feature",
     "python code",
-    encoding="utf-8",
     features_base_dir=str(FEATURES_BASE_DIR),
 )
 def test_refactor_python_file() -> None:
