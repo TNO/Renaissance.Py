@@ -11,7 +11,7 @@ import textwrap
 
 import pytest
 from hamcrest import assert_that, empty, has_length, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode

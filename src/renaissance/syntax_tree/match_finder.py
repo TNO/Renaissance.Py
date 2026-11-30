@@ -6,8 +6,8 @@
 
 """AI: Pattern matching engine that finds AST nodes matching a given pattern."""
 
-from collections.abc import Iterable, Sequence
 from typing import Any, Self
+lazy from collections.abc import Iterable, Sequence
 
 from renaissance.syntax_tree.node_protocol import NodeProtocol
 from renaissance.syntax_tree.pattern_kind import PatternKind

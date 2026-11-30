@@ -17,7 +17,7 @@ from typing import Protocol, cast
 
 import pytest
 from hamcrest import assert_that, contains_string, ends_with, equal_to, is_, not_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 import targets
 from renaissance.integrations.python.ast.rst_node import PythonRstNode

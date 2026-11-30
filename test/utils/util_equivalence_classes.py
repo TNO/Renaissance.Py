@@ -10,8 +10,8 @@ import itertools
 from collections.abc import Callable, Sequence
 
 import pytest
-from _pytest.mark.structures import ParameterSet
 from hamcrest import assert_that, equal_to
+lazy from _pytest.mark.structures import ParameterSet
 
 from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.node_protocol import NodeProtocol

@@ -23,9 +23,9 @@ as CI does; both report and neither writes.
 import argparse
 import ast
 import sys
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+lazy from collections.abc import Iterable, Iterator
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT / "src"
@@ -83,7 +83,6 @@ class ImportSite:
 
     module: str
     line: int
-    type_checking_only: bool
 
 
 @dataclass(frozen=True)
@@ -96,13 +95,11 @@ class Violation:
     target_layer: str
     path: Path
     line: int
-    type_checking_only: bool
 
     def describe(self, relative_to: Path) -> str:
         """Return a one-line report naming the file and line, so terminals can link to it."""
-        suffix = " [type-checking only]" if self.type_checking_only else ""
         location = self.path.relative_to(relative_to) if self.path.is_relative_to(relative_to) else self.path
-        return f"{location}:{self.line}: {self.module} ({self.source_layer}) imports {self.imported} ({self.target_layer}){suffix}"
+        return f"{location}:{self.line}: {self.module} ({self.source_layer}) imports {self.imported} ({self.target_layer})"
 
 
 def module_name(path: Path, source_root: Path) -> str:
@@ -132,26 +129,16 @@ def resolve_import(name: str | None, package: str, level: int) -> str:
     return f"{prefix}.{name}" if name else prefix
 
 
-def _is_type_checking_test(test: ast.expr) -> bool:
-    """Return whether `test` is the `TYPE_CHECKING` condition of a type-checking-only block."""
-    if isinstance(test, ast.Name):
-        return test.id == "TYPE_CHECKING"
-    return isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
-
-
-def iter_import_sites(nodes: Iterable[ast.AST], package: str, *, type_checking: bool) -> Iterator[ImportSite]:
-    """Yield every import below `nodes`, including those nested in functions and in `if TYPE_CHECKING` blocks."""
+def iter_import_sites(nodes: Iterable[ast.AST], package: str) -> Iterator[ImportSite]:
+    """Yield every import below `nodes`, including lazy imports and those nested in functions and blocks."""
     for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
-                yield ImportSite(alias.name, node.lineno, type_checking)
+                yield ImportSite(alias.name, node.lineno)
         elif isinstance(node, ast.ImportFrom):
-            yield ImportSite(resolve_import(node.module, package, node.level), node.lineno, type_checking)
-        elif isinstance(node, ast.If) and _is_type_checking_test(node.test):
-            yield from iter_import_sites(node.body, package, type_checking=True)
-            yield from iter_import_sites(node.orelse, package, type_checking=type_checking)
+            yield ImportSite(resolve_import(node.module, package, node.level), node.lineno)
         else:
-            yield from iter_import_sites(ast.iter_child_nodes(node), package, type_checking=type_checking)
+            yield from iter_import_sites(ast.iter_child_nodes(node), package)
 
 
 def violations_in(path: Path, source_root: Path) -> list[Violation]:
@@ -164,7 +151,7 @@ def violations_in(path: Path, source_root: Path) -> list[Violation]:
     allowed = ALLOWED_DEPENDENCIES.get(source_layer, frozenset())
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     violations: list[Violation] = []
-    for site in iter_import_sites(tree.body, package, type_checking=False):
+    for site in iter_import_sites(tree.body, package):
         target_layer = layer_of(site.module)
         if target_layer is None or target_layer == source_layer or target_layer in allowed:
             continue
@@ -176,7 +163,6 @@ def violations_in(path: Path, source_root: Path) -> list[Violation]:
                 target_layer=target_layer,
                 path=path,
                 line=site.line,
-                type_checking_only=site.type_checking_only,
             ),
         )
     return violations

@@ -6,15 +6,15 @@
 
 """Tests documenting basic code-to-code matching for the Python pattern matcher."""
 
-from collections.abc import Sequence
 from typing import ClassVar
+lazy from collections.abc import Sequence
 
 import pytest
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.syntax_tree.node_protocol import NodeProtocol
 from utils.util_equivalence_classes import assert_pair_equivalence, make_parametersets_of_equivalence_classes
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 
 class TestPythonMatcherBasic:

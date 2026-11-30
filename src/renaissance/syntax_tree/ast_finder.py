@@ -9,10 +9,10 @@
 import re
 from collections.abc import Callable, Iterator, Sequence
 
-from renaissance.syntax_tree.ast_node import ASTNode
-from renaissance.syntax_tree.node_protocol import NodeProtocol
-from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import traverse
+lazy from renaissance.syntax_tree.ast_node import ASTNode
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
+lazy from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 
 class ASTFinder:

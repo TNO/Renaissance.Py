@@ -16,11 +16,11 @@ import subprocess
 import sys
 import tempfile
 import warnings
-from collections.abc import Sequence
 from functools import cache
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Self, override
+lazy from collections.abc import Sequence
 
 from renaissance.integrations.clang.cpp_utils import CPPUtils, matches_node_kind
 from renaissance.integrations.clang.kinds import CLANG_KIND_MAP

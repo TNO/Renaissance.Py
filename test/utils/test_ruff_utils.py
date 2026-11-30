@@ -6,8 +6,8 @@
 
 """Tests for the ruff helpers that clean up and format the files a recipe changed."""
 
-from collections.abc import Callable, Sequence
-from pathlib import Path
+lazy from collections.abc import Callable, Sequence
+lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to

@@ -12,7 +12,7 @@ The unit tests run against synthetic package trees, so they stay valid when `src
 
 import importlib.util
 from pathlib import Path
-from types import ModuleType
+lazy from types import ModuleType
 
 import pytest
 
@@ -86,12 +86,10 @@ def test_import_inside_a_function_is_reported(source_root: Path) -> None:
     assert _pairs(source_root) == [("core.node", "bindings.parser")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
 
 
-def test_type_checking_import_is_reported_and_flagged(source_root: Path) -> None:
-    """Assert an import that only exists for the type checker is reported, and marked as such."""
-    _write(source_root, "core/node.py", "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from bindings.parser import Parser\n")
-    violations = check_layering.find_violations(source_root)
-    flags = [(violation.imported, violation.type_checking_only) for violation in violations]
-    assert flags == [("bindings.parser", True)]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+def test_lazy_import_is_reported(source_root: Path) -> None:
+    """Assert a lazy import, which only loads its module on first use, does not escape the check."""
+    _write(source_root, "core/node.py", "lazy from bindings.parser import Parser\nlazy import bindings.lexer\n")
+    assert _pairs(source_root) == [("core.node", "bindings.parser"), ("core.node", "bindings.lexer")]  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
 
 
 def test_same_layer_and_external_imports_are_ignored(source_root: Path) -> None:

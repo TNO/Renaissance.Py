@@ -7,11 +7,11 @@
 """AI: ASTNode implementation backed by libclang's Python bindings."""
 
 import sys
-from collections.abc import Sequence
 from functools import cache
 from operator import attrgetter
 from pathlib import Path
 from typing import Any, override
+lazy from collections.abc import Sequence
 
 import clang.native
 from clang.cindex import Config, Cursor, CursorKind, Index, TypeKind

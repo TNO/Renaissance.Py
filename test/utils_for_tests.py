@@ -7,7 +7,7 @@
 """AI: Shared debug-printing and dict-compression helpers used across the test suite."""
 
 import re
-from collections.abc import Sequence
+lazy from collections.abc import Sequence
 
 import hypothesis
 
