@@ -150,8 +150,14 @@ lint.ignore = [
 lint.flake8-annotations.allow-star-arg-any = true
 lint.flake8-copyright.author = "TNO"
 lint.flake8-tidy-imports.ban-relative-imports = "all"
-# Heavy or parser-specific packages that a run should only load when it uses them.
-lint.flake8-tidy-imports.require-lazy = [ "clang", "networkx", "pyperclip", "tree_sitter", "tree_sitter_python" ]
+# Packages that only some runs use, imported lazily so the other runs do not pay for loading them.
+lint.flake8-tidy-imports.require-lazy = [
+  "clang",              # optional parser backend for C and C++ (libclang bindings)
+  "networkx",           # only used to export code graphs; slow to import
+  "pyperclip",          # only used to copy text to the clipboard; loads ctypes
+  "tree_sitter",        # optional tree-sitter parser backend (LST)
+  "tree_sitter_python", # Python grammar for the tree-sitter backend
+]
 
 [tool.pyproject-fmt]
 generate_python_version_classifiers = false
