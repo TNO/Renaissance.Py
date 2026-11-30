@@ -8,8 +8,8 @@ from parameterized import parameterized
 
 from renaissance.core.match import match_pattern
 from renaissance.core.model import ASTFactory
-from renaissance.integrations.clang import CPatternFactory
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.parser_bindings.clang.libclang import CPatternFactory
+from renaissance.parser_bindings.python.ast import PythonRstNode
 from test.unit.shared.factories import Factories
 
 
