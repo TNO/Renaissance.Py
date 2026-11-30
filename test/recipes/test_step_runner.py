@@ -6,11 +6,11 @@
 
 """Tests for Step/run_steps."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, equal_to
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.step_runner import Step, run_steps

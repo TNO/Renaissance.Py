@@ -7,11 +7,11 @@
 """Shared fixture for the TypeParameterCheck tests."""
 
 import textwrap
-from collections.abc import Callable
 from pathlib import Path
+lazy from collections.abc import Callable
 
 import pytest
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_parameter_check import TypeParameterCheck

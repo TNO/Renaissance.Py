@@ -20,9 +20,9 @@ Example:
 import argparse
 import textwrap
 from collections import Counter
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+lazy from collections.abc import Sequence
 
 from termcolor import colored
 
@@ -611,7 +611,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             localization=localization,
             commit_summary=commit_summary,
         )
-        args.report.write_text(report_text, encoding="utf-8")
+        args.report.write_text(report_text)
 
     return 3 if any(report.error is not None for report in reports) else 0
 

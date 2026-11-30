@@ -12,12 +12,12 @@ import re
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
+lazy from pathlib import Path
 
 import libcst as cst
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, matches_regexp, not_
-from hamcrest.core.matcher import Matcher
+lazy from hamcrest.core.matcher import Matcher
 
 from rejuvenation import migration_type_recipes as migration
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
@@ -49,7 +49,7 @@ def _report_of(tmp_path: Path, *args: str) -> str:
     """Run main() with args and --report, and return the Markdown report it wrote."""
     report = tmp_path / "report.md"
     migration.main([*args, "--report", str(report)])
-    return report.read_text(encoding="utf-8")
+    return report.read_text()
 
 
 class TestProcessFile:
@@ -58,21 +58,21 @@ class TestProcessFile:
     def test_converts_function_but_keeps_a_declaration_imported_elsewhere(self, tmp_path: Path) -> None:
         """The function is converted on disk, the declaration stays, and the report says why it stayed."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
 
         report = migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset({"T"}))
 
         assert_that(migration.has_fixed(report), equal_to(obj=True))
         reasons = report.reasons or {}
         assert_that(reasons.get("orphaned"), equal_to({"T": UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT}))
-        written = target.read_text(encoding="utf-8")
+        written = target.read_text()
         assert_that(written, contains_string("def identity[T](x: T) -> T:"))
         assert_that(written, contains_string('T = TypeVar("T")'))
 
     def test_syntax_error_reported_as_error_not_raised(self, tmp_path: Path) -> None:
         """A file that fails to parse is reported on FileReport.error, not raised."""
         target = tmp_path / "broken.py"
-        target.write_text("def broken(:\n", encoding="utf-8")
+        target.write_text("def broken(:\n")
 
         report = migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset[str]())
 
@@ -98,12 +98,12 @@ class TestRuffCleanup:
     ) -> None:
         """The redundant TypeVar import is dropped unless --no-ruff; conversion runs either way."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
 
         exit_code = migration.main([str(target), "--py", "3.12", *extra_args])
 
         assert_that(exit_code, equal_to(0))
-        written = target.read_text(encoding="utf-8")
+        written = target.read_text()
         assert_that(written, contains_string("def identity[T]"))
         assert_that(written, import_matcher)
 
@@ -134,16 +134,16 @@ class TestRuffCleanup:
     def test_converted_signature_keeps_its_names(self, tmp_path: Path, source: str, signature: str) -> None:
         """After the ruff pass, a declared type parameter and its uses in the signature have the same name."""
         target = tmp_path / "mod.py"
-        target.write_text(source, encoding="utf-8")
+        target.write_text(source)
 
         exit_code = migration.main([str(target), "--py", "3.12"])
 
         assert_that(exit_code, equal_to(0))
-        assert_that(target.read_text(encoding="utf-8"), contains_string(signature))
+        assert_that(target.read_text(), contains_string(signature))
 
     def test_unmodified_sibling_file_is_left_untouched(self, tmp_path: Path) -> None:
         """A sibling file with no TypeVar usage - and its own genuinely-unused import - survives main() byte-for-byte."""
-        (tmp_path / "mod.py").write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        (tmp_path / "mod.py").write_text(LEGACY_TYPEVAR_SOURCE)
         sibling = tmp_path / "sibling.py"
         sibling_source = textwrap.dedent("""\
             import os
@@ -152,12 +152,12 @@ class TestRuffCleanup:
             def greet() -> str:
                 return "hi"
             """)
-        sibling.write_text(sibling_source, encoding="utf-8")
+        sibling.write_text(sibling_source)
 
         exit_code = migration.main([str(tmp_path), "--py", "3.12"])
 
         assert_that(exit_code, equal_to(0))
-        assert_that(sibling.read_text(encoding="utf-8"), equal_to(sibling_source))
+        assert_that(sibling.read_text(), equal_to(sibling_source))
 
 
 class TestConsoleReportNeedsReviewSection:
@@ -166,7 +166,7 @@ class TestConsoleReportNeedsReviewSection:
     def test_names_are_listed_per_file_under_their_reason_and_the_documentation_is_linked_once(self, tmp_path: Path) -> None:
         """Each reason is a heading with its files and names below it; the documentation is linked once, without per-name anchors."""
         target = tmp_path / "mod.py"
-        target.write_text(UNSAFE_TYPEVAR_SOURCE, encoding="utf-8")
+        target.write_text(UNSAFE_TYPEVAR_SOURCE)
 
         output = _report_of(tmp_path, str(target), "--py", "3.12")
 
@@ -177,7 +177,7 @@ class TestConsoleReportNeedsReviewSection:
 
     def test_files_and_names_sharing_a_reason_are_listed_under_one_heading(self, tmp_path: Path) -> None:
         """A reason is printed once, with every file it applies to, and a file lists all its names on one line."""
-        (tmp_path / "one.py").write_text(UNSAFE_TYPEVAR_SOURCE, encoding="utf-8")
+        (tmp_path / "one.py").write_text(UNSAFE_TYPEVAR_SOURCE)
         (tmp_path / "two.py").write_text(
             textwrap.dedent("""\
                 from typing import TypeVar
@@ -190,7 +190,6 @@ class TestConsoleReportNeedsReviewSection:
                 def identity(x: U) -> U:
                     return x
                 """),
-            encoding="utf-8",
         )
         (tmp_path / "three.py").write_text(
             textwrap.dedent("""\
@@ -205,7 +204,6 @@ class TestConsoleReportNeedsReviewSection:
                 def pair(a: A, b: B) -> tuple[A, B]:
                     return a, b
                 """),
-            encoding="utf-8",
         )
 
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
@@ -232,7 +230,6 @@ class TestConsoleReportNeedsReviewSection:
                     def get(self, x: T) -> T:
                         return x
                 """),
-            encoding="utf-8",
         )
 
         output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
@@ -264,7 +261,6 @@ class TestConsoleReportModifiedSection:
                 def g[U](y: U) -> U:
                     return y
                 """),
-            encoding="utf-8",
         )
 
         output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
@@ -303,11 +299,11 @@ class TestPrivateTypeParameterRename:
     ) -> None:
         """The rename runs by default, after the conversion, and is described next to what else was done to the name."""
         target = tmp_path / "mod.py"
-        target.write_text(source, encoding="utf-8")
+        target.write_text(source)
 
         output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
 
-        assert_that(target.read_text(encoding="utf-8"), contains_string(signature))
+        assert_that(target.read_text(), contains_string(signature))
         assert_that(output, contains_string(report_line))
         assert_that(output, contains_string("- leading underscore removed: _T"))
 
@@ -334,12 +330,12 @@ class TestPrivateTypeParameterRename:
     ) -> None:
         """A name the recipe cannot rename safely stays as it is, under its reason in NEEDS MANUAL REVIEW."""
         target = tmp_path / "mod.py"
-        target.write_text(source, encoding="utf-8")
+        target.write_text(source)
 
         output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
 
         message = UNSAFE_RULES[reason].message
-        assert_that(target.read_text(encoding="utf-8"), equal_to(source))
+        assert_that(target.read_text(), equal_to(source))
         assert_that(output, contains_string("NEEDS MANUAL REVIEW (1)"))
         assert_that(output, contains_string(message[:1].upper() + message[1:]))
 
@@ -367,9 +363,9 @@ class TestSummaryTables:
 
     def test_counts_per_kind_and_reasons_by_frequency(self, tmp_path: Path) -> None:
         """A name counts once per file, needs review if it has a reason, errored files are skipped, reasons are ranked."""
-        (tmp_path / "fixed.py").write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
-        (tmp_path / "exported_1.py").write_text(UNSAFE_TYPEVAR_SOURCE, encoding="utf-8")
-        (tmp_path / "exported_2.py").write_text(UNSAFE_TYPEVAR_SOURCE, encoding="utf-8")
+        (tmp_path / "fixed.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        (tmp_path / "exported_1.py").write_text(UNSAFE_TYPEVAR_SOURCE)
+        (tmp_path / "exported_2.py").write_text(UNSAFE_TYPEVAR_SOURCE)
         (tmp_path / "bound_paramspec.py").write_text(
             textwrap.dedent("""\
                 from collections.abc import Callable
@@ -381,9 +377,8 @@ class TestSummaryTables:
                 def wrap(f: Callable[P, int]) -> Callable[P, int]:
                     return f
                 """),
-            encoding="utf-8",
         )
-        (tmp_path / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+        (tmp_path / "broken.py").write_text("def broken(:\n")
 
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
 
@@ -450,7 +445,7 @@ class TestCommitSummary:
     ) -> None:
         """Names are grouped by what was done to them, with the files they were fixed in; leftover review is summarised by reason."""
         for name, source in files.items():
-            (tmp_path / name).write_text(source, encoding="utf-8")
+            (tmp_path / name).write_text(source)
 
         report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
 
@@ -461,7 +456,7 @@ class TestCommitSummary:
 
     def test_no_message_when_no_file_was_modified(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """A run that changes nothing prints no commit message and the report has no commit message section."""
-        (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+        (tmp_path / "a.py").write_text("x = 1\n")
 
         report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
 
@@ -492,7 +487,7 @@ class TestManualReviewLine:
         """Without --report, a run whose only outcome is refusals prints the review line, and no commit message."""
         paths = [tmp_path / f"mod_{index}.py" for index in range(file_count)]
         for path in paths:
-            path.write_text(_DEFAULT_TYPEVAR_SOURCE, encoding="utf-8")
+            path.write_text(_DEFAULT_TYPEVAR_SOURCE)
 
         migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
 
@@ -500,7 +495,7 @@ class TestManualReviewLine:
         message = UNSAFE_RULES[UnsafeReason.PEP696_VERSION_GATE].message
         assert_that(output, contains_string(f"{expected}: {message} ({file_count})."))
         assert_that(output, not_(contains_string(_COMMIT_SUBJECT)))
-        assert_that([path.read_text(encoding="utf-8") for path in paths], equal_to([_DEFAULT_TYPEVAR_SOURCE] * file_count))
+        assert_that([path.read_text() for path in paths], equal_to([_DEFAULT_TYPEVAR_SOURCE] * file_count))
 
 
 class TestReportOutput:
@@ -508,7 +503,7 @@ class TestReportOutput:
 
     def test_report_is_not_printed_nor_written_without_report_flag(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """Without --report, the output has no report sections and no report file is created."""
-        (tmp_path / "mod.py").write_text(UNSAFE_TYPEVAR_SOURCE, encoding="utf-8")
+        (tmp_path / "mod.py").write_text(UNSAFE_TYPEVAR_SOURCE)
 
         migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
 
@@ -530,14 +525,14 @@ class TestReportOutput:
     ) -> None:
         """A --report path whose parent is not a directory exits with code 2, naming the parent, before any file changes."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
 
         with pytest.raises(SystemExit) as excinfo:
             migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(tmp_path / report_path)])
 
         assert_that(excinfo.value.code, equal_to(2))
         assert_that(capsys.readouterr().err, contains_string(f"--report: directory does not exist: {(tmp_path / report_path).parent}"))
-        assert_that(target.read_text(encoding="utf-8"), equal_to(LEGACY_TYPEVAR_SOURCE))
+        assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
 
 class TestIgnore:
@@ -551,13 +546,13 @@ class TestIgnore:
         """Neither file changes, the ignored one is listed but not checked, and its name counts as reported and ignored."""
         shared_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
         user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
-        (tmp_path / "shared.py").write_text(shared_source, encoding="utf-8")
-        (tmp_path / "user.py").write_text(user_source, encoding="utf-8")
+        (tmp_path / "shared.py").write_text(shared_source)
+        (tmp_path / "user.py").write_text(user_source)
 
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff", "--ignore", "shared.py")
 
-        assert_that((tmp_path / "shared.py").read_text(encoding="utf-8"), equal_to(shared_source))
-        assert_that((tmp_path / "user.py").read_text(encoding="utf-8"), equal_to(user_source))
+        assert_that((tmp_path / "shared.py").read_text(), equal_to(shared_source))
+        assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
         assert_that(output, contains_string("**IGNORED FILES (1)**\n  `shared.py`\n"))
         assert_that(capsys.readouterr().out, not_(contains_string("shared.py checked")))
         assert_that(
@@ -571,13 +566,13 @@ class TestNoLocalization:
 
     def test_importer_is_left_untouched_and_the_report_counts_the_name_as_ignored(self, tmp_path: Path) -> None:
         """The importer is unchanged, no file is listed as ignored, and the imported name counts as reported and ignored."""
-        (tmp_path / "shared.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n', encoding="utf-8")
+        (tmp_path / "shared.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n')
         user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
-        (tmp_path / "user.py").write_text(user_source, encoding="utf-8")
+        (tmp_path / "user.py").write_text(user_source)
 
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff", "--no-localization")
 
-        assert_that((tmp_path / "user.py").read_text(encoding="utf-8"), equal_to(user_source))
+        assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
         assert_that(output, not_(contains_string("IGNORED FILES")))
         assert_that(_table_rows(output, "Kind")[0], equal_to(["TypeVar", "2", "0", "1", "1"]))
 
@@ -588,7 +583,7 @@ class TestPerFileProgressFeedback:
     def test_progress_line_path_has_no_parent_segments(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """A target containing `..` is normalized before its files are reported."""
         good = tmp_path / "good.py"
-        good.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        good.write_text(LEGACY_TYPEVAR_SOURCE)
         (tmp_path / "sub").mkdir()
 
         migration.main([str(tmp_path / "sub" / ".."), "--py", "3.12"])
@@ -608,9 +603,9 @@ class TestMainBatchErrorIsolation:
     ) -> None:
         """A batch with one broken file still checks and converts the good file, prints the error, and exits with code 3."""
         good = tmp_path / "good.py"
-        good.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        good.write_text(LEGACY_TYPEVAR_SOURCE)
         broken = tmp_path / "broken.py"
-        broken.write_text("def broken(:\n", encoding="utf-8")
+        broken.write_text("def broken(:\n")
 
         exit_code = migration.main([str(tmp_path), "--py", "3.12"])
 
@@ -620,7 +615,7 @@ class TestMainBatchErrorIsolation:
         assert_that(output, contains_string(f"File {broken} checked."))
         assert_that(output, contains_string(f"File {broken} failed: ParserSyntaxError: "))
         assert_that(output, not_(contains_string(f"File {good} failed")))
-        assert_that(good.read_text(encoding="utf-8"), contains_string("def identity[T]"))
+        assert_that(good.read_text(), contains_string("def identity[T]"))
 
     @pytest.mark.parametrize(
         "broken_source",
@@ -631,7 +626,7 @@ class TestMainBatchErrorIsolation:
     )
     def test_multiline_error_keeps_its_layout_in_a_code_block(self, tmp_path: Path, broken_source: str) -> None:
         """In the report, the error's first line follows the file name, and its other lines form a text code block."""
-        (tmp_path / "broken.py").write_text(broken_source, encoding="utf-8")
+        (tmp_path / "broken.py").write_text(broken_source)
         with pytest.raises(cst.ParserSyntaxError) as excinfo:
             cst.parse_module(broken_source)
         first, *rest = f"ParserSyntaxError: {excinfo.value}".splitlines()
@@ -680,7 +675,7 @@ class TestMainFileEncoding:
     def test_file_that_is_not_utf8_is_reported_and_the_rest_of_the_batch_is_converted(self, tmp_path: Path, content: bytes) -> None:
         """The undecodable file is listed under ERRORS and left byte-identical, and the other file is converted."""
         good = tmp_path / "good.py"
-        good.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        good.write_text(LEGACY_TYPEVAR_SOURCE)
         undecodable = tmp_path / "undecodable.py"
         undecodable.write_bytes(content)
 
@@ -689,9 +684,9 @@ class TestMainFileEncoding:
         exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(report)])
 
         assert_that(exit_code, equal_to(3))
-        assert_that(report.read_text(encoding="utf-8"), contains_string("**ERRORS (1)**\n  `undecodable.py`"))
+        assert_that(report.read_text(), contains_string("**ERRORS (1)**\n  `undecodable.py`"))
         assert_that(undecodable.read_bytes(), equal_to(content))
-        assert_that(good.read_text(encoding="utf-8"), contains_string("def identity[T]"))
+        assert_that(good.read_text(), contains_string("def identity[T]"))
 
 
 def _function_using(name: str, imported: str) -> str:
@@ -750,17 +745,17 @@ class TestMainProjectWideImportSafety:
         """
         for relative, source in sources.items():
             (tmp_path / relative).parent.mkdir(exist_ok=True)
-            (tmp_path / relative).write_text(source, encoding="utf-8")
+            (tmp_path / relative).write_text(source)
         report = tmp_path / "report.md"
 
         exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(report)])
 
         assert_that(exit_code, equal_to(0))
-        report_text = report.read_text(encoding="utf-8")
+        report_text = report.read_text()
         assert_that(report_text, contains_string(f"Processed {len(sources)} files"))
         assert_that(report_text, contains_string("NEEDS MANUAL REVIEW (0)"))
         for relative in sources:
-            text = (tmp_path / relative).read_text(encoding="utf-8")
+            text = (tmp_path / relative).read_text()
             assert_that(text, not_(contains_string("TypeVar(")))
             assert_that(text, not_(matches_regexp(r"def \w+\(")))
         result = subprocess.run([sys.executable, "-c", f"import {modules}"], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
@@ -774,14 +769,14 @@ class TestMainProjectWideImportSafety:
         package = tmp_path / "pkg"
         package.mkdir()
         init_source = f'{import_line}\n\n__all__ = ["T"]\n'
-        (package / "__init__.py").write_text(init_source, encoding="utf-8")
+        (package / "__init__.py").write_text(init_source)
         base_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
-        (package / "base.py").write_text(base_source, encoding="utf-8")
+        (package / "base.py").write_text(base_source)
 
         migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
 
-        assert_that((package / "__init__.py").read_text(encoding="utf-8"), equal_to(init_source))
-        base_text = (package / "base.py").read_text(encoding="utf-8")
+        assert_that((package / "__init__.py").read_text(), equal_to(init_source))
+        base_text = (package / "base.py").read_text()
         assert_that(base_text, contains_string('T = TypeVar("T")'))
         assert_that(base_text, contains_string("def first[T](items: list[T]) -> T:"))
         same_object = "import pkg, pkg.base; assert pkg.T is pkg.base.T"
@@ -805,18 +800,18 @@ class TestMainProjectWideImportSafety:
         directory = tmp_path / package
         directory.mkdir(exist_ok=True)
         if package:
-            (directory / "__init__.py").write_text("", encoding="utf-8")
+            (directory / "__init__.py").write_text("")
         origin = directory / "origin.py"
-        origin.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        origin.write_text(LEGACY_TYPEVAR_SOURCE)
         consumer = directory / "consumer.py"
         consumer_source = f"{import_line}\n\n\ndef use(x: T) -> T:\n    return x\n"
-        consumer.write_text(consumer_source, encoding="utf-8")
+        consumer.write_text(consumer_source)
 
         exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
 
         assert_that(exit_code, equal_to(0))
-        assert_that(origin.read_text(encoding="utf-8"), contains_string('T = TypeVar("T")'))
-        assert_that(consumer.read_text(encoding="utf-8"), equal_to(consumer_source))
+        assert_that(origin.read_text(), contains_string('T = TypeVar("T")'))
+        assert_that(consumer.read_text(), equal_to(consumer_source))
 
     @pytest.mark.parametrize("target_arg", [pytest.param(".", id="dot"), pytest.param("pkg", id="subdirectory")])
     def test_origin_declaration_survives_with_relative_target(
@@ -828,18 +823,18 @@ class TestMainProjectWideImportSafety:
         """A relative target path still protects a declaration another file of the batch reads as a module attribute."""
         pkg = tmp_path / "pkg"
         pkg.mkdir()
-        (pkg / "typing_mod.py").write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        (pkg / "typing_mod.py").write_text(LEGACY_TYPEVAR_SOURCE)
         client_source = "from . import typing_mod" + _function_using("use", "typing_mod.T")
-        (pkg / "client.py").write_text(client_source, encoding="utf-8")
+        (pkg / "client.py").write_text(client_source)
         monkeypatch.chdir(tmp_path)
 
         exit_code = migration.main([target_arg, "--py", "3.12", "--no-ruff"])
 
         assert_that(exit_code, equal_to(0))
-        typing_mod_text = (pkg / "typing_mod.py").read_text(encoding="utf-8")
+        typing_mod_text = (pkg / "typing_mod.py").read_text()
         assert_that(typing_mod_text, contains_string('T = TypeVar("T")'))
         assert_that(typing_mod_text, contains_string("def identity[T](x: T) -> T:"))
-        assert_that((pkg / "client.py").read_text(encoding="utf-8"), equal_to(client_source))
+        assert_that((pkg / "client.py").read_text(), equal_to(client_source))
 
 
 class TestPyVersionFlag:
@@ -855,12 +850,12 @@ class TestPyVersionFlag:
     def test_py_flag_gates_rewrites(self, tmp_path: Path, py_version: str, expected: str, unexpected: str) -> None:
         """--py decides whether a type parameter default (PEP 696) is converted."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE.replace('TypeVar("T")', 'TypeVar("T", default=int)'), encoding="utf-8")
+        target.write_text(LEGACY_TYPEVAR_SOURCE.replace('TypeVar("T")', 'TypeVar("T", default=int)'))
 
         exit_code = migration.main([str(target), "--py", py_version])
 
         assert_that(exit_code, equal_to(0))
-        written = target.read_text(encoding="utf-8")
+        written = target.read_text()
         assert_that(written, contains_string(expected))
         assert_that(written, not_(contains_string(unexpected)))
 
@@ -880,7 +875,7 @@ class TestPyVersionFlag:
     ) -> None:
         """A missing or malformed --py flag exits with code 2 and an error saying what is wrong with it."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE, encoding="utf-8")
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
 
         with pytest.raises(SystemExit) as excinfo:
             migration.main([str(target), *bad_args])

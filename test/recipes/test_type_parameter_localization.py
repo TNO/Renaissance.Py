@@ -9,8 +9,8 @@
 import ast
 import builtins
 import textwrap
-from pathlib import Path
 from typing import cast
+lazy from pathlib import Path
 
 import libcst as cst
 import pytest

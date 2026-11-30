@@ -8,8 +8,9 @@
 
 import ast
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 from unittest.mock import patch
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, equal_to
@@ -18,9 +19,6 @@ from hypothesis import strategies as st
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_parameter_check import TypeParameterCheck
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 class _Declaration(NamedTuple):

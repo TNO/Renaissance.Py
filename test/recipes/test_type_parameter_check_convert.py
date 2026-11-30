@@ -8,8 +8,8 @@
 
 import ast
 import textwrap
-from collections.abc import Callable
 from typing import cast
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_entry, not_

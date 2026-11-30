@@ -152,7 +152,7 @@ class TestImportedProjectNames:
     def test_records_nothing_for_a_file_libcst_cannot_parse(self, tmp_path: Path, unparsable_source: str) -> None:
         """A file libcst cannot parse imports nothing, even when it also contains a project import."""
         (tmp_path / "origin.py").write_text("X = 1\n")
-        (tmp_path / "unparsable.py").write_text(f"from origin import X\n{unparsable_source}", encoding="utf-8")
+        (tmp_path / "unparsable.py").write_text(f"from origin import X\n{unparsable_source}")
 
         result = imported_project_names(tmp_path / "unparsable.py", tmp_path)
 

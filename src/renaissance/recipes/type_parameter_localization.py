@@ -6,10 +6,10 @@
 
 """Decide which TypeVar/ParamSpec/TypeVarTuple names a file imports from its project get a local declaration instead."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import cast
+lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 import libcst as cst
 
@@ -231,7 +231,7 @@ def _parse_origin(origin_path: Path) -> cst.Module:
 
     """
     try:
-        return cst.parse_module(origin_path.read_text(encoding="utf-8"))
+        return cst.parse_module(origin_path.read_text())
     except cst.ParserSyntaxError as error:
         raise SyntaxError(error.message, (str(origin_path), error.raw_line, error.raw_column + 1, None)) from error
 

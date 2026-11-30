@@ -6,9 +6,9 @@
 
 """Recipe that modernizes legacy TypeVar/ParamSpec/TypeVarTuple usage to PEP 695 syntax."""
 
-from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
+lazy from collections.abc import Sequence
 
 import libcst as cst
 
