@@ -22,7 +22,7 @@ authors = [
   { name = "Jinmin Hu", email = "jinmin.hu@capgemini.com" },
   { name = "Luna Li", email = "luna.li@capgemini.com" }
 ]
-requires-python = ">=3.14.10,<3.15"
+requires-python = ">=3.15.2,<3.16"
 dependencies = [
   "arpeggio>=2.0.3",
   "libclang-ng>=22.1.4.2",
