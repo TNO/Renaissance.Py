@@ -11,8 +11,8 @@ import re
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
-import tree_sitter_python
 from libcst import SimpleStatementLine
+lazy import tree_sitter_python
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension

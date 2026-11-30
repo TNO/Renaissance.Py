@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-import networkx as nx
+lazy import networkx as nx
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.syntax_tree.match_finder import match_pattern

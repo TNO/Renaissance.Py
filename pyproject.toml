@@ -150,6 +150,8 @@ lint.ignore = [
 lint.flake8-annotations.allow-star-arg-any = true
 lint.flake8-copyright.author = "TNO"
 lint.flake8-tidy-imports.ban-relative-imports = "all"
+# Heavy or parser-specific packages that a run should only load when it uses them.
+lint.flake8-tidy-imports.require-lazy = [ "clang", "networkx", "pyperclip", "tree_sitter", "tree_sitter_python" ]
 
 [tool.pyproject-fmt]
 generate_python_version_classifiers = false

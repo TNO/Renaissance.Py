@@ -7,8 +7,8 @@
 """Tests for concrete (LST-level) pattern matching against tree-sitter-parsed Python code."""
 
 import pytest
-import tree_sitter_python
 from hamcrest import assert_that, empty, has_length, is_, is_not
+lazy import tree_sitter_python
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.integrations.tree_sitter.extractor import Extractor

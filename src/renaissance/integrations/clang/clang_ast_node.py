@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any, override
 lazy from collections.abc import Sequence
 
-import clang.native
-from clang.cindex import Config, Cursor, CursorKind, Index, TypeKind
-from clang.cindex import TranslationUnit as ClangCindexTranslationUnit
+lazy import clang.native
+lazy from clang.cindex import Config, Cursor, CursorKind, Index, TypeKind
+lazy from clang.cindex import TranslationUnit as ClangCindexTranslationUnit
 
 from renaissance.integrations.clang.cpp_utils import matches_node_kind
 from renaissance.integrations.clang.kinds import CLANG_KIND_MAP
