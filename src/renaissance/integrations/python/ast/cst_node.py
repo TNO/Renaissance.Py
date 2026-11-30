@@ -231,8 +231,6 @@ class PythonCstNode:
     @classmethod
     def load(cls, file_path: Path) -> Self:
         """Parse the Python source file at file_path into a tree of nodes of this class."""
-        # TODO(FrancescoPezzella): drop the explicit encoding with Python 3.15, where UTF-8 is the default.
-        #  https://github.com/TNO/Renaissance.Py/issues/188
         with Path(file_path).open(encoding="utf-8") as file:
             content = file.read()
             return cls.load_from_text(content, str(file_path))
