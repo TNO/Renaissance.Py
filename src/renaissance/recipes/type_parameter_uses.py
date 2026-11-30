@@ -6,11 +6,11 @@
 
 """Find where a module-level TypeVar/ParamSpec/TypeVarTuple name is used, with libcst's scope analysis."""
 
-from collections.abc import Iterable
+lazy from collections.abc import Iterable
 
 import libcst as cst
 
-from renaissance.integrations.python.ast.cst_node import PythonCstNode
+lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
 
 
 def uses_of(root: PythonCstNode, name: str, decl_stmt: cst.Assign) -> list[PythonCstNode]:

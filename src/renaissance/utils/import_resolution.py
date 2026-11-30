@@ -6,14 +6,14 @@
 
 """Read the import statements of a module, and resolve project-internal `from X import Y` to the .py file they import from."""
 
-from collections.abc import Sequence
-from pathlib import Path
 from typing import cast
+lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 import libcst as cst
-import networkx as nx
 from libcst import matchers
 from libcst.helpers import get_full_name_for_node
+lazy import networkx as nx
 
 from renaissance.utils.cst_utils import assigned_names, module_statements
 
@@ -167,7 +167,7 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
     can't be read, decoded as UTF-8 or parsed imports nothing.
     """
     try:
-        module = cst.parse_module(file.read_text(encoding="utf-8"))
+        module = cst.parse_module(file.read_text())
     # TODO(FrancescoPezzella): libcst raises CSTLogicError on an implicit concatenation of t-strings, like `t"a" t"b"`,
     #  which is valid code.
     #  https://github.com/Instagram/LibCST/issues/1485

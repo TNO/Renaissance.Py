@@ -6,10 +6,10 @@
 
 """A small, generic way to sequence independently-committable fix actions across one or more recipes."""
 
-from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+lazy from collections.abc import Callable, Sequence
 
-from renaissance.syntax_tree import ASTProcessor
+lazy from renaissance.syntax_tree import ASTProcessor
 
 
 @dataclass(frozen=True)

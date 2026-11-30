@@ -6,13 +6,13 @@
 
 """The reasons a TypeVar/ParamSpec/TypeVarTuple is left unconverted, and the rules that decide them."""
 
-from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+lazy from collections.abc import Callable, Iterable
 
-import libcst as cst
 from libcst.codemod import CodemodContext
 from libcst.codemod.visitors import GatherExportsVisitor
+lazy import libcst as cst
 
 from renaissance.recipes.type_parameter_declarations import (
     declared_default,
