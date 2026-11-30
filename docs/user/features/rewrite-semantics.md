@@ -75,19 +75,23 @@ See [Figure 1.2 in the concept page](../concepts/rewrite-semantics.md#rewrite-se
 ## Scenario: Combination of prepend and surround
 
 1. on the same node: Prepend before surround
+
 1. on a node and a descendant of that node:
 
     * Surround of node always before prepend of descendant of that node
     * Prepend of node always before surround of descendant of that node
+
 1. on unrelated nodes: No interaction possible, so nothing to specify
 
 ## Scenario: Combination of append and surround
 
 1. on the same node: Append after surround
+
 1. on a node and a descendant of that node:
 
     * Surround of node always after append of descendant of that node
     * Append of node always after surround of descendant of that node
+
 1. on unrelated nodes: No interaction possible, so nothing to specify
 
 ## Scenario: Combination of insertions and replacement on the same node
@@ -100,51 +104,53 @@ combined-insertions order, the replacement text appears instead when the node is
 1. prepend and replace: the prepend text always precedes the replacement text.
 1. replace and append: the replacement text always precedes the append text.
 1. surround and replace: the surround's before-text always precedes, and its after-text always
-   follows, the replacement text.
+    follows, the replacement text.
 
 Each of the three combinations holds regardless of collection order.
 
 ## Scenario: Combination of multiple prepends
 
 1. on the same node: see
-   [multiple prepends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-   in the concept page for the ordering rule and example.
-1. on a node and a descendant of that node:
-   See the concept page for an illustration of
-   [prepends at the same text location](../concepts/rewrite-semantics.md#rewrite-semantics-prepends).
+    [multiple prepends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
+    in the concept page for the ordering rule and example.
 
-   | BDD keyword | step description                                                                                                                          |
-   | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-   | Given       | a programming language                                                                                                                    |
-   | and         | a source file written in that programming language                                                                                        |
-   | and         | a string not contained in that source file                                                                                                |
-   | and         | an AST extracted from that source file without errors                                                                                     |
-   | and         | a node of that AST                                                                                                                        |
-   | and         | a descendant of that node                                                                                                                 |
-   | When        | that node is prepended by a concatenation of that string with "node"                                                                      |
-   | and         | that descendant is prepended by a concatenation of that string with "descendant"                                                          |
-   | Then        | in the modified source file the concatenation of that string with "node" occurs before the concatenation of that string with "descendant" |
+1. on a node and a descendant of that node:
+    See the concept page for an illustration of
+    [prepends at the same text location](../concepts/rewrite-semantics.md#rewrite-semantics-prepends).
+
+    | BDD keyword | step description                                                                                                                          |
+    | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+    | Given       | a programming language                                                                                                                    |
+    | and         | a source file written in that programming language                                                                                        |
+    | and         | a string not contained in that source file                                                                                                |
+    | and         | an AST extracted from that source file without errors                                                                                     |
+    | and         | a node of that AST                                                                                                                        |
+    | and         | a descendant of that node                                                                                                                 |
+    | When        | that node is prepended by a concatenation of that string with "node"                                                                      |
+    | and         | that descendant is prepended by a concatenation of that string with "descendant"                                                          |
+    | Then        | in the modified source file the concatenation of that string with "node" occurs before the concatenation of that string with "descendant" |
 
 1. on unrelated nodes: No interaction possible, so nothing to specify
 
 ## Scenario: Combination of multiple appends
 
 1. on the same node: see
-   [multiple appends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-   in the concept page for the ordering rule and example.
+    [multiple appends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
+    in the concept page for the ordering rule and example.
+
 1. on a node and a descendant of that node
 
-   | BDD keyword | step description                                                                                                                         |
-   | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-   | Given       | a programming language                                                                                                                   |
-   | and         | a source file written in that programming language                                                                                       |
-   | and         | a string not contained in that source file                                                                                               |
-   | and         | an AST extracted from that source file without errors                                                                                    |
-   | and         | a node of that AST                                                                                                                       |
-   | and         | a descendant of that node                                                                                                                |
-   | When        | that node is append by a concatenation of that string with "node"                                                                        |
-   | and         | that descendant is appended by a concatenation of that string with "descendant"                                                          |
-   | Then        | in the modified source file the concatenation of that string with "node" occurs after the concatenation of that string with "descendant" |
+    | BDD keyword | step description                                                                                                                         |
+    | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+    | Given       | a programming language                                                                                                                   |
+    | and         | a source file written in that programming language                                                                                       |
+    | and         | a string not contained in that source file                                                                                               |
+    | and         | an AST extracted from that source file without errors                                                                                    |
+    | and         | a node of that AST                                                                                                                       |
+    | and         | a descendant of that node                                                                                                                |
+    | When        | that node is append by a concatenation of that string with "node"                                                                        |
+    | and         | that descendant is appended by a concatenation of that string with "descendant"                                                          |
+    | Then        | in the modified source file the concatenation of that string with "node" occurs after the concatenation of that string with "descendant" |
 
 1. on unrelated nodes: No interaction possible, so nothing to specify
 
@@ -153,22 +159,23 @@ Each of the three combinations holds regardless of collection order.
 Surround has before- and after-text.
 
 1. on the same node: see
-   [multiple surrounds at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-   in the concept page.
-1. on a node and a descendant of that node: see the concept page rule linked above for the general
-   rule; the table below gives the testable scenario.
+    [multiple surrounds at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
+    in the concept page.
 
-   | BDD keyword | step description                                                                              |
-   | ----------- | --------------------------------------------------------------------------------------------- |
-   | Given       | a programming language                                                                        |
-   | and         | a source file written in that programming language                                            |
-   | and         | an AST extracted from that source file without errors                                         |
-   | and         | a node of that AST                                                                            |
-   | and         | a descendant of that node                                                                     |
-   | When        | that node is surrounded with a before-text and an after-text                                  |
-   | and         | that descendant is surrounded with a before-text and an after-text                            |
-   | Then        | in the modified source file the node's before-text occurs before the descendant's before-text |
-   | and         | the descendant's after-text occurs before the node's after-text                               |
+1. on a node and a descendant of that node: see the concept page rule linked above for the general
+    rule; the table below gives the testable scenario.
+
+    | BDD keyword | step description                                                                              |
+    | ----------- | --------------------------------------------------------------------------------------------- |
+    | Given       | a programming language                                                                        |
+    | and         | a source file written in that programming language                                            |
+    | and         | an AST extracted from that source file without errors                                         |
+    | and         | a node of that AST                                                                            |
+    | and         | a descendant of that node                                                                     |
+    | When        | that node is surrounded with a before-text and an after-text                                  |
+    | and         | that descendant is surrounded with a before-text and an after-text                            |
+    | Then        | in the modified source file the node's before-text occurs before the descendant's before-text |
+    | and         | the descendant's after-text occurs before the node's after-text                               |
 
 1. on unrelated nodes: No interaction possible, so nothing to specify
 

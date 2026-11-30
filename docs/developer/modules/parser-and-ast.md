@@ -198,10 +198,10 @@ reparse behavior remain tests and responsibilities of the selected adapter.
 The repository has two independent Clang backends, and they obtain Clang in
 different ways:
 
-| Backend | Needs | Obtained from |
-| --- | --- | --- |
-| `ClangASTNode` | the `libclang` library | the pinned `libclang-ng` wheel, installed by `uv sync` |
-| `ClangJsonASTNode` | the `clang` or `clang++` driver | an LLVM installation on the machine |
+| Backend            | Needs                           | Obtained from                                          |
+| ------------------ | ------------------------------- | ------------------------------------------------------ |
+| `ClangASTNode`     | the `libclang` library          | the pinned `libclang-ng` wheel, installed by `uv sync` |
+| `ClangJsonASTNode` | the `clang` or `clang++` driver | an LLVM installation on the machine                    |
 
 `ClangASTNode` works without extra setup: `clang_ast_node.py` points libclang
 at the bundled native library, so its version is pinned by `pyproject.toml`

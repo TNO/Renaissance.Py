@@ -26,10 +26,8 @@ Transformation manipulates code using find / filter / manipulate workflows.
 * Offset-based batch modifications of strings
     * Insert and replace operations
         * remove is just replace with ""
-
 * AST-based batch modifications of strings
     * Replace (incl. remove), and insert (Prepend, append, and surround - e.g., for matching brackets)
-
 * Batch modification of Translation Unit (Single file of code)
     * Prepend, append, surround, replace of specific AST Node
     * Find, Filter (possibly multiple), and Replace functionality (whole match is replaced)

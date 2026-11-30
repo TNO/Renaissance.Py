@@ -74,8 +74,8 @@ docs = [
 ]
 lint = [
   "codespell>=2.4.3",
-  "pymarkdownlnt>=0.9.42",
   "pyproject-fmt>=2.30.6",
+  "rumdl>=0.3.10",
   # ruff is a direct dependency
 ]
 
@@ -202,12 +202,13 @@ run.omit = [ "features/*", "test/*" ]
 report.skip_covered = false
 report.show_missing = true
 
-[tool.pymarkdown]
-plugins.md013.heading_line_length = 140
-plugins.md013.line_length = 140
-plugins.md013.tables = false
-plugins.md013.code_blocks = false
-# Python-Markdown needs 4-space anchored list indentation; md007 expects CommonMark's 3, pml101 checks the 4-space style.
-plugins.md007.enabled = false
-plugins.pml101.enabled = true
-extensions.markdown-tables.enabled = true
+[tool.rumdl]
+flavor = "mkdocs"
+# Test inputs, see the Ruff exclusion above.
+exclude = [ "features/targets" ]
+MD013.line-length = 140
+MD013.heading-line-length = 140
+MD013.tables = false
+MD013.code-blocks = false
+MD060.enabled = true
+MD060.style = "aligned"

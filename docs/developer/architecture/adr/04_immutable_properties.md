@@ -14,11 +14,11 @@ Date: 2026-02-25
 
 Authors:
 
-- jinmin.hu@capgemini.com
-- huub.joosten@capgemini.com
-- luna.li@capgemini.com
-- paul.nelissen@esi.nl
-- pierre.vandelaar@tno.nl
+- <jinmin.hu@capgemini.com>
+- <huub.joosten@capgemini.com>
+- <luna.li@capgemini.com>
+- <paul.nelissen@esi.nl>
+- <pierre.vandelaar@tno.nl>
 
 ## Table of contents
 
@@ -45,7 +45,7 @@ produce a new node valid rather than mutating the existing node in-place.
 
 Implementation notes and recommendations for contributors:
 
-- Provide rewriter to create modified copies of nodes  (for example, a `replace`, `remove` `insert`
+- Provide rewriter to create modified copies of nodes (for example, a `replace`, `remove` `insert`
   pattern that returns a new node with the requested changes).
 - When storing modifications, make sure the result is still correct and raise exception in case of unsolvable conflict.
 

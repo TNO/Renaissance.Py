@@ -111,23 +111,26 @@ By following these steps, you will have configured, installed, and verified the 
 ### Configure the Environment
 
 - Open Visual Studio Code (VSCode).
+
 - Ensure that the Python extension is installed.
+
 - Open the project folder in VSCode, or run the following command in the project directory:
 
-  ```sh
-  code .
-  ```
+    ```sh
+    code .
+    ```
 
 - Select the interpreter from the `.venv` directory.
 
 ### Verify the Installation
 
 - Open the integrated terminal in VSCode.
+
 - Run the following command to execute the tests:
 
-  ```sh
-  uv run pytest
-  ```
+    ```sh
+    uv run pytest
+    ```
 
 - Check the output to ensure all tests pass successfully.
   Failing `clang_json` tests indicate that the `clang` driver is missing from `PATH`; see [Prerequisites](#prerequisites).
@@ -146,39 +149,49 @@ An incomplete list of todo's:
     - Parser bindings to connect different parsers to the core.
     - Tools that are needed in the development: They safe guard the renaissance development.
     - Tests including unit and feature tests, which internal structure reflects the structure of the whole archive.
+
 - Improve the nodeprotocol
     - The nodeprotocol currently has mutable attributes, while most parser have readonly attributes - The protocol must get readonly attributes.
     - The nodeprotocol doesn't link an AST node to a TextSegment of the code - This link has to be added
       (probably through inheritance as an ASTNode is a TextSegment).
+
 - Remove all issues detected by Ruff and Pyright
     - Do we want a union, e.g., X | Sequence[X], or just a Sequence[X] as type hint -
       as a single element of X can always be turned into a sequence of X elements?
+
 - Introduce the pattern class. Currently a pattern is just an ASTNode, yet a pattern is NOT an ASTNode.
   A pattern has placeholders.
     - A pattern should also have a semantic kind to ensure that exotic patterns, like created with PatternFactory.create_statement("$placeholder"),
       will only match a statement node and not every AST node.
+
 - Improve rewriter to support both AST-based and character-based code rewritting
   (see [user documentation for details.](https://tno.github.io/Renaissance.Py/user/concepts/rewrite-semantics/))
+
 - Improve the rewriter such that the rewriter and the parser have exactly the same (internal) representation of the code,
   as difference in representations can result in subtle errors.
+
 - Improve pattern matcher to report multiple assignments to placeholders.
   This aspect is crucial for quality. For example, when looking for instances of
 
-  ```python
-    if $cond:
-      $f($$before, $trueArg, $$after)
-    else:
-      $f($$before, $falseArg, $$after)
-  ```
+    ```python
+      if $cond:
+        $f($$before, $trueArg, $$after)
+      else:
+        $f($$before, $falseArg, $$after)
+    ```
 
-  we didn't considered the corner cases where both branches were identical.
-  Fortunately, we assert that we expected only one match, and hence were pointed to these unexpected corner cases.
+    we didn't considered the corner cases where both branches were identical.
+    Fortunately, we assert that we expected only one match, and hence were pointed to these unexpected corner cases.
+
 - Make a recursive find and replace.
     - Repeat until convergence and recursive find and replace can yield different results.
     - See the implementation in Renaissance-Ada as example.
+
 - Make interface and implementation in Python for variable read and written by a code snippet (sequence of AST Node)
+
 - Add tools for guard railing
     - A tool should check that the code in the renaissance core is independent of all other code.
+
 - Minor
     - The get_properties methods of both `ClangASTNode` and `ClangJsonASTNode` are not complete yet. This might cause mismatches in the `Match_Finder`
     - C++ constructs have not been tested yet
