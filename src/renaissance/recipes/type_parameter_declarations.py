@@ -7,8 +7,8 @@
 """Read and rewrite the declaration of a TypeVar/ParamSpec/TypeVarTuple: `NAME = TypeVar(...)`."""
 
 import builtins
-from collections.abc import Iterable
 from typing import cast
+lazy from collections.abc import Iterable
 
 import libcst as cst
 

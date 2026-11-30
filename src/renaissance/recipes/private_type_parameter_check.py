@@ -7,9 +7,9 @@
 """Recipe that drops the leading underscore from the names of PEP 695 type parameters."""
 
 import keyword
-from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import cast
+lazy from collections.abc import Mapping, Sequence
+lazy from pathlib import Path
 
 import libcst as cst
 

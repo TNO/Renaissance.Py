@@ -8,11 +8,11 @@
 
 import ast
 import textwrap
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
 from hamcrest import all_of, assert_that, contains_string, equal_to, has_entry, has_length, not_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_parameter_check import TypeParameterCheck

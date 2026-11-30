@@ -13,21 +13,16 @@ import importlib.util
 import json
 import subprocess
 import sys
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
+lazy from collections.abc import Callable
+lazy from pathlib import Path
+lazy from types import ModuleType
 
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_item, has_property, not_
 
 from renaissance.recipes.type_parameter_rules import UnsafeReason
-
-# TODO(FrancescoPezzella): Replace with a lazy import in Python 3.15.
-#  https://github.com/TNO/Renaissance.Py/issues/275
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from pathlib import Path
-    from types import ModuleType
-
-    from renaissance.recipes.type_parameter_check import TypeParameterCheck
+lazy from renaissance.recipes.type_parameter_check import TypeParameterCheck
 
 
 class _Diagnostic(NamedTuple):
@@ -41,14 +36,14 @@ class _Diagnostic(NamedTuple):
 
 def _write(source: str, path: Path) -> Path:
     """Write `source` to `path` and return `path`."""
-    path.write_text(source, encoding="utf-8")
+    path.write_text(source)
     return path
 
 
 def _type_check(path: Path) -> list[_Diagnostic]:
     """Return every diagnostic pyright reports for the file at `path`, `reveal_type` results included."""
     command = [sys.executable, "-m", "pyright", "--pythonpath", sys.executable, "--outputjson", str(path)]
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", cwd=path.parent, check=False)  # noqa: S603 - fixed argv
+    result = subprocess.run(command, capture_output=True, text=True, cwd=path.parent, check=False)  # noqa: S603 - fixed argv
     report = json.loads(result.stdout[result.stdout.index("{") :])
     return [
         _Diagnostic(item["range"]["start"]["line"] + 1, item["severity"], item.get("rule", ""), item["message"])

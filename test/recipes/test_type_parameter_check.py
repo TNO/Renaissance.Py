@@ -6,12 +6,12 @@
 
 """End-to-end tests for TypeParameterCheck.check() across its phases."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, not_
 
-from renaissance.recipes.type_parameter_check import TypeParameterCheck
+lazy from renaissance.recipes.type_parameter_check import TypeParameterCheck
 
 
 class TestTypeParameterCheck:

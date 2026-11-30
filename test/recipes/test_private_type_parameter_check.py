@@ -7,8 +7,8 @@
 """Tests for PrivateTypeParameterCheck."""
 
 import textwrap
-from collections.abc import Callable
-from pathlib import Path
+lazy from collections.abc import Callable
+lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to
@@ -23,7 +23,7 @@ def create_check(tmp_path: Path) -> Callable[[str], PrivateTypeParameterCheck]:
 
     def _create(text: str) -> PrivateTypeParameterCheck:
         file = tmp_path / "x.py"
-        file.write_text(textwrap.dedent(text), encoding="utf-8")
+        file.write_text(textwrap.dedent(text))
         subject = PrivateTypeParameterCheck(file)
         subject.in_memory = True
         return subject
