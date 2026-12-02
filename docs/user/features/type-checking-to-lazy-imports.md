@@ -54,7 +54,7 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
   `if`, a comment after an import and a comment between two imports are kept.
 - A comment after the last import keeps its indentation. `ruff format` dedents it.
 - When a block holds one import that spans several lines, the lines inside its parentheses keep their indentation. The
-  code stays valid.
+  code stays valid. `ruff format` dedents them.
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - `if 0:` is converted like `if False:`, since the pattern compares values with `==`.

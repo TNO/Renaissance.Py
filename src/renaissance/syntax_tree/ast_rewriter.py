@@ -529,13 +529,14 @@ class _RewriteActions:
         The text between the nodes is kept. A node with rewrites queued inside it is replaced by its rewritten text,
         and transform, if given, is applied to the text of each node.
         """
-        # TODO(FrancescoPezzella): one multi-line node is not dedented, e.g. `if X:\n    from a import (\n        B,\n    )`
-        #  through `$$body` keeps `        B,`; with a second node in front it is dedented. No issue yet.
+        # TODO(FrancescoPezzella): one multi-line node is not dedented, e.g. `if X:\n    $$body` -> `$$body` on
+        #  `if X:\n    if a:\n        b\n    else:\n        c` gives code that does not parse.
+        #  https://github.com/TNO/Renaissance.Py/issues/433
         if len(nodes) == 1:
             text = self.__get_text(nodes[0])
             return transform(text) if transform else text
         # TODO(FrancescoPezzella): an empty `$$x` raises IndexError here, e.g. `f($$args)` -> `g($$args)` on `f()`.
-        #  https://github.com/TNO/Renaissance.Py/issues/329
+        #  https://github.com/TNO/Renaissance.Py/issues/365
         start = self.cor_offset(nodes[0].offset)
         end = self.cor_offset(nodes[-1].extended_end_offset)
         rewriter = Rewriter(self.content[start:end])

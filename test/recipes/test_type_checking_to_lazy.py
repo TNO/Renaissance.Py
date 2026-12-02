@@ -14,6 +14,7 @@ lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
+from renaissance.utils.ruff_utils import run_ruff_format
 
 CONVERTED = [
     pytest.param(
@@ -55,15 +56,6 @@ CONVERTED = [
         "if TYPE_CHECKING:\n    import os\nx = 1\nif typing.TYPE_CHECKING:\n    import sys\n",
         "lazy import os\nx = 1\nlazy import sys\n",
         id="two-blocks",
-    ),
-    pytest.param(
-        "if TYPE_CHECKING:\n    from a import (  # names\n        B,\n        C,  # the C\n    )\n",
-        "lazy from a import (  # names\n    B,\n    C,  # the C\n)\n",
-        id="multi-line-import",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="a $$ placeholder bound to one multi-line node keeps the node's original indentation",
-        ),
     ),
     pytest.param(
         "if TYPE_CHECKING:\n    lazy from typing import LiteralString\n    import os\n",
@@ -108,6 +100,30 @@ class TestTypeCheckingToLazy:
         """The converted code compiles, and running the recipe on it again changes nothing."""
         compile(converted, "x.py", "exec")
         assert_that(run_recipe(mocker, converted), equal_to(converted))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(
+                "if TYPE_CHECKING:\n    from a import (  # names\n        B,\n        C,  # the C\n    )\n",
+                "lazy from a import (  # names\n    B,\n    C,  # the C\n)\n",
+                id="multi-line-import",
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    # last\n",
+                "lazy import os\n# last\n",
+                id="last-comment",
+            ),
+        ],
+    )
+    def test_ruff_format_corrects_the_indentation(self, mocker: MockerFixture, tmp_path: Path, source: str, expected: str) -> None:
+        """The converted code compiles, and ruff format corrects the indentation it was left with."""
+        converted = run_recipe(mocker, source)
+        compile(converted, "x.py", "exec")
+        file = tmp_path / "x.py"
+        file.write_text(converted)
+        run_ruff_format([file])
+        assert_that(file.read_text(), equal_to(expected))
 
     @pytest.mark.parametrize(
         "source",
