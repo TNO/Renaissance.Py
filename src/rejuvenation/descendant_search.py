@@ -8,8 +8,9 @@
 
 from arpeggio import flatten
 
-from renaissance.core.match import PatternMatch, match_pattern
-from renaissance.core.model import ASTNode
+from renaissance.core.match import match_pattern
+lazy from renaissance.core.match import PatternMatch
+lazy from renaissance.core.model import ASTNode
 
 
 def find_descendant_match(root: ASTNode, outer_pattern: ASTNode, inner_pattern: ASTNode) -> list[PatternMatch]:

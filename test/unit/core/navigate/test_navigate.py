@@ -6,7 +6,7 @@
 
 """Tests for the navigation of a syntax tree: the ancestors and the siblings of a node."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, contains_exactly, equal_to, is_, none, same_instance

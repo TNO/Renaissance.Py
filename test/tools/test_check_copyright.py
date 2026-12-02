@@ -146,7 +146,7 @@ def test_copyright_text_below_the_header_is_not_a_modified_notice() -> None:
 def test_an_invalid_notice_file_is_rejected(tmp_path: Path, content: str, message: str) -> None:
     """The notice must start with a non-empty line and have no trailing whitespace."""
     path = tmp_path / "COPYRIGHT.txt"
-    path.write_bytes(content.encode("utf-8"))
+    path.write_bytes(content.encode())
     with pytest.raises(ValueError, match=message):
         check_copyright.load_notice(path)
 
@@ -199,7 +199,7 @@ def _git(repository: Path, *arguments: str) -> None:
 @pytest.fixture
 def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Return a git repository with a notice, a test input, an excluded file and a file without the notice."""
-    (tmp_path / "COPYRIGHT.txt").write_bytes("\n".join(NOTICE).encode("utf-8") + b"\n")
+    (tmp_path / "COPYRIGHT.txt").write_bytes("\n".join(NOTICE).encode() + b"\n")
     (tmp_path / "pyproject.toml").write_bytes(b'[tool.ruff]\nextend-exclude = ["inputs"]\n')
     (tmp_path / "inputs").mkdir()
     (tmp_path / "inputs" / "sample.py").write_bytes(b"x = 1\n")

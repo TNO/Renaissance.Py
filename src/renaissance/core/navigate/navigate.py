@@ -10,7 +10,7 @@ Nodes are compared by identity, never by equality: node equality is structural, 
 tree can be equal.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+lazy from collections.abc import Callable, Iterator, Sequence
 
 from renaissance.core.navigate.protocols import HasParent, NodeNavigateProtocol
 

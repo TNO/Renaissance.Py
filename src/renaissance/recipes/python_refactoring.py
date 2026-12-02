@@ -9,9 +9,9 @@
 import ast
 import importlib
 import re
-from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
+lazy from collections.abc import Sequence
 
 from termcolor import colored
 

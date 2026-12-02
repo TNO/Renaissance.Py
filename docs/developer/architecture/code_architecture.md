@@ -14,7 +14,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 1. We have chosen [Python](https://www.python.org/) as the programming language for our implementation.
 
-    1. We have chosen the latest released version, currently 3.14, and when a new version is released we
+    1. We have chosen the latest released version, currently 3.15, and when a new version is released we
        intend to follow within three months, given that resources permit.
 
     1. We have chosen to use [typing](https://docs.python.org/3/library/typing.html) on all functions

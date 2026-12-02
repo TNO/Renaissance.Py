@@ -178,7 +178,7 @@ class Parent:
     def test_load_file_decodes_utf8(self, tmp_path: Path, source: str) -> None:
         """Verify load reads the file as UTF-8, whatever the locale's default encoding is."""
         path = tmp_path / "utf8.py"
-        path.write_bytes(source.encode("utf-8"))
+        path.write_bytes(source.encode())
 
         atu = PythonRstNode.load(path)
 

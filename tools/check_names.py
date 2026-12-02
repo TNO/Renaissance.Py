@@ -24,9 +24,9 @@ Run `python -m tools.check_names` locally, or `python -m tools.check_names --che
 import argparse
 import re
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+lazy from collections.abc import Iterable
 
 from tools.shared.repository_files import list_files, with_directories
 

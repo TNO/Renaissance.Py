@@ -9,7 +9,7 @@
 from more_itertools import flatten
 
 from renaissance.core.model import SemanticKind, find_semantic_kind
-from renaissance.core.processing import ASTProcessor
+lazy from renaissance.core.processing import ASTProcessor
 
 
 class CleanupRefactoring:

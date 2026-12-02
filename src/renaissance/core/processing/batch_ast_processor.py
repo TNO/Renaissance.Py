@@ -112,7 +112,7 @@ class BatchASTProcessor:
 
     @staticmethod
     def __eligible_file(file_filter: re.Pattern[str] | None, item: AST_FACTORY_AND_ATU) -> bool:
-        return file_filter is None or file_filter.match(item[1].filename) is not None
+        return file_filter is None or file_filter.prefixmatch(item[1].filename) is not None
 
 
 def process_atu(

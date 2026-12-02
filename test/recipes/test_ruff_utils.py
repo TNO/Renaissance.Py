@@ -6,8 +6,8 @@
 
 """Tests for the ruff helpers that clean up and format the files a recipe changed."""
 
-from collections.abc import Callable, Sequence
-from pathlib import Path
+lazy from collections.abc import Callable, Sequence
+lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to
@@ -38,11 +38,11 @@ def test_cleans_up_the_imports_of_each_file(tmp_path: Path, cases: list[tuple[st
     """Each file loses its unused imports and gets its imports sorted."""
     paths = [tmp_path / f"module_{index}.py" for index in range(len(cases))]
     for path, (source, _) in zip(paths, cases, strict=True):
-        path.write_text(source, encoding="utf-8")
+        path.write_text(source)
 
     run_ruff_import_cleanup(paths)
 
-    assert_that([path.read_text(encoding="utf-8") for path in paths], equal_to([expected for _, expected in cases]))
+    assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
 
 
 @pytest.mark.parametrize(
@@ -56,14 +56,14 @@ def test_cleans_up_the_imports_of_each_file(tmp_path: Path, cases: list[tuple[st
 )
 def test_formats_each_file(tmp_path: Path, cases: list[tuple[str, str]]) -> None:
     """Each file is rewritten in the ruff format style, with the line length of the ruff settings next to it."""
-    (tmp_path / "ruff.toml").write_text("line-length = 40\n", encoding="utf-8")
+    (tmp_path / "ruff.toml").write_text("line-length = 40\n")
     paths = [tmp_path / f"module_{index}.py" for index in range(len(cases))]
     for path, (source, _) in zip(paths, cases, strict=True):
-        path.write_text(source, encoding="utf-8")
+        path.write_text(source)
 
     run_ruff_format(paths)
 
-    assert_that([path.read_text(encoding="utf-8") for path in paths], equal_to([expected for _, expected in cases]))
+    assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
 
 
 @pytest.mark.parametrize(
@@ -81,9 +81,9 @@ def test_no_paths_changes_nothing(
 ) -> None:
     """An empty list leaves the files in the working directory untouched."""
     path = tmp_path / "module.py"
-    path.write_text(source, encoding="utf-8")
+    path.write_text(source)
     monkeypatch.chdir(tmp_path)
 
     ruff_helper([])
 
-    assert_that(path.read_text(encoding="utf-8"), equal_to(source))
+    assert_that(path.read_text(), equal_to(source))

@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-import networkx as nx
+lazy import networkx as nx
 
 from renaissance.core.model import SemanticKind
 from renaissance.parser_bindings.python.ast import PythonRstNode
@@ -17,6 +17,9 @@ from renaissance.parser_bindings.python.ast import PythonRstNode
 class PythonExtractor:
     """AI: Extractor that builds a codebase graph of Python modules and their contained statements."""
 
+    # TODO(FrancescoPezzella): every instance shares this graph and codebase, and building the graph here loads networkx
+    #  on import; create both in __init__. `PythonExtractor().graph is PythonExtractor().graph` is True.
+    #  https://github.com/TNO/Renaissance.Py/issues/429
     graph = nx.DiGraph()
     codebase: dict = {}
 

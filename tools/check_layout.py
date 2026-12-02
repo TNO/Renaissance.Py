@@ -29,10 +29,10 @@ import argparse
 import re
 import sys
 import tomllib
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+lazy from collections.abc import Iterable, Mapping
 
 from tools.shared.repository_files import list_files, with_directories
 

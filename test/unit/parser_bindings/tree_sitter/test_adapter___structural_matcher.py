@@ -8,8 +8,8 @@
 
 import pytest
 import tree_sitter_cpp as tscpp
-import tree_sitter_python as tspython
 from hamcrest import assert_that, has_length
+lazy import tree_sitter_python as tspython
 
 from renaissance.core.match import match_pattern
 from renaissance.parser_bindings.tree_sitter.adapter import TreeSitterAdapter

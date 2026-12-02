@@ -6,18 +6,14 @@
 
 """AI: Higher-level refactoring actions built on top of pattern matching and rewriting."""
 
-from collections.abc import Callable, Sequence
 from functools import cache
-from typing import TYPE_CHECKING
+lazy from collections.abc import Callable, Sequence
 
 from renaissance.core.match import MatchFinder, PatternMatch
-from renaissance.core.model import ASTNode, SemanticKind, matches_node
-from renaissance.core.processing import ASTProcessor
-
-# TODO(FrancescoPezzella): Replace with a lazy import in Python 3.15.
-#  https://github.com/TNO/Renaissance.Py/issues/275
-if TYPE_CHECKING:
-    from renaissance.parser_bindings.clang.libclang import CPPPatternFactory
+from renaissance.core.model import SemanticKind, matches_node
+lazy from renaissance.core.model import ASTNode
+lazy from renaissance.core.processing import ASTProcessor
+lazy from renaissance.parser_bindings.clang.libclang import CPPPatternFactory
 
 
 def _kind_predicate(kind):

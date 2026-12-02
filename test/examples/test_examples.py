@@ -6,7 +6,7 @@
 
 """Tests for the C refactoring example scripts."""
 
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import (
@@ -30,10 +30,11 @@ from rejuvenation.remove_unused_variable import (
     remove_unused_variable_using_refactor_method,
 )
 from rejuvenation.replace_if_with_ternary import replace_if_with_ternary
-from renaissance.core.model import ASTFactory, ASTNode
+from renaissance.core.model import ASTFactory
 from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
 from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
 from test.unit.shared.factories import Factories
+lazy from renaissance.core.model import ASTNode
 
 
 class TestRefactorWithNestedCompositions:

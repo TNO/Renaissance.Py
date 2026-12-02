@@ -13,7 +13,7 @@ from hamcrest import assert_that, has_length
 from renaissance.core.match import is_match
 from renaissance.core.model import SemanticKind, find_semantic_kind, traverse
 from renaissance.parser_bindings.tree_sitter.adapter import TreeSitterAdapter
-from renaissance.parser_bindings.tree_sitter.lst import LSTNode
+lazy from renaissance.parser_bindings.tree_sitter.lst import LSTNode
 
 
 class TestMatchers:

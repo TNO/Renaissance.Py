@@ -8,7 +8,7 @@
 
 import re
 
-from renaissance.parser_bindings.tree_sitter.lst import LST
+lazy from renaissance.parser_bindings.tree_sitter.lst import LST
 
 
 def signature_to_id(signature: str) -> str:

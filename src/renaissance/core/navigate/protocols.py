@@ -10,8 +10,8 @@ When a parser binding lets the nodes of its AST provide one of these protocols, 
 that need it become available for these nodes.
 """
 
-from collections.abc import Sequence
 from typing import Protocol, Self
+lazy from collections.abc import Sequence
 
 
 class HasParent(Protocol):

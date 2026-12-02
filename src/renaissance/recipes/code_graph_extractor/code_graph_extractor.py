@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-import networkx as nx
+lazy import networkx as nx
 
 from renaissance.core.model import SemanticKind
 from renaissance.parser_bindings.tree_sitter import TreeSitterAdapter

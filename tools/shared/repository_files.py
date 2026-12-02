@@ -11,8 +11,8 @@
 
 import shutil
 import subprocess
-from collections.abc import Iterable
-from pathlib import Path
+lazy from collections.abc import Iterable
+lazy from pathlib import Path
 
 
 def list_files(root: Path) -> set[str]:
@@ -27,7 +27,7 @@ def list_files(root: Path) -> set[str]:
         message = f"git ls-files failed (exit code {result.returncode}):\n{result.stderr.decode('utf-8', 'replace').strip()}"
         raise RuntimeError(message)
     # A file deleted from the working tree stays in the index until the deletion is staged.
-    return {path for path in result.stdout.decode("utf-8").split("\0") if path and (root / path).is_file()}
+    return {path for path in result.stdout.decode().split("\0") if path and (root / path).is_file()}
 
 
 def with_directories(files: Iterable[str]) -> set[str]:

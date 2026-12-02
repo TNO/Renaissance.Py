@@ -20,7 +20,7 @@ One encoding for the whole repository keeps the sources readable on every platfo
 by default, so a file saved as Latin-1 or UTF-16 silently becomes mojibake: `ruff`, `pyright`, `mkdocs` or a parser test fails on
 a character nobody typed, and the first person who saves the file again produces a diff full of unrelated changes.
 
-A byte order mark is rejected for a separate reason. It is valid UTF-8, but `encoding="utf-8"` does not strip it, so it survives
+A byte order mark is rejected for a separate reason. It is valid UTF-8, but decoding as UTF-8 does not strip it, so it survives
 as a U+FEFF character at the start of the first token — in a shebang, in a YAML document marker, or in a Markdown heading —
 where it is invisible in the editor and breaks the tool that reads the file.
 

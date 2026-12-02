@@ -6,8 +6,8 @@
 
 """Protocol defining syntax nodes such as AST, CST, and parse tree nodes."""
 
-from collections.abc import Mapping, Sequence
 from typing import Any, Protocol, Self, runtime_checkable
+lazy from collections.abc import Mapping, Sequence
 
 from renaissance.core.model.text_segment import TextSegment
 

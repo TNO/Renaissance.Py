@@ -9,7 +9,7 @@
 The tests run ruff, a development dependency, on small inputs; counting the pyright issues is left to the lint budget in CI.
 """
 
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
 
@@ -38,6 +38,6 @@ def test_ruff_issues_are_counted_per_rule_code(tmp_path: Path, monkeypatch: pyte
     """Assert every issue counts once for its rule code, with every rule selected."""
     modules = ["os", "sys"]
     source = tmp_path / "example.py"
-    source.write_text("".join(f"import {module}\n" for module in modules), encoding="utf-8")
+    source.write_text("".join(f"import {module}\n" for module in modules))
     monkeypatch.setattr(linters, "CHECK_PATHS", (str(source),))
     assert linters.count_ruff_issues()["F401"] == len(modules)  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)

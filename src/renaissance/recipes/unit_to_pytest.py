@@ -7,13 +7,15 @@
 """AI: Recipe that converts unittest-style test files to pytest style."""
 
 import textwrap
-from collections.abc import Sequence
 from pathlib import Path
+lazy from collections.abc import Sequence
 
-from renaissance.core.match import PatternMatch, match_pattern
-from renaissance.core.model import NodeProtocol, SemanticKind, find_semantic_kind
+from renaissance.core.match import match_pattern
+from renaissance.core.model import SemanticKind, find_semantic_kind
 from renaissance.parser_bindings.python.ast import convert_function
 from renaissance.recipes.python_refactoring import PythonRefactoring
+lazy from renaissance.core.match import PatternMatch
+lazy from renaissance.core.model import NodeProtocol
 
 
 # TODO(FrancescoPezzella): run() leaves broken or non-terminating output for common unittest files.

@@ -8,8 +8,8 @@
 
 import subprocess
 import sys
-from collections.abc import Sequence
-from pathlib import Path
+lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 
 def run_ruff_import_cleanup(paths: Sequence[Path]) -> None:

@@ -6,7 +6,7 @@
 
 """AI: Adapter that parses C/C++ source with libclang into the internal LST representation."""
 
-from clang import cindex
+lazy from clang import cindex
 
 from renaissance.core.pattern import detect_placeholder
 from renaissance.parser_bindings.tree_sitter import LST, LSTNode

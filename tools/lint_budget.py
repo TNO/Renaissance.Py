@@ -25,8 +25,8 @@ Run `python -m tools.lint_budget` to check and adopt improvements, and
 import argparse
 import json
 import sys
-from collections import Counter
 from pathlib import Path
+lazy from collections import Counter
 
 from tools.shared.linters import PYRIGHT_STRICT_CONFIG, ROOT, count_pyright_issues, count_ruff_issues
 
@@ -43,12 +43,12 @@ def load_budget() -> dict[str, dict[str, int]]:
     """AI: Read the per-kind budgets, treating a missing file as an empty budget."""
     if not BUDGET_FILE.exists():
         return {}
-    return json.loads(BUDGET_FILE.read_text(encoding="utf-8"))
+    return json.loads(BUDGET_FILE.read_text())
 
 
 def save_budget(budget: dict[str, dict[str, int]]) -> None:
     """AI: Write the per-kind budgets as sorted JSON, so updates produce minimal diffs."""
-    BUDGET_FILE.write_text(json.dumps(budget, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    BUDGET_FILE.write_text(json.dumps(budget, indent=2, sort_keys=True) + "\n", newline="\n")
 
 
 def compare(tool: str, counts: Counter[str], budgets: dict[str, int]) -> tuple[list[str], list[str]]:

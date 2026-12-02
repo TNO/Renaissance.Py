@@ -10,8 +10,8 @@ import functools
 from collections.abc import Callable, Sequence
 from typing import Any, TypeVar
 
-from renaissance.core.processing.ast_processor import ASTProcessor
 from renaissance.core.processing.batch_ast_processor import BatchASTProcessor, IterableProvider
+lazy from renaissance.core.processing.ast_processor import ASTProcessor
 
 TRecipe = TypeVar("TRecipe")
 TFunc = Callable[..., Any]

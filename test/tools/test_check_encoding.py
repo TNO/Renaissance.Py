@@ -9,7 +9,7 @@
 The tests run against byte strings and temporary files, so they do not depend on the contents of the repository.
 """
 
-from pathlib import Path
+lazy from pathlib import Path
 
 from tools import check_encoding
 

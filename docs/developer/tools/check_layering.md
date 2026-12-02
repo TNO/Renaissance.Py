@@ -49,7 +49,8 @@ CI runs `uv run lint-imports --no-cache`. Run it from the repository root, so th
 repository and not to the `test` package of the standard library.
 
 Import Linter checks indirect imports as well: in the `layers` contract, a chain of imports through a module that no layer
-lists counts as an import. Imports inside an `if TYPE_CHECKING:` block count too.
+lists counts as an import. A `lazy` import counts too, even when it is only used in annotations and never loads its module at
+run time: it is still a design dependency.
 
 ## Known violations
 

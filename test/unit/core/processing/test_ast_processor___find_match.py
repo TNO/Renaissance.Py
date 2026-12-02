@@ -7,7 +7,7 @@
 """Tests for the ASTProcessor pattern-match/find functionality."""
 
 from hamcrest import assert_that, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.core.match import PatternMatch
 from renaissance.core.model import ASTFactory

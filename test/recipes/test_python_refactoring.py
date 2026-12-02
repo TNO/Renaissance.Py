@@ -16,14 +16,14 @@ import pytest
 from hamcrest import assert_that, contains_string, equal_to, is_
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.core.model import SemanticKind
 from renaissance.parser_bindings.python.ast import PythonRstNode
-from renaissance.parser_bindings.python.ast.factory import PythonFactory
 from renaissance.parser_bindings.python.libcst import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring, snake_case
 from renaissance.recipes.unit_to_pytest import UnitToPytest
+lazy from renaissance.parser_bindings.python.ast.factory import PythonFactory
 
 
 class TestPythonRefactoring:

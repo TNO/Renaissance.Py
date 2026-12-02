@@ -6,7 +6,7 @@
 
 """Tests for the ASTRewriter: removing, replacing and inserting code around matched nodes."""
 
-from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Sequence
 
 import pytest
 from hamcrest import assert_that, has_length, is_

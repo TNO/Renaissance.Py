@@ -6,14 +6,15 @@
 
 """AI: Processor that coordinates parsing, pattern matching, and rewriting of a single AST."""
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import renaissance.core.match
-from renaissance.core.match import PatternMatch
-from renaissance.core.model import ASTFactory, ASTFinder, ASTNode, NodeProtocol, SemanticKind, find_semantic_kind
+from renaissance.core.model import ASTFinder, find_semantic_kind
 from renaissance.core.rewrite import ASTRewriter, Rewritable
+lazy from renaissance.core.match import PatternMatch
+lazy from renaissance.core.model import ASTFactory, ASTNode, NodeProtocol, SemanticKind
 
 
 class ASTProcessor:

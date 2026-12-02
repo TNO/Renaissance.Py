@@ -6,7 +6,7 @@
 
 """The node equality helpers, with which parser bindings implement __eq__."""
 
-from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
 
 def equal_in_properties(mine: Mapping[str, object], other: Mapping[str, object], is_relevant_property: Callable[[str], bool]) -> bool:

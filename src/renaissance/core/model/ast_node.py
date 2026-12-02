@@ -11,17 +11,17 @@ from __future__ import annotations
 import re
 import sys
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
 from enum import Enum
 from pathlib import Path
 from typing import Any, Self
+lazy from collections.abc import Callable, Sequence
 
 from renaissance.core.model.format import format_node
 from renaissance.core.model.node_protocol import NodeProtocol
 from renaissance.core.model.node_utils import process_node
-from renaissance.core.model.semantic_kind import SemanticKind
 from renaissance.core.model.text_utils import TextUtils
 from renaissance.core.navigate import nearest_proper_ancestor, next_sibling, previous_sibling
+lazy from renaissance.core.model.semantic_kind import SemanticKind
 
 
 # enum with ABORT, CONTINUE and SKIP
@@ -159,7 +159,7 @@ class ASTNode[NodeT, TranslationUnitT](ABC):
     def get_ancestor(self, kind: str | re.Pattern[str]) -> Self | None:
         """Return the nearest proper ancestor whose kind matches the pattern kind, case-insensitively and as a prefix, or None."""
         pattern = re.compile(kind, re.IGNORECASE) if isinstance(kind, str) else kind
-        return nearest_proper_ancestor(self, lambda ancestor: pattern.match(ancestor.kind) is not None)
+        return nearest_proper_ancestor(self, lambda ancestor: pattern.prefixmatch(ancestor.kind) is not None)
 
     @staticmethod
     @abstractmethod

@@ -29,10 +29,10 @@ import re
 import sys
 import tokenize
 import tomllib
-from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+lazy from collections.abc import Iterable, Iterator, Mapping
 
 from tools.shared.repository_files import list_files, with_directories
 
@@ -140,7 +140,7 @@ def is_read(file: str, exclude: Iterable[str]) -> bool:
 def markdown_texts(content: str) -> Iterator[tuple[int, str]]:
     """Yield each line of a Markdown file with its number, without the targets of its links."""
     for number, line in enumerate(content.splitlines(), 1):
-        if not MARKDOWN_LINK_DEFINITION.match(line):
+        if not MARKDOWN_LINK_DEFINITION.prefixmatch(line):
             yield number, MARKDOWN_LINK_TARGET.sub("]()", line)
 
 
@@ -237,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         config = parse_config(load_config(ROOT / "pyproject.toml"))
         files = list_files(ROOT)
-        contents = {file: (ROOT / file).read_text(encoding="utf-8") for file in sorted(files) if is_read(file, config.exclude)}
+        contents = {file: (ROOT / file).read_text() for file in sorted(files) if is_read(file, config.exclude)}
     except (ConfigError, OSError, RuntimeError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         print(f"Could not check the references in {ROOT}: {error}", file=sys.stderr)  # noqa: T201 (a script reports on stdout and stderr)
         return EXIT_TOOL_FAILURE

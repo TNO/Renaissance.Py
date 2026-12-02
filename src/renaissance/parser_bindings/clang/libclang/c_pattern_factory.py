@@ -7,18 +7,19 @@
 """AI: Factory for building C/C++ AST patterns from Clang-parsed source."""
 
 import re
-from collections.abc import Sequence
+lazy from collections.abc import Sequence
 
 from more_itertools import first
 from more_itertools.more import last
 
-from renaissance.core.model import ASTFactory, ASTNode, ASTShower, SemanticKind, find_nodes
+from renaissance.core.model import ASTNode, ASTShower, SemanticKind, find_nodes
 from renaissance.parser_bindings.clang.libclang.cpp_utils import CPPUtils
 from renaissance.parser_bindings.clang.libclang.predicates import (
     is_clang_compound_statement,
     is_clang_kind,
     is_clang_macro_definition,
 )
+lazy from renaissance.core.model import ASTFactory
 
 SHOW_NODE = False
 
@@ -267,7 +268,7 @@ class CPPPatternFactory(CPatternFactory):
 
     def create_constructor_call(self, pattern: str):
         """AI: Create an AST node for a C++ constructor call matching the given pattern."""
-        class_and_args = re.match(R"([$\w]+)\(([^)]+)\)", pattern.replace(" ", ""))
+        class_and_args = re.prefixmatch(R"([$\w]+)\(([^)]+)\)", pattern.replace(" ", ""))
         if class_and_args:
             class_name = class_and_args.group(1)
             args = class_and_args.group(2).split(",")

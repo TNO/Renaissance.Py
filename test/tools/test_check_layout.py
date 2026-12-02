@@ -10,7 +10,7 @@ The unit tests check synthetic file lists; one integration test checks the repos
 """
 
 import shutil
-from collections.abc import Mapping
+lazy from collections.abc import Mapping
 
 import pytest
 from hamcrest import assert_that, calling, empty, equal_to, is_, raises

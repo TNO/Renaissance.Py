@@ -8,7 +8,7 @@
 
 import json
 from collections import Counter
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to
@@ -59,20 +59,20 @@ def test_fewer_issues_are_reported_as_improvement() -> None:
 
 def test_check_fails_when_a_new_issue_is_introduced(budget_file, monkeypatch) -> None:
     """AI: Assert the gate fails and keeps the budget when a pull request adds an issue."""
-    budget_file.write_text(json.dumps({"ruff": {"E501": 1}, "pyright": {}}), encoding="utf-8")
+    budget_file.write_text(json.dumps({"ruff": {"E501": 1}, "pyright": {}}))
     _stub_counts(monkeypatch, ruff={"E501": 2}, pyright={})
 
     assert lint_budget.main([]) == lint_budget.EXIT_OVER_BUDGET
-    assert json.loads(budget_file.read_text(encoding="utf-8"))["ruff"] == {"E501": 1}
+    assert json.loads(budget_file.read_text())["ruff"] == {"E501": 1}
 
 
 def test_reduced_counts_are_adopted_as_the_new_budget(budget_file, monkeypatch) -> None:
     """AI: Assert the budget ratchets down to the reduced counts."""
-    budget_file.write_text(json.dumps({"ruff": {"E501": 5}, "pyright": {"reportUnusedVariable": 2}}), encoding="utf-8")
+    budget_file.write_text(json.dumps({"ruff": {"E501": 5}, "pyright": {"reportUnusedVariable": 2}}))
     _stub_counts(monkeypatch, ruff={"E501": 3}, pyright={"reportUnusedVariable": 2})
 
     assert lint_budget.main([]) == lint_budget.EXIT_OK
-    assert json.loads(budget_file.read_text(encoding="utf-8")) == {"ruff": {"E501": 3}, "pyright": {"reportUnusedVariable": 2}}
+    assert json.loads(budget_file.read_text()) == {"ruff": {"E501": 3}, "pyright": {"reportUnusedVariable": 2}}
 
 
 def test_the_budget_is_written_with_lf_line_endings(budget_file: Path) -> None:
@@ -84,11 +84,11 @@ def test_the_budget_is_written_with_lf_line_endings(budget_file: Path) -> None:
 
 def test_check_mode_accepts_an_improvement_without_writing(budget_file, monkeypatch) -> None:
     """AI: Assert CI mode passes a pull request that lowers the counts and never writes the budget file."""
-    budget_file.write_text(json.dumps({"ruff": {"E501": 5}, "pyright": {}}), encoding="utf-8")
+    budget_file.write_text(json.dumps({"ruff": {"E501": 5}, "pyright": {}}))
     _stub_counts(monkeypatch, ruff={"E501": 3}, pyright={})
 
     assert lint_budget.main(["--check"]) == lint_budget.EXIT_OK
-    assert json.loads(budget_file.read_text(encoding="utf-8"))["ruff"] == {"E501": 5}
+    assert json.loads(budget_file.read_text())["ruff"] == {"E501": 5}
 
 
 def test_the_budget_file_is_written_with_lf_line_endings(budget_file: Path) -> None:
@@ -99,9 +99,9 @@ def test_the_budget_file_is_written_with_lf_line_endings(budget_file: Path) -> N
 
 def test_removal_is_advised_when_no_issues_are_left(budget_file, monkeypatch, capsys) -> None:
     """AI: Assert the user is told the budget functionality can be removed once all issues are gone."""
-    budget_file.write_text(json.dumps({"ruff": {"E501": 1}, "pyright": {}}), encoding="utf-8")
+    budget_file.write_text(json.dumps({"ruff": {"E501": 1}, "pyright": {}}))
     _stub_counts(monkeypatch, ruff={}, pyright={})
 
     assert lint_budget.main([]) == lint_budget.EXIT_OK
     assert "can be removed" in capsys.readouterr().out
-    assert json.loads(budget_file.read_text(encoding="utf-8")) == {"ruff": {}, "pyright": {}}
+    assert json.loads(budget_file.read_text()) == {"ruff": {}, "pyright": {}}

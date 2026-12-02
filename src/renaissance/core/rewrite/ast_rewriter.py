@@ -499,7 +499,7 @@ class _RewriteActions:
                         if not end_index:
                             raise ValueError("No closing ` found")
                         regex = replacement[index + place_holder_length + 1 : end_index]
-                        regex_match = re.match(regex, raw_signature)
+                        regex_match = re.prefixmatch(regex, raw_signature)
                         if regex_match:
                             raw_signature = "".join(regex_match.groups())
                         place_holder_length = end_index - index + 1

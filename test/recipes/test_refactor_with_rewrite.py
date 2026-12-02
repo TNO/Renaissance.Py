@@ -10,7 +10,7 @@ import textwrap
 
 import pytest
 from hamcrest import assert_that, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring

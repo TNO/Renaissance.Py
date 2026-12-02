@@ -6,7 +6,7 @@
 
 """Helpers over the libcst tree of one module: its top-level statements, the names they read or bind and the comment trailing a line."""
 
-from collections.abc import Iterator
+lazy from collections.abc import Iterator
 
 import libcst as cst
 

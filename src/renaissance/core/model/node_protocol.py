@@ -6,11 +6,11 @@
 
 """AI: Structural protocol describing the interface consumed by generic syntax-tree algorithms."""
 
-from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
+lazy from collections.abc import Mapping
 
-from renaissance.core.model.semantic_kind import SemanticKind
 from renaissance.core.navigate import NodeNavigateProtocol
+lazy from renaissance.core.model.semantic_kind import SemanticKind
 
 
 @runtime_checkable

@@ -6,11 +6,11 @@
 
 """AI: Protocol for a contiguous range of sibling syntax nodes."""
 
-from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
+lazy from collections.abc import Sequence
 
-from renaissance.core.model.syntax_node import SyntaxNode
 from renaissance.core.model.text_segment import TextSegment
+lazy from renaissance.core.model.syntax_node import SyntaxNode
 
 # TODO: Do we only want to wrap the AST sequence matches in AST pattern matching?
 #       or also the parser output?

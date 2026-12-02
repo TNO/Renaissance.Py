@@ -8,13 +8,13 @@
 
 import pytest
 
-from renaissance.core.model import NodeProtocol
 from renaissance.parser_bindings.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.parser_bindings.python.ast.rst_node import PythonRstNode
 from test.unit.parser_bindings.python.ast.shared.util_equivalence_classes import (
     assert_pair_equivalence,
     make_parametersets_of_equivalence_classes,
 )
+lazy from renaissance.core.model import NodeProtocol
 
 
 class TestPythonAstMatcherRepresentation:

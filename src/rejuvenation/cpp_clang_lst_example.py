@@ -6,7 +6,7 @@
 
 """AI: Example script demonstrating parsing and visualizing C++ source with the Clang LST adapter."""
 
-import clang
+lazy import clang
 
 from renaissance.core.model import ASTShower
 from renaissance.parser_bindings.clang.libclang import ClangAdapter

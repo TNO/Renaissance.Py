@@ -9,7 +9,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from renaissance.core.model.ast_node import ASTNode
+lazy from renaissance.core.model.ast_node import ASTNode
 
 
 class ASTFactory:

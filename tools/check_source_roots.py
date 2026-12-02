@@ -16,9 +16,9 @@ neither writes.
 import argparse
 import sys
 import tomllib
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+lazy from collections.abc import Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 

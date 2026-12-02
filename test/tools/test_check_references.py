@@ -10,7 +10,7 @@ The unit tests check synthetic files; one integration test checks the repository
 """
 
 import shutil
-from collections.abc import Mapping
+lazy from collections.abc import Mapping
 
 import pytest
 from tools.shared.repository_files import with_directories

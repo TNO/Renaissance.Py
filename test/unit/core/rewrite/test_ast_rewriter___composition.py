@@ -7,11 +7,11 @@
 """Tests for the ASTRewriter: composing replacements from matches, and combining several rewrites."""
 
 import sys
-from collections.abc import Callable
+lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, has_length, is_
-from pytest_mock import MockerFixture
+lazy from pytest_mock import MockerFixture
 
 from renaissance.core.match import PatternMatch, find_all, match_pattern
 from renaissance.core.model import ASTFactory

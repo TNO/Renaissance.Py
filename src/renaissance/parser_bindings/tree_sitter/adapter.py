@@ -6,7 +6,7 @@
 
 """AI: Adapter that parses source code with tree-sitter into the internal LST representation."""
 
-from tree_sitter import Language, Parser
+lazy from tree_sitter import Language, Parser
 
 from renaissance.core.pattern import detect_placeholder, replace_dollar
 from renaissance.parser_bindings.tree_sitter.lst import LST, LSTNode

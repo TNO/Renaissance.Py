@@ -6,7 +6,7 @@
 
 """Tests that tree-sitter LST nodes expose the expected NodeProtocol metadata."""
 
-import tree_sitter_python
+lazy import tree_sitter_python
 
 from renaissance.core.model import SemanticKind
 from renaissance.parser_bindings.tree_sitter.adapter import TreeSitterAdapter
