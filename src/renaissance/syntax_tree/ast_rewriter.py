@@ -529,6 +529,8 @@ class _RewriteActions:
         The text between the nodes is kept. A node with rewrites queued inside it is replaced by its rewritten text,
         and transform, if given, is applied to the text of each node.
         """
+        # TODO(FrancescoPezzella): one multi-line node is not dedented, e.g. `if X:\n    from a import (\n        B,\n    )`
+        #  through `$$body` keeps `        B,`; with a second node in front it is dedented. No issue yet.
         if len(nodes) == 1:
             text = self.__get_text(nodes[0])
             return transform(text) if transform else text

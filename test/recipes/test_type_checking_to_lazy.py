@@ -1,0 +1,127 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Tests for the TypeCheckingToLazy recipe."""
+
+from pathlib import Path
+
+import pytest
+from hamcrest import assert_that, equal_to
+lazy from pytest_mock import MockerFixture
+
+from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
+
+CONVERTED = [
+    pytest.param(
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from typing import LiteralString\n",
+        "from typing import TYPE_CHECKING\nlazy from typing import LiteralString\n",
+        id="from-import",
+    ),
+    pytest.param(
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typing as T\n",
+        "from typing import TYPE_CHECKING\nlazy import typing as T\n",
+        id="import-as",
+    ),
+    pytest.param(
+        "import typing\n\nif typing.TYPE_CHECKING:\n    from typing_extensions import TypeVar\n\nT = TypeVar('T')\n",
+        "import typing\n\nlazy from typing_extensions import TypeVar\n\nT = TypeVar('T')\n",
+        id="typing-attribute",
+    ),
+    pytest.param(
+        "if False:\n    from typing import LiteralString\n",
+        "lazy from typing import LiteralString\n",
+        id="if-false",
+    ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    from . import x\n    from ..m import y as z\n    import numpy as np\n\n\ndef f(a: x) -> z: ...\n",
+        "lazy from . import x\nlazy from ..m import y as z\nlazy import numpy as np\n\n\ndef f(a: x) -> z: ...\n",
+        id="several-imports",
+    ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    import os; import sys\n",
+        "lazy import os; lazy import sys\n",
+        id="semicolon",
+    ),
+    pytest.param(
+        "if TYPE_CHECKING: import os\n",
+        "lazy import os\n",
+        id="one-line-block",
+    ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    import os\nx = 1\nif typing.TYPE_CHECKING:\n    import sys\n",
+        "lazy import os\nx = 1\nlazy import sys\n",
+        id="two-blocks",
+    ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    from a import (  # names\n        B,\n        C,  # the C\n    )\n",
+        "lazy from a import (  # names\n    B,\n    C,  # the C\n)\n",
+        id="multi-line-import",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="a $$ placeholder bound to one multi-line node keeps the node's original indentation",
+        ),
+    ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    lazy from typing import LiteralString\n    import os\n",
+        "lazy from typing import LiteralString\nlazy import os\n",
+        id="already-lazy",
+    ),
+    pytest.param(
+        "# Only for type checkers.\n"
+        "if TYPE_CHECKING:  # avoid an import cycle\n"
+        "    # shapes imports this module\n"
+        "    from shapes import Shape  # re-exported\n"
+        "    # between\n"
+        "    import os\n",
+        "# Only for type checkers.\nlazy from shapes import Shape  # re-exported\n# between\nlazy import os\n",
+        id="comments",
+    ),
+]
+
+
+def run_recipe(mocker: MockerFixture, source: str) -> str:
+    """Run TypeCheckingToLazy in memory on source and return the resulting code."""
+    mocker.patch(
+        "renaissance.integrations.python.ast.factory.PythonFactory.create",
+        return_value=PythonRstNode.load_from_text(source),
+    )
+    recipe = TypeCheckingToLazy(Path("x.py"))
+    recipe.in_memory = True
+    recipe.run()
+    return recipe.apply_to_string()
+
+
+class TestTypeCheckingToLazy:
+    """Tests for TypeCheckingToLazy.run."""
+
+    @pytest.mark.parametrize(("source", "expected"), CONVERTED)
+    def test_converts_the_block_to_lazy_imports(self, mocker: MockerFixture, source: str, expected: str) -> None:
+        """Each import of a module-level TYPE_CHECKING block becomes a lazy import, and the if is removed."""
+        assert_that(run_recipe(mocker, source), equal_to(expected))
+
+    @pytest.mark.parametrize("converted", [pytest.param(case.values[1], id=case.id) for case in CONVERTED])
+    def test_converted_code_compiles_and_stays_unchanged(self, mocker: MockerFixture, converted: str) -> None:
+        """The converted code compiles, and running the recipe on it again changes nothing."""
+        compile(converted, "x.py", "exec")
+        assert_that(run_recipe(mocker, converted), equal_to(converted))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("if TYPE_CHECKING:\n    from typing import Protocol\nelse:\n    Protocol = object\n", id="else"),
+            pytest.param("if TYPE_CHECKING:\n    import os\nelif DEBUG:\n    import sys\n", id="elif"),
+            pytest.param("if TYPE_CHECKING:\n    import os\n    X = int\n", id="other-statement"),
+            pytest.param("if TYPE_CHECKING:\n    import os\n    from a import *\n", id="star-import"),
+            pytest.param("if TYPE_CHECKING:\n    from __future__ import annotations\n", id="future-import"),
+            pytest.param("def f():\n    if TYPE_CHECKING:\n        import os\n", id="in-function"),
+            pytest.param("try:\n    if TYPE_CHECKING:\n        import os\nexcept ImportError:\n    pass\n", id="in-try"),
+            pytest.param("import typing as t\n\nif t.TYPE_CHECKING:\n    import os\n", id="module-alias"),
+        ],
+    )
+    def test_leaves_the_code_unchanged(self, mocker: MockerFixture, source: str) -> None:
+        """A block with an else, a statement that cannot be lazy, or that is not at module level stays as it is."""
+        assert_that(run_recipe(mocker, source), equal_to(source))

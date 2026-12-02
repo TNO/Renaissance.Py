@@ -56,6 +56,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_type_parameter_declarations.py`
     - `test/recipes/test_type_parameter_localization.py`
     - `test/recipes/test_type_parameter_rules.py`
+    - `test/recipes/test_private_type_parameter_check.py`
     - `test/recipes/test_step_runner.py`
     - `test/recipes/test_python_refactoring.py`
     - `test/utils/test_cst_utils.py`
@@ -64,9 +65,17 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
-  `src/renaissance/recipes/type_parameter_uses.py`,
+  `src/renaissance/recipes/type_parameter_uses.py`, `src/renaissance/recipes/private_type_parameter_check.py`,
   `src/renaissance/recipes/step_runner.py`,
   `src/renaissance/recipes/python_refactoring.py`,
   `src/renaissance/utils/import_resolution.py`, `src/renaissance/utils/cst_utils.py`,
   `src/renaissance/utils/ruff_utils.py`,
   `src/rejuvenation/migration_type_recipes.py`
+
+## 4. TYPE_CHECKING to lazy imports
+
+- **Feature:** [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
+- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Test file(s):**
+    - `test/recipes/test_type_checking_to_lazy.py`
+- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`
