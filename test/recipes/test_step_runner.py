@@ -6,8 +6,6 @@
 
 """Tests for Step/run_steps."""
 
-lazy from collections.abc import Callable
-
 import pytest
 from hamcrest import assert_that, equal_to
 lazy from pytest_mock import MockerFixture
@@ -44,12 +42,13 @@ class TestRunSteps:
     def test_commits_only_when_a_step_fixed_something(
         self,
         mocker: MockerFixture,
+        *,
         action_result: dict[str, str],
-        expect_commit: bool,  # noqa: FBT001
+        expect_commit: bool,
     ) -> None:
         """AI: Verify a step's recipe is committed only when its action reports at least one "fixed" result."""
         recipe = mocker.Mock(spec=PythonRefactoring)
-        action: Callable[[], dict[str, str]] = lambda: action_result  # noqa: E731
+        action = mocker.Mock(return_value=action_result)
 
         run_steps([Step("only", recipe, action)])
 

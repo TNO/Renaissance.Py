@@ -7,11 +7,12 @@
 """Tests for how TypeParameterCheck.localize_imported_typevars writes the localizations that plan_localizations decides."""
 
 import ast
+import runpy
 import textwrap
 lazy from pathlib import Path
 
 import pytest
-from hamcrest import all_of, assert_that, contains_string, equal_to, has_entry, has_length, not_
+from hamcrest import all_of, assert_that, contains_string, equal_to, has_entry, has_key, has_length, not_
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -353,9 +354,10 @@ class TestTypeParameterCheckLocalize:
         result = subject.localize_imported_typevars()
 
         assert_that(result, equal_to({"T": "fixed"}))
-        output = subject.apply_to_string()
+        importing = tmp_path / "importing.py"
+        importing.write_text(subject.apply_to_string())
         # Running the module is what proves the declaration is bound before `Box` uses it.
-        exec(compile(output, "importing.py", "exec"), {})  # noqa: S102
+        assert_that(runpy.run_path(str(importing)), has_key("Box"))
 
     def test_check_localizes_then_converts(self, mocker: MockerFixture, tmp_path: Path) -> None:
         """Verify check() localizes a cross-file TypeVar, then converts it."""
