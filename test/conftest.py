@@ -87,26 +87,29 @@ KNOWN_FAILING_TESTS = {
         r"clang_json const char* $x = BAR;-factory5-const char* $x = BAR;-1-2]"
     ),
     (
-        r"test/unit/recipes/examples/test_examples.py::TestRemoveUnusedVariable::test_remove_unused_variable_using_refactor_method["
-        r"clang_json-ClangJsonASTNode]"
+        r"test/unit/recipes/examples/test_remove_unused_variable.py::TestRemoveUnusedVariable::"
+        r"test_remove_unused_variable_using_refactor_method[clang_json-ClangJsonASTNode]"
     ),
     (
-        r"test/unit/recipes/examples/test_examples.py::TestRemoveUnusedVariable::test_remove_unused_variable_low_level["
-        r"clang-ClangASTNode]"
+        r"test/unit/recipes/examples/test_remove_unused_variable.py::TestRemoveUnusedVariable::"
+        r"test_remove_unused_variable_low_level[clang-ClangASTNode]"
     ),
     (
-        r"test/unit/recipes/examples/test_examples.py::TestRemoveUnusedVariable::test_remove_unused_variable_low_level["
-        r"clang_json-ClangJsonASTNode]"
+        r"test/unit/recipes/examples/test_remove_unused_variable.py::TestRemoveUnusedVariable::"
+        r"test_remove_unused_variable_low_level[clang_json-ClangJsonASTNode]"
     ),
     (
-        r"test/unit/recipes/examples/test_examples.py::TestExamplesDifferentStyles::test["
+        r"test/unit/recipes/examples/test_refactor_examples_different_styles.py::TestExamplesDifferentStyles::test["
         r"clang_json kind-factory2-kind-example_use_ast_kind_finder]"
     ),
     (
-        r"test/unit/recipes/examples/test_examples.py::TestExamplesDifferentStyles::test["
+        r"test/unit/recipes/examples/test_refactor_examples_different_styles.py::TestExamplesDifferentStyles::test["
         r"clang_json function-factory3-function-example_use_ast_function_finder]"
     ),
-    r"test/unit/recipes/examples/test_examples.py::TestExamplesDifferentStyles::test_example_add_comment_and_commit_json",
+    (
+        r"test/unit/recipes/examples/test_refactor_examples_different_styles.py::TestExamplesDifferentStyles::"
+        r"test_example_add_comment_and_commit_json"
+    ),
     (
         r"test/unit/recipes/code_graph_extractor/test_code_graph_extractor.py::TestPythonCodeGraphExtractor::"
         r"test_adds_file_and_folder_nodes"

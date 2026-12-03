@@ -41,7 +41,7 @@ violations.
 
 ## Validated by test modules
 
-- `test/unit/recipes/examples/test_examples.py`
+- `test/unit/recipes/examples/test_refactor_examples_different_styles.py`
 
 ## Related concepts
 

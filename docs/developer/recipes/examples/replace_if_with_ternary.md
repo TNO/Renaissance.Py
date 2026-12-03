@@ -32,7 +32,7 @@ use `b` or change the condition; the TODOs in the code record this. The imports 
 
 ## Validated by test modules
 
-- `test/unit/recipes/examples/test_examples.py`
+- `test/unit/recipes/examples/test_replace_if_with_ternary.py`
 
 ## Related concepts
 

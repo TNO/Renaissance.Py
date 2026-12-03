@@ -367,16 +367,10 @@ code = "src/renaissance/recipes/examples"
 units = "modules"
 mirror = "test/unit/recipes/examples/test_{path}.py"
 aspects = "instead"
-# No test file of their own; test_examples.py tests four of them.
 exempt = [
-  "cpp_clang_lst_example",
-  "refactor_examples_different_styles",
-  "refactor_with_nested_compositions",
-  "remove_unused_variable",
-  "replace_if_with_ternary",
-  "walk_compilation_database",
+  "cpp_clang_lst_example",     # to become a unit test of the libclang binding
+  "walk_compilation_database", # no unit tests of its own yet
 ]
-extra = [ "test/unit/recipes/examples/test_examples.py" ]  # tests four examples, so it mirrors no single module
 
 [[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
@@ -762,8 +756,9 @@ ignore_imports = [
   "renaissance.recipes.examples.walk_compilation_database -> renaissance.parser_bindings.clang.**",
   "test.unit.recipes.examples.test_descendant_search -> renaissance.parser_bindings.clang.**",
   "test.unit.recipes.examples.test_descendant_search -> test.unit.shared.factories",
-  "test.unit.recipes.examples.test_examples -> renaissance.parser_bindings.clang.**",
-  "test.unit.recipes.examples.test_examples -> test.unit.shared.factories",
+  "test.unit.recipes.examples.test_refactor_examples_different_styles -> renaissance.parser_bindings.clang.**",
+  "test.unit.recipes.examples.test_refactor_examples_different_styles -> test.unit.shared.factories",
+  "test.unit.recipes.examples.test_remove_unused_variable -> test.unit.shared.factories",
 ]
 
 # One contract per binding: a binding and its tests import no other binding.

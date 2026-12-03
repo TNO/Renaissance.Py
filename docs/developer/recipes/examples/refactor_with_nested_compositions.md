@@ -33,7 +33,7 @@ parses the rewritten code again until the rewriter has no changes. The imports o
 
 ## Validated by test modules
 
-- `test/unit/recipes/examples/test_examples.py`
+- `test/unit/recipes/examples/test_refactor_with_nested_compositions.py`
 
 ## Related concepts
 

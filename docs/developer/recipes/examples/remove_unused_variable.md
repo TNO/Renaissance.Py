@@ -36,7 +36,7 @@ printed results. The imports of the clang bindings are known violations.
 
 ## Validated by test modules
 
-- `test/unit/recipes/examples/test_examples.py`
+- `test/unit/recipes/examples/test_remove_unused_variable.py`
 
 ## Related concepts
 
