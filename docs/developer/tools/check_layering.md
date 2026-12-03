@@ -16,17 +16,25 @@ allowed to depend on. It checks the sources, the unit tests and the tools.
 The rules are the contracts in `[tool.importlinter]` of `pyproject.toml`. That section is their single source of truth:
 [Repository structure](../architecture/repository_structure.md) explains why the rules exist, but does not repeat them.
 
-| Contract                               | Rule                                                                                      |
-| -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `layers`                               | recipes above parser bindings above the core; within the core, the order of its parts     |
-| `bindings-use-model-pattern-matching`  | a parser binding does not import `core.rewrite` or `core.processing`                      |
-| `recipes-without-bindings`             | a recipe imports a parser binding only if it is parser specific and declares that binding |
-| `clang-independent` and the like       | a parser binding imports no other parser binding, one contract per binding                |
-| `tools-independent`                    | tools and their tests import nothing from `renaissance` or other tests                    |
-| `tools-used-by-their-tests-only`       | nothing but the tools and `test/tools` imports a tool                                     |
+- `layers`: recipes above parser bindings above the core; within the core, the order of its sub-packages.
+- `renaissance-exhaustive`, `core-exhaustive` and `bindings-exhaustive`: every sub-package of `renaissance`, of
+  `renaissance.core` and of `renaissance.parser_bindings` has its place, so that a new sub-package cannot escape the rules.
+  They are separate from the `layers` contract because only a contract without tests can have a container.
+- `bindings-use-model-pattern-matching`: a parser binding does not import `core.rewrite` or `core.processing`.
+- `recipes-without-bindings`: a recipe imports a parser binding only if it is parser specific and declares that binding.
+- `clang-libclang-independent` and the like: a parser binding imports no other parser binding, one contract per binding.
+- `bindings-shared-independent` and `bindings-shared-api`: the shared helpers of the parser bindings import nothing from
+  Renaissance.Py, and only the parser bindings import them.
+- `core-model-api` and the like: code outside a package imports only its public API, from the package itself, one
+  `protected` contract per package of the core, the parser bindings and the recipes. The package and its unit tests may import
+  its modules. Import Linter rejects an allowed importer that does not exist, so a package without unit tests, such as
+  `recipes.cli`, allows only itself.
+- `core-model-format`: only the core and the parser bindings import `core.model.format`.
+- `tools-independent`: tools and their tests import nothing from `renaissance` or other tests.
+- `tools-used-by-their-tests-only`: nothing but the tools and `test/tools` imports a tool.
 
-Each contract lists modules of today's packages, because the target packages do not exist yet. Moving a module during the
-migration is an edit to these lists. Once a target package exists, its line in a contract shrinks to that one package.
+Each contract names the packages of the target structure, except for test modules that the migration has not moved yet,
+such as `test.search_strategies`.
 
 ## Tests follow the same rules
 
@@ -64,12 +72,11 @@ on a binding. Its comment gives the reason, based on the code that needs the bin
 
 ## What it does not check
 
-- That every module is listed in a contract. Import Linter checks this only for layers given as containers, which the current
-  package layout does not allow.
-- Imports between `ast` and `libcst`, and between libclang and the JSON AST dump: each pair still shares one package.
+- That every package and module has its `protected` contract. The exhaustive contracts catch a new sub-package of
+  `renaissance`, `core` or `parser_bindings`, but not a new recipe; and a `protected` contract lists the modules of its
+  package, so a new module is not protected until it is added.
 - That the core contains no language- or parser-specific facts. Review enforces that rule.
-- That code outside a package uses only its public API. This needs one `protected` contract per package, which is added once
-  the package exists in its target place.
-- A module loaded from its path, with `importlib`, instead of imported. The tests in `test/tools` import the tools, so that the
-  `tools-used-by-their-tests-only` contract sees them.
+- A module loaded with `importlib`, by name or from its path, instead of imported. `PythonRefactoring.process` loads a recipe
+  by name, so the dependency of `recipes.python_refactoring` on its subclasses is not checked. The tests in `test/tools`
+  import the tools, so that the `tools-used-by-their-tests-only` contract sees them.
 - Imports from `features/`, which Import Linter cannot analyse (see above).
