@@ -127,7 +127,8 @@ The helpers that exist today, with their users, their destination and the step t
   code to the matcher, so it goes to the `shared/` directory of the Python binding tests in step 6.4.
 - `test/python/ast/factories.py`: used by `test_python_nodes.py` and `test_python_pattern_factory.py`, so it goes to the
   `shared/` directory of the Python binding tests in step 6.4.
-- `test/search_strategies/python_type_and_value.py`: used only by its own tests; see step 8.2.
+- `test/search_strategies/python_type_and_value.py`: used only by its own tests, so it goes to `test/unit/shared/` in step 8.2
+  as a known violation.
 
 ### Steps
 

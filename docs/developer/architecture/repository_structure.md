@@ -463,6 +463,12 @@ These imports, and those of the tests of these modules, are `ignore_imports` ent
 | `core/match/match_finder.py`   | `pattern_kind`                                          | parser kinds `MatchOne`, `MatchAll`         |
 | `core/match/match_finder.py`   | `IRRELEVANT_PROPS`                                      | clang and tree-sitter property names        |
 
+### Unused test helpers
+
+| Helper                                      | Used by            | Resolution                                            |
+| ------------------------------------------- | ------------------ | ----------------------------------------------------- |
+| `test/unit/shared/python_type_and_value.py` | only its own tests | use it in the tests of a parser binding, or remove it |
+
 ## Related features
 
 ## Related tests

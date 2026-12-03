@@ -659,7 +659,11 @@ layers = [
   # core.pattern
   "renaissance.core.pattern : test.unit.core.pattern",
   # core.model
-  "renaissance.core.model : test.unit.core.model : test.search_strategies : test.conftest",
+  """\
+  renaissance.core.model : test.unit.core.model : test.unit.shared.python_type_and_value : \
+  test.unit.shared.test_python_type_and_value___arguments : test.unit.shared.test_python_type_and_value___ast : \
+  test.conftest\
+  """,
   # core.navigate
   "renaissance.core.navigate : test.unit.core.navigate",
 ]
