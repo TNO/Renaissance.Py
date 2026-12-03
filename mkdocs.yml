@@ -167,6 +167,7 @@ nav:
           - tree-sitter: user/parser_bindings/tree_sitter/tree_sitter.md
 
       - Recipes:
+          - Cleanup refactoring: user/recipes/cleanup_refactoring/cleanup_refactoring.md
           - Refactor actions: user/recipes/refactor_actions/refactor_actions.md
           - Python extractor: user/recipes/python_extractor/python_extractor.md
           - Code graph extractor: user/recipes/code_graph_extractor/code_graph_extractor.md
@@ -301,6 +302,8 @@ nav:
               - visualizer: developer/parser_bindings/tree_sitter/visualizer.md
 
       - Recipes:
+          - Cleanup refactoring:
+              - cleanup_refactoring: developer/recipes/cleanup_refactoring/cleanup_refactoring.md
           - Refactor actions:
               - ast_refactor_actions: developer/recipes/refactor_actions/ast_refactor_actions.md
           - Python extractor:

@@ -124,7 +124,7 @@ KNOWN_FAILING_TESTS = {
         r"test_adds_file_and_folder_nodes"
     ),
     (
-        r"test/recipes/test_cleanup_refactoring.py::TestCleanupRefactoring::test_remove_unused_variables["
+        r"test/unit/recipes/cleanup_refactoring/test_cleanup_refactoring.py::TestCleanupRefactoring::test_remove_unused_variables["
         r"clang_json int foo() {\n    int x = 1;\n    return 2;\n}-factory3-int foo() {\n    int x = 1;\n    return 2;\n}-int foo("
         r") {\n    return 2;\n}]"
     ),

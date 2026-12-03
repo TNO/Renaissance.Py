@@ -16,7 +16,7 @@ import renaissance.core.processing.batch_ast_processor as bap
 from renaissance.core.model import ASTFactory, SemanticKind
 from renaissance.core.processing import ASTProcessor, BatchASTProcessor
 from renaissance.parser_bindings.clang.libclang import ClangASTNode
-from renaissance.recipes import CleanupRefactoring
+from renaissance.recipes.cleanup_refactoring import CleanupRefactoring
 
 
 class TestBatchASTProcessor:

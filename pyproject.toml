@@ -339,6 +339,12 @@ mirror = "docs/user/core/{path}/{name}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/cleanup_refactoring"
+units = "modules"
+mirror = "test/unit/recipes/cleanup_refactoring/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -365,6 +371,12 @@ mirror = "test/unit/recipes/{path}/"
 code = "src/renaissance/recipes"
 units = "packages"
 mirror = "docs/developer/recipes/{path}/"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/cleanup_refactoring"
+units = "modules"
+mirror = "docs/developer/recipes/cleanup_refactoring/{path}.md"
+aspects = "beside"
 
 [[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
@@ -600,7 +612,7 @@ ignore_imports = [
   # A test of the node protocol that checks its use by the matcher.
   "test.unit.core.model.test_node_protocol -> renaissance.core.match",
   # A test of the batch processor that runs a real recipe step instead of a test double.
-  "test.unit.core.processing.test_batch_ast_processor -> renaissance.recipes",
+  "test.unit.core.processing.test_batch_ast_processor -> renaissance.recipes.cleanup_refactoring",
 ]
 
 # Exhaustive needs a container, which the layers contract cannot have; this contract lists the core sub-packages, not their order.
@@ -674,7 +686,7 @@ ignore_imports = [
   "test.recipes.test_python_refactoring -> renaissance.parser_bindings.python.ast",
   "test.recipes.test_refactor_with_rewrite -> renaissance.parser_bindings.python.ast",
   "test.recipes.test_unit_to_pytest -> renaissance.parser_bindings.python.ast",
-  "test.recipes.test_cleanup_refactoring -> test.unit.shared.factories",
+  "test.unit.recipes.cleanup_refactoring.test_cleanup_refactoring -> test.unit.shared.factories",
   # Access to the parameters of a function is missing in the core; convert_function reads stdlib ast.
   "renaissance.recipes.unit_to_pytest -> renaissance.parser_bindings.python.ast",
   # A pattern factory protocol is missing in the core; CPPPatternFactory is used in an annotation only.
@@ -939,6 +951,13 @@ protected_modules = [
 allowed_importers = [ "renaissance.core.processing", "test.unit.core.processing" ]
 
 # One contract per recipe package: code outside the package imports only its public API, from the package itself.
+[[tool.importlinter.contracts]]
+id = "recipes-cleanup-refactoring-api"
+name = "Only recipes.cleanup_refactoring and its unit tests import the modules of recipes.cleanup_refactoring"
+type = "protected"
+protected_modules = [ "renaissance.recipes.cleanup_refactoring.cleanup_refactoring" ]
+allowed_importers = [ "renaissance.recipes.cleanup_refactoring", "test.unit.recipes.cleanup_refactoring" ]
+
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"
 name = "Only recipes.refactor_actions and its unit tests import the modules of recipes.refactor_actions"

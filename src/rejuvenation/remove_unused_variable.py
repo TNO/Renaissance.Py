@@ -13,7 +13,7 @@ from renaissance.core.processing import ASTProcessor
 from renaissance.core.rewrite import ASTRewriter
 from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
 from renaissance.parser_bindings.clang.libclang import ClangASTNode, is_clang_compound_statement
-from renaissance.recipes import CleanupRefactoring
+from renaissance.recipes.cleanup_refactoring import CleanupRefactoring
 
 example_code = """
         int a = 1;
