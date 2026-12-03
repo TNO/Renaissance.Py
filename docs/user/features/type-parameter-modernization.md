@@ -53,6 +53,9 @@ The tool runs four phases on each file:
 Files are processed origins first, and again while the names other files import from them change. A declaration left
 unused by localization is therefore removed in the same run.
 
+With `--py 3.15` or higher, the tool then turns the imports of `if TYPE_CHECKING:` blocks into
+[lazy imports](type-checking-to-lazy-imports.md).
+
 ## Inputs
 
 A `.py` file or a directory, and `--py`, the oldest Python version the project supports (see *API entry points*).
@@ -154,7 +157,8 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 
 `--py` is the oldest Python version the project supports, not the one running the tool. It must be 3.12 or higher,
 since [PEP 695](https://peps.python.org/pep-0695/) syntax is a `SyntaxError` before that. Syntax from a later PEP is
-only written when `--py` allows it.
+only written when `--py` allows it: `default=` from 3.13, and
+[lazy imports](type-checking-to-lazy-imports.md) from 3.15.
 
 #### PEP 696 version gate { #feature-type-parameter-modernization-pep696-version-gate }
 
@@ -379,7 +383,7 @@ so run the tool on a clean git checkout.
 
 Unless `--no-ruff` is given, the CLI runs two commands on the modified files:
 
-1. `ruff check --fix --select F401,I001` removes unused imports and sorts the imports.
+1. `ruff check --fix --select F401,I001` removes unused imports, such as `TYPE_CHECKING`, and sorts the imports.
 2. `ruff format` formats the files.
 
 - Both change whole files, including imports and lines the tool did not touch.
@@ -396,7 +400,7 @@ where `shapes.py` declares and uses `T`, `main.py` imports it and
 `box.py` has `class Box(Generic[T])` writes:
 
 ````text
-Renaissance TypeParameterCheck migration report
+Renaissance migration report
 Processed 3 files: 2 modified, 1 need manual review, 0 clean, 0 errors
 
 **TYPE PARAMETERS BY KIND**
@@ -445,12 +449,14 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 - The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
   it was also converted. The reasons table counts names, and is left out when nothing needs review.
 - `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
-  declaration removed, and leading underscore removed.
+  declaration removed, and leading underscore removed. A file with lazy imports also gets a line such as
+  `2 imports made lazy`.
 - `IGNORED FILES` lists the `--ignore` files, which are not counted as processed. With `--ignore` or
   `--no-localization`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
   of a syntax error, follow in a code block.
-- `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action.
+- `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action. With lazy
+  imports, it starts with `Modernize N files` and gives their number.
 
 ### Exit codes
 
