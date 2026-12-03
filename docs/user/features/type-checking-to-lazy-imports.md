@@ -61,6 +61,7 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
   ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
+- A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.
 - `if 0:` is converted like `if False:`, since the pattern compares values with `==`.
 
 ## Constraints
@@ -70,7 +71,18 @@ A block stays unchanged when:
 - it has an `else` or `elif`;
 - it holds a statement that is not an import;
 - it holds a star import or a `__future__` import, which PEP 810 does not allow to be lazy;
-- it is not at module level, for example inside a function or a `try`.
+- it is not at module level, for example inside a function or a `try`;
+- it imports a name that a builtin or an earlier statement of the module already binds, also in an earlier
+  `TYPE_CHECKING` block. `import a.b` binds `a`.
+
+The last rule keeps the value of the name. Here, a lazy import would replace `None`:
+
+```python
+OrderedDict = None
+
+if TYPE_CHECKING:
+    from collections import OrderedDict
+```
 
 A lazy import still runs, when its name is first used. Under `TYPE_CHECKING`, it never ran:
 
@@ -113,4 +125,5 @@ python src/rejuvenation/migration_type_recipes.py <path> --py 3.15
 
 - `TYPE_CHECKING_BLOCKS` holds the patterns. A new form of the block is a new pattern there.
 - `_can_be_lazy` decides which imports PEP 810 allows to be lazy.
+- `_names_bound_before` decides which names an import may not replace.
 - `PEP_810_MINIMUM` is the lowest `--py` with which the migration CLI runs the recipe.

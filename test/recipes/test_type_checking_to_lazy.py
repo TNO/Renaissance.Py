@@ -9,7 +9,7 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, equal_to
+from hamcrest import assert_that, equal_to, same_instance
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -72,6 +72,32 @@ CONVERTED = [
         "# Only for type checkers.\nlazy from shapes import Shape  # re-exported\n# between\nlazy import os\n",
         id="comments",
     ),
+    pytest.param(
+        "if TYPE_CHECKING:\n    from a import X\nX = None\n",
+        "lazy from a import X\nX = None\n",
+        id="name-bound-after-the-block",
+    ),
+    pytest.param(
+        "def f():\n    X = None\n\n\nif TYPE_CHECKING:\n    from a import X\n",
+        "def f():\n    X = None\n\n\nlazy from a import X\n",
+        id="name-bound-in-a-function",
+    ),
+]
+
+BOUND_BEFORE = [
+    pytest.param("OrderedDict = None\nif TYPE_CHECKING:\n    from collections import OrderedDict\nresult = OrderedDict\n", id="assigned"),
+    pytest.param(
+        "try:\n"
+        "    from missing_module import OrderedDict\n"
+        "except ImportError:\n"
+        "    OrderedDict = None\n"
+        "if TYPE_CHECKING:\n"
+        "    from collections import OrderedDict\n"
+        "result = OrderedDict\n",
+        id="bound-in-try",
+    ),
+    pytest.param("if TYPE_CHECKING:\n    from collections import OrderedDict as dict\nresult = dict\n", id="builtin"),
+    pytest.param("import xml\nif TYPE_CHECKING:\n    import xml.dom\nresult = xml\n", id="package-of-a-submodule"),
 ]
 
 
@@ -155,8 +181,19 @@ class TestTypeCheckingToLazy:
             pytest.param("def f():\n    if TYPE_CHECKING:\n        import os\n", id="in-function"),
             pytest.param("try:\n    if TYPE_CHECKING:\n        import os\nexcept ImportError:\n    pass\n", id="in-try"),
             pytest.param("import typing as t\n\nif t.TYPE_CHECKING:\n    import os\n", id="module-alias"),
+            *BOUND_BEFORE,
         ],
     )
     def test_leaves_the_code_unchanged(self, mocker: MockerFixture, source: str) -> None:
-        """A block with an else, a statement that cannot be lazy, or that is not at module level stays as it is."""
+        """A block with an else, a statement that cannot be lazy, a name already bound, or not at module level stays as it is."""
         assert_that(run_recipe(mocker, source), equal_to(source))
+
+    @pytest.mark.parametrize("source", BOUND_BEFORE)
+    def test_names_keep_their_value_at_runtime(self, mocker: MockerFixture, source: str) -> None:
+        """A name that is bound before the block has the same value after the recipe as before it."""
+        values: list[object] = []
+        for code in (source, run_recipe(mocker, source)):
+            namespace: dict[str, object] = {"TYPE_CHECKING": False}
+            exec(compile(code, "x.py", "exec"), namespace)  # noqa: S102 - fixed test source
+            values.append(namespace["result"])
+        assert_that(values[1], same_instance(values[0]))

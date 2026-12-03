@@ -192,7 +192,8 @@ is neither a name nor a single string.
 recursion. A pattern without `else` does not match an `if` with one. `_can_be_lazy` checks the `ast` node of each
 statement captured by `$$includes`, since a pattern cannot restrict the statements a `$$` placeholder captures. It
 accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted
-(`_lazy_import_count`).
+(`_lazy_import_count`) and none of them imports a name that is already bound. `_names_bound_before` takes those names
+from the `builtins` module and from a `symtable` of the module's statements before the block.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
 
