@@ -15,7 +15,7 @@ so that a rule stays true instead of slowly eroding.
 They are kept in the `tools` package, can all be run locally before a pull request is opened, and are all run again in CI.
 Run a tool from the repository root as a module, for example `python -m tools.check_layout`.
 
-The tools are independent of the rest of the repository: they import nothing from `renaissance`, `rejuvenation` or the tests, and
+The tools are independent of the rest of the repository: they import nothing from `renaissance` or the tests, and
 only their own tests in `test/tools` import them. The [layering check](check_layering.md) enforces this. Within `tools`, a tool
 may call another tool, and functionality that several tools share lives in `tools/shared`, which holds no tools itself.
 `tools/shared/linters.py`, for example, runs `ruff` and `pyright` for the lint budget and for `tools/ruff_stats.py`.

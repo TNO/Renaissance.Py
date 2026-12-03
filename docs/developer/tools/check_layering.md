@@ -22,7 +22,7 @@ The rules are the contracts in `[tool.importlinter]` of `pyproject.toml`. That s
 | `bindings-use-model-pattern-matching`  | a parser binding does not import `core.rewrite` or `core.processing`                      |
 | `recipes-without-bindings`             | a recipe imports a parser binding only if it is parser specific and declares that binding |
 | `clang-independent` and the like       | a parser binding imports no other parser binding, one contract per binding                |
-| `tools-independent`                    | tools and their tests import nothing from `renaissance`, `rejuvenation` or other tests    |
+| `tools-independent`                    | tools and their tests import nothing from `renaissance` or other tests                    |
 | `tools-used-by-their-tests-only`       | nothing but the tools and `test/tools` imports a tool                                     |
 
 Each contract lists modules of today's packages, because the target packages do not exist yet. Moving a module during the

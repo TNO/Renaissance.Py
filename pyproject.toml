@@ -39,9 +39,7 @@ dependencies = [
 ]
 urls.Homepage = "https://github.com/TNO/Renaissance.Py"
 urls.Issues = "https://github.com/TNO/Renaissance.Py/issues"
-# TODO command will fail after a normal install as its reference is outside
-# the wheel / the renaissance package
-scripts.rejuvenate = "rejuvenation.cli:refactor"
+scripts.rejuvenate = "renaissance.recipes.cli:refactor"
 
 [dependency-groups]
 dev = [
@@ -373,6 +371,13 @@ exempt = [
 ]
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/cli"
+units = "modules"
+mirror = "test/unit/recipes/cli/test_{path}.py"
+aspects = "instead"
+exempt = [ "cli" ]  # no unit tests of its own yet
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -394,6 +399,7 @@ aspects = "instead"
 code = "src/renaissance/recipes"
 units = "packages"
 mirror = "test/unit/recipes/{path}/"
+exempt = [ "cli" ]  # no unit tests of its own yet
 
 [[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes"
@@ -428,6 +434,12 @@ aspects = "beside"
 code = "src/renaissance/recipes/examples"
 units = "modules"
 mirror = "docs/developer/recipes/examples/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/cli"
+units = "modules"
+mirror = "docs/developer/recipes/cli/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -609,7 +621,7 @@ stale = [
 # The module lists map today's packages onto the target units; each list shrinks to one package as the migration proceeds.
 # A test module follows the rules of the unit it tests. Every ignore_imports entry is a known violation, with its reason.
 [tool.importlinter]
-root_packages = [ "renaissance", "rejuvenation", "test", "tools" ]
+root_packages = [ "renaissance", "test", "tools" ]
 
 [[tool.importlinter.contracts]]
 id = "layers"
@@ -617,7 +629,7 @@ name = "Layers, and the order of the core sub-packages"
 type = "layers"
 layers = [
   # recipes
-  "renaissance.recipes : rejuvenation : test.unit.recipes",
+  "renaissance.recipes : test.unit.recipes",
   # parser_bindings
   "renaissance.parser_bindings : test.unit.parser_bindings : test.unit.shared.factories",
   # core.processing
@@ -667,7 +679,18 @@ ignore_imports = [
   "test.unit.core.processing.test_batch_ast_processor -> renaissance.recipes.cleanup_refactoring",
 ]
 
-# Exhaustive needs a container, which the layers contract cannot have; this contract lists the core sub-packages, not their order.
+# Exhaustive needs a container, which the layers contract cannot have because its layers include the tests. This contract
+# repeats the top of its order without the tests, so that a new sub-package of renaissance cannot escape it.
+[[tool.importlinter.contracts]]
+id = "renaissance-exhaustive"
+name = "Every sub-package of renaissance is a layer: recipes above parser_bindings above core"
+type = "layers"
+containers = [ "renaissance" ]
+layers = [ "recipes", "parser_bindings", "core" ]
+exhaustive = true
+broken_contract_guidance = "Place the new sub-package in a layer here, and in the layers contract."
+
+# As above, for the core; this contract lists the core sub-packages, not their order.
 [[tool.importlinter.contracts]]
 id = "core-exhaustive"
 name = "Every core sub-package is a layer of the layers contract"
@@ -711,7 +734,6 @@ name = "Recipes use parser bindings only when they are parser specific"
 type = "forbidden"
 source_modules = [
   "renaissance.recipes",
-  "rejuvenation",
   "test.unit.recipes",
 ]
 forbidden_modules = [ "renaissance.parser_bindings", "test.unit.parser_bindings", "test.unit.shared.factories" ]
@@ -729,8 +751,8 @@ ignore_imports = [
   "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.libcst",
   "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.ast.factory",
   "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.ast",
-  "rejuvenation.cli -> renaissance.parser_bindings.python.ast",
-  "rejuvenation.cli -> renaissance.parser_bindings.project",
+  "renaissance.recipes.cli.cli -> renaissance.parser_bindings.python.ast",
+  "renaissance.recipes.cli.cli -> renaissance.parser_bindings.project",
   """\
   test.unit.recipes.python_refactoring.test_python_refactoring___base_class -> \
   renaissance.parser_bindings.python.libcst\
@@ -1051,6 +1073,14 @@ protected_modules = [
 ]
 allowed_importers = [ "renaissance.recipes.examples", "test.unit.recipes.examples" ]
 
+# recipes.cli has no unit tests yet; add test.unit.recipes.cli to the allowed importers once it exists.
+[[tool.importlinter.contracts]]
+id = "recipes-cli-api"
+name = "Only recipes.cli imports the modules of recipes.cli"
+type = "protected"
+protected_modules = [ "renaissance.recipes.cli.cli" ]
+allowed_importers = [ "renaissance.recipes.cli" ]
+
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"
 name = "Only recipes.refactor_actions and its unit tests import the modules of recipes.refactor_actions"
@@ -1195,7 +1225,6 @@ forbidden_modules = [
   "renaissance.parser_bindings.project",
   "renaissance.parser_bindings.python",
   "renaissance.parser_bindings.tree_sitter",
-  "rejuvenation",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1211,7 +1240,7 @@ id = "tools-independent"
 name = "Tools and their tests import nothing from the rest of the repository"
 type = "forbidden"
 source_modules = [ "tools", "test.tools" ]
-forbidden_modules = [ "renaissance", "rejuvenation", "test.*" ]
+forbidden_modules = [ "renaissance", "test.*" ]
 
 [[tool.importlinter.contracts]]
 id = "tools-used-by-their-tests-only"

@@ -4,4 +4,10 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""The command-line interface for the refactoring recipes."""
+"""The rejuvenate command, which runs the refactoring recipes and the extractors from the command line."""
+
+from renaissance.recipes.cli.cli import refactor
+
+__all__ = [
+    "refactor",
+]

@@ -406,10 +406,10 @@ tools/                          # the guard rails, one module per tool, run as p
 
 `tools/` stays at the repository root, outside `src/`. Its tools are guard rails, independent of everything else:
 
-- a tool imports only the standard library, third-party packages, other tools and `tools.shared`: nothing from `renaissance`,
-  `rejuvenation` or the tests;
+- a tool imports only the standard library, third-party packages, other tools and `tools.shared`: nothing from `renaissance`
+  or the tests;
 - nothing outside the tools imports a tool, except its own tests in `test/tools/`;
-- the tests in `test/tools/` import nothing from `renaissance`, `rejuvenation` or the other tests.
+- the tests in `test/tools/` import nothing from `renaissance` or the other tests.
 
 A tool reads the repository as files, for example `pyproject.toml`, and never as Python modules.
 The [layering check](../tools/check_layering.md) enforces these rules, except for imports from `features/`, which it cannot analyse.
