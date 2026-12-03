@@ -35,11 +35,11 @@ jobs:
       - name: Check pyproject.toml formatting
         run: uv run pyproject-fmt --check pyproject.toml
       - name: Lint with ruff
-        run: uv run ruff check ./src ./test ./tools ./features
+        run: uv run ruff check ./src ./test ./tools
       - name: Check formatting with ruff
-        run: uv run ruff format --check ./src ./test ./tools ./features ./docs
+        run: uv run ruff format --check ./src ./test ./tools ./docs
       - name: Type check with pyright
-        run: uv run pyright ./src ./test ./tools ./features
+        run: uv run pyright ./src ./test ./tools
       - name: Check ruff and pyright issue budgets
         run: uv run python -m tools.lint_budget --check
       - name: Check layer boundaries
@@ -59,9 +59,9 @@ jobs:
       - name: Check that the tools list the same source roots
         run: uv run python -m tools.check_source_roots --check
       - name: Check spelling with codespell
-        run: uv run codespell ./src ./test ./tools ./features
+        run: uv run codespell ./src ./test ./tools
       - name: Test with pytest and collect coverage
-        run: uv run coverage run -m pytest ./test ./features
+        run: uv run coverage run -m pytest ./test
       - name: Coverage report
         run: uv run coverage report
       - name: Generate HTML coverage report

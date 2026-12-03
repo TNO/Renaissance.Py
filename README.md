@@ -212,7 +212,7 @@ cli <command> <src> <other-args>
 Inspect the AST of a source file.
 
 ```bash
-cli inspect features/targets/demo.py pass
+cli inspect test/features/targets/demo.py pass
 ```
 
 it will show ast of demo.py and focus on 'pass' statements

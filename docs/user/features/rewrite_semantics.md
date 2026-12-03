@@ -25,8 +25,8 @@ which produce errors, so that transformation authors can reason about the outcom
 ## Verified by test modules
 
 * [Rewrite semantics test module](../../developer/architecture/modules/rewrite_semantics.md)
-* BDD scenarios: `features/rewrite_semantics.feature`
-* BDD steps: `features/steps/test_rewrite_semantics.py`
+* BDD scenarios: `test/features/rewrite_semantics.feature`
+* BDD steps: `test/features/steps/test_rewrite_semantics.py`
 
 ## Corner case: Dominated, overlapping replacements
 

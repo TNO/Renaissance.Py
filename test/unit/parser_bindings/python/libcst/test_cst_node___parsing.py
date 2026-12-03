@@ -21,11 +21,12 @@ from hamcrest import (
 )
 from libcst import ParserSyntaxError
 
-import targets
 from renaissance.core.model import ASTShower
 from renaissance.parser_bindings.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.parser_bindings.python.libcst.cst_node import PythonCstNode
 from test.unit.parser_bindings.python.ast.shared.factories import CST_PATTERNS_UNSUPPORTED
+
+TARGETS = Path(__file__).parents[4] / "features" / "targets"
 
 
 class TestPythonCstNode:
@@ -98,7 +99,7 @@ class TestPythonCstNode:
 
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces a valid node."""
-        atu = PythonCstNode.load(Path(targets.__file__).parent / "demo.py")
+        atu = PythonCstNode.load(TARGETS / "demo.py")
         assert_that(atu, is_not(None))
 
     @pytest.mark.parametrize(
@@ -121,7 +122,7 @@ class TestPythonCstNode:
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises a ParserSyntaxError."""
         with pytest.raises(ParserSyntaxError, match="Syntax Error"):
-            PythonCstNode.load(Path(targets.__file__).parent / "invalid.py")
+            PythonCstNode.load(TARGETS / "invalid.py")
 
     def test_ann_fun_to_str2(self) -> None:
         """AI: Verify a decorated function's offset and signature reflect the leading decorator text."""

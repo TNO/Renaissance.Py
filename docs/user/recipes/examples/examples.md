@@ -22,7 +22,7 @@ The modules of `renaissance.recipes.examples`. All but `descendant_search` work 
 
 ## Definition
 
-- `cpp_clang_lst_example`: parsing `features/targets/cpp_example.cpp` with the libclang `ClangAdapter` and printing the
+- `cpp_clang_lst_example`: parsing `test/features/targets/cpp_example.cpp` with the libclang `ClangAdapter` and printing the
   resulting tree with `ASTShower`.
 - `descendant_search`: `find_descendant_match`, the matches of an inner pattern within the matches of an outer pattern.
 - `refactor_examples_different_styles`: four ways to rewrite the uses of the type `old`: inserting a comment before the

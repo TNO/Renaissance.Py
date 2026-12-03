@@ -8,7 +8,7 @@
 
 A path is a name that starts with a top-level directory of the repository followed by `/`, such as `src/renaissance/` or
 `docs/index.md`. The check reads the Markdown files in `docs/`, the comments and docstrings of the Python files in `src/`, `test/`,
-`tools/` and `features/`, and the feature files. A path that does not exist fails the check, so a file that moves or disappears
+and `tools/`, and the feature files. A path that does not exist fails the check, so a file that moves or disappears
 cannot leave a reference behind.
 
 The check skips the target of a Markdown link, which `mkdocs build --strict` checks; a path with a placeholder or a wildcard,
@@ -39,7 +39,7 @@ from tools.shared.repository_files import list_files, with_directories
 ROOT = Path(__file__).resolve().parents[1]
 
 DOCUMENTATION_DIRECTORY = "docs"
-PYTHON_DIRECTORIES = ("src", "test", "tools", "features")
+PYTHON_DIRECTORIES = ("src", "test", "tools")
 
 # The keys of [tool.check_references] that list paths known to be missing, each for its own reason.
 MISSING_LISTS = ("known_issues", "stale")

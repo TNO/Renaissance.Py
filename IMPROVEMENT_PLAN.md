@@ -151,7 +151,7 @@ that accepts either a `TextSegment` range or a node.
 That is precisely the "both AST-based and character-based rewriting" item.
 The `Rewritable` protocol disappears, subsumed by `TextSegment`.
 
-Drive this phase with the existing `@xfail_*` scenarios in `features/rewrite_semantics.feature` as the acceptance list.
+Drive this phase with the existing `@xfail_*` scenarios in `test/features/rewrite_semantics.feature` as the acceptance list.
 
 ## Phase 6 - Recipe algebra
 

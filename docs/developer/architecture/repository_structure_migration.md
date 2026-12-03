@@ -98,11 +98,11 @@ environment.
 - Names: `python -m tools.check_names`.
 - References: `python -m tools.check_references`, from step 0.1 on.
 - Source roots: `python -m tools.check_source_roots`, which matters from step 8.1 on, when the feature tests move.
-- Lint: `ruff check src test tools features` and `ruff format --check src test tools features`.
+- Lint: `ruff check src test tools` and `ruff format --check src test tools`.
 - Lint budget: `python -m tools.lint_budget --check`. No budget is raised.
 - Copyright, encoding and line endings: `python -m tools.check_copyright check`, `python -m tools.check_encoding --check` and
   `python -m tools.check_line_endings --check`.
-- Spelling: `uv run codespell ./src ./test ./tools ./features ./docs`.
+- Spelling: `uv run codespell ./src ./test ./tools ./docs`.
 - Markdown and documentation: `uv run rumdl check .`, `python -m tools.check_doc_images_policy` and
   `uv run mkdocs build --strict`.
 - History: `git show -M --stat HEAD` shows each moved file as a rename.

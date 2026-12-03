@@ -10,10 +10,11 @@ from pathlib import Path
 
 from hamcrest import assert_that, greater_than, has_length, is_
 
-import targets
 from renaissance.core.model import traverse
 from renaissance.parser_bindings.clang.libclang.clang_adapter import ClangAdapter
 from renaissance.parser_bindings.tree_sitter import LST
+
+TARGETS = Path(__file__).parents[4] / "features" / "targets"
 
 
 class TestClangAdapter:
@@ -22,6 +23,6 @@ class TestClangAdapter:
     def test_parse_cpp_file(self) -> None:
         """AI: Verify parsing a C++ example file produces a traversable LST."""
         adapter = ClangAdapter()
-        lst = adapter.parse(Path(targets.__file__).parent / "cpp_example.cpp")
+        lst = adapter.parse(TARGETS / "cpp_example.cpp")
         assert_that(lst, is_(LST))
         assert_that(list(traverse(lst.root)), has_length(greater_than(0)))

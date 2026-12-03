@@ -49,7 +49,7 @@ Test frameworks other than unittest; assertion libraries other than hamcrest.
 
 ## Related tests
 
-`test/unit/recipes/unit_to_pytest/` and the BDD scenario `features/convert_unit_to_pytest.feature`.
+`test/unit/recipes/unit_to_pytest/` and the BDD scenario `test/features/convert_unit_to_pytest.feature`.
 
 ## Related code
 

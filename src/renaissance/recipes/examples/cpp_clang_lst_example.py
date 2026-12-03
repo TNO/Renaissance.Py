@@ -12,6 +12,6 @@ from renaissance.core.model import ASTShower
 from renaissance.parser_bindings.clang.libclang import ClangAdapter
 
 adapter = ClangAdapter(clang.__file__.replace("__init__.py", "native"))
-lst = adapter.parse("features/targets/cpp_example.cpp")
+lst = adapter.parse("test/features/targets/cpp_example.cpp")
 
 ASTShower.show_node(lst.root)

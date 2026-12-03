@@ -19,7 +19,7 @@ as well as on Linux.
 LF is what the Python ecosystem, GitHub and the Ubuntu runners of CI assume. One line ending for everybody also keeps the working
 tree byte-identical across platforms, which matters more here than in most projects: Renaissance.Py analyses source files, so a
 line ending is input data. A `\r` changes the byte offsets a parser reports and ends up in the text it extracts, so a test against
-a file in `features/targets` must not depend on the platform it was checked out on.
+a file in `test/features/targets` must not depend on the platform it was checked out on.
 
 ## How the rule is enforced
 

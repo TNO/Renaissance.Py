@@ -342,7 +342,7 @@ Decisions:
   `test/unit/core/model/shared/infra_syntax_node.py`, instead of a parser binding. The core tests that still parse real code
   are known violations.
 - Feature tests are end to end. They may import from every layer.
-- The layering rules are checked for `src/`, for the unit tests and for the tools and their tests.
+- The layering rules are checked for `src/`, for the unit tests, for the feature tests and for the tools and their tests.
 - That `test/unit/` mirrors the source tree, and `test/tools/` mirrors `tools/`, including the test files of each module, is
   checked by the [layout check](../tools/check_layout.md).
 
@@ -414,7 +414,7 @@ tools/                          # the guard rails, one module per tool, run as p
 - the tests in `test/tools/` import nothing from `renaissance` or the other tests.
 
 A tool reads the repository as files, for example `pyproject.toml`, and never as Python modules.
-The [layering check](../tools/check_layering.md) enforces these rules, except for imports from `features/`, which it cannot analyse.
+The [layering check](../tools/check_layering.md) enforces these rules.
 
 ## Invariants / guarantees
 

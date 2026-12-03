@@ -23,12 +23,13 @@ from hamcrest import (
 )
 from hypothesis import HealthCheck, given, settings
 
-import targets
 from renaissance.core.model import ASTShower, SemanticKind, traverse
 from renaissance.core.navigate import nearest_proper_ancestor
 from renaissance.parser_bindings.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.parser_bindings.python.ast.rst_node import PythonRstNode
 from test.unit.shared.utils_for_tests import reject_unsupported_code
+
+TARGETS = Path(__file__).parents[4] / "features" / "targets"
 
 
 class TestPythonRstNode:
@@ -164,7 +165,7 @@ class Parent:
 
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces no type_ignores."""
-        atu = PythonRstNode.load(Path(targets.__file__).parent / "demo.py")
+        atu = PythonRstNode.load(TARGETS / "demo.py")
         assert_that(atu.translation_unit.atu.type_ignores, is_(empty()))
 
     @pytest.mark.parametrize(
@@ -187,7 +188,7 @@ class Parent:
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises an IndentationError."""
         with pytest.raises(IndentationError, match="unexpected indent"):
-            PythonRstNode.load(Path(targets.__file__).parent / "invalid.py")
+            PythonRstNode.load(TARGETS / "invalid.py")
 
     def test_ann_fun_to_str2(self) -> None:
         """AI: Verify a decorated function's offset and signature reflect the leading decorator text."""

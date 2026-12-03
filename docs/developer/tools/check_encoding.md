@@ -79,7 +79,7 @@ Every violation is reported on one line, naming the file relative to the reposit
 
 ```text
 These files are not UTF-8 encoded:
-  features/targets/main.c: not valid UTF-8: byte 0xe9 at offset 142 (invalid continuation byte)
+  test/features/targets/main.c: not valid UTF-8: byte 0xe9 at offset 142 (invalid continuation byte)
   docs/developer/index.md: starts with a UTF-8 byte order mark
 ```
 

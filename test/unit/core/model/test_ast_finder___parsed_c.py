@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 from hamcrest import assert_that, greater_than, has_length, is_
 
-import targets
 from renaissance.core.model import ASTFactory, ASTFinder, ASTNode, ASTShower, SemanticKind, find_nodes
 from test.unit.shared.factories import Factories
+
+TARGETS = Path(__file__).parents[3] / "features" / "targets"
 
 
 class TestFinder:
@@ -22,7 +23,7 @@ class TestFinder:
     def load_model(self, factory: ASTFactory):
         """AI: Load the shared main.c model using the given AST factory."""
         # note: make sure to load a corresponding model for the language
-        return factory.create(Path(targets.__file__).parent / "main.c")
+        return factory.create(TARGETS / "main.c")
 
 
 class TestKindFinder(TestFinder):

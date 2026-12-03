@@ -10,7 +10,7 @@ Audience: developers and testers.
 
 These tests use Hypothesis to verify that the rewrite-semantics rules hold
 universally, complementing the representative BDD examples in:
-  features/rewrite_semantics.feature
+  test/features/rewrite_semantics.feature
 
 Each test references the BDD scenario it universally covers and the concept
 rule it enforces (CONCEPT-REWRITE-SEMANTICS).
@@ -69,7 +69,7 @@ def test_replacing_same_node_twice_always_errors(
 
     This holds regardless of the replacement texts, and regardless of whether they are equal.
 
-    BDD counterpart : Scenario 0 in features/rewrite_semantics.feature
+    BDD counterpart : Scenario 0 in test/features/rewrite_semantics.feature
                       ("Replacements of the same node produce an error")
     Rule source     : CONCEPT-REWRITE-SEMANTICS
                       docs/user/concepts/rewrite_semantics.md

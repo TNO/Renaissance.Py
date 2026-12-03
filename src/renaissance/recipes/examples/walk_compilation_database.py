@@ -10,7 +10,6 @@
 
 from pathlib import Path
 
-import targets
 from renaissance.core.model import ASTShower, SemanticKind
 from renaissance.core.processing import ASTProcessor
 from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
@@ -35,4 +34,4 @@ def main(args) -> None:
 
 if __name__ == "__main__":
     # fill in your own path
-    main([targets.__file__.replace("__init__.py", "compile_commands.json")])
+    main(["test/features/targets/compile_commands.json"])

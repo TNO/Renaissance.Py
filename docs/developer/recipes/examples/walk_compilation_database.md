@@ -23,13 +23,12 @@ Show how to walk the translation units of a clang compilation database.
 ## Public entry points
 
 `main(args)` walks the compilation database at `args[0]` with `CompilationDatabase.walk`, once for `ClangASTNode` and once
-for `ClangJsonASTNode`; it shows each translation unit and prints the text of its functions. Run as a script, it walks
-`features/targets/compile_commands.json`.
+for `ClangJsonASTNode`; it shows each translation unit and prints the text of its functions. Run as a script from the
+repository root, it walks `test/features/targets/compile_commands.json`.
 
 ## Internal structure
 
-The script imports the `targets` package of `features/` to find the compilation database. The imports of the clang bindings
-are known violations.
+The imports of the clang bindings are known violations.
 
 ## Validated by test modules
 

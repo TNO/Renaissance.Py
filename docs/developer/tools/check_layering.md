@@ -41,8 +41,9 @@ such as `test.search_strategies`.
 A test module is listed next to the unit it tests and follows the rules of that unit. A unit test of `core.match`, for
 example, may import `core.match` and what lies below it, but no parser binding. Test helpers are listed like any other module.
 
-One kind of test code is not checked: the feature tests in `features/`. They are end to end and may import from every layer.
-Import Linter cannot analyse that package either, because `features/targets/` holds deliberately malformed Python.
+The feature tests in `test/features/` are end to end and may import from every layer, through the public API of each package.
+Import Linter does not read `test/features/targets/`, which holds deliberately malformed Python: that directory has no
+`__init__.py`, so it is no package.
 
 A test helper must be imported through the `test` package (`from test.unit.shared.factories import Factories`), not through the
 pytest `pythonpath` (`from unit.shared.factories import Factories`). Import Linter only sees the first form.
@@ -79,4 +80,3 @@ on a binding. Its comment gives the reason, based on the code that needs the bin
 - A module loaded with `importlib`, by name or from its path, instead of imported. `PythonRefactoring.process` loads a recipe
   by name, so the dependency of `recipes.python_refactoring` on its subclasses is not checked. The tests in `test/tools`
   import the tools, so that the `tools-used-by-their-tests-only` contract sees them.
-- Imports from `features/`, which Import Linter cannot analyse (see above).

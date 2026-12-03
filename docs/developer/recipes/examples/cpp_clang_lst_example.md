@@ -14,7 +14,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## Responsibility
 
-Show how the libclang binding represents C++ code: parse `features/targets/cpp_example.cpp` with `ClangAdapter` and print
+Show how the libclang binding represents C++ code: parse `test/features/targets/cpp_example.cpp` with `ClangAdapter` and print
 the resulting tree with `ASTShower.show_node`.
 
 ## Location

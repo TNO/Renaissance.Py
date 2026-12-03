@@ -20,7 +20,7 @@ A path is a name that starts with a top-level directory of the repository follow
 `docs/index.md`. The check reads:
 
 - the Markdown files in `docs/`;
-- the comments and docstrings of the Python files in `src/`, `test/`, `tools/` and `features/`;
+- the comments and docstrings of the Python files in `src/`, `test/` and `tools/`;
 - the feature files.
 
 It skips:

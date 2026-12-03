@@ -9,7 +9,7 @@
 from pytest_bdd import scenario, when
 
 from renaissance.recipes.unit_to_pytest import UnitToPytest
-from steps.conftest import FEATURES_BASE_DIR
+from test.features.steps.conftest import FEATURES_BASE_DIR
 
 
 @scenario(

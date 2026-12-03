@@ -19,9 +19,10 @@ import pytest
 from hamcrest import assert_that, contains_string, ends_with, equal_to, is_, not_
 lazy from pytest_mock import MockerFixture
 
-import targets
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.recipes.unit_to_pytest import UnitToPytest
+
+TARGETS = Path(__file__).parents[3] / "features" / "targets"
 
 
 class TestUnitToPytest:
@@ -29,7 +30,7 @@ class TestUnitToPytest:
 
     def test_init(self) -> None:
         """AI: Verify the recipe's filename attribute reflects the constructed path."""
-        subject = UnitToPytest(Path(targets.__file__).parent / "demo.py")
+        subject = UnitToPytest(TARGETS / "demo.py")
         assert_that(subject.filename, ends_with("demo.py"))
 
     def test_commit_does_nothing_when_not_changed(self, mocker: MockerFixture) -> None:

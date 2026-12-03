@@ -17,7 +17,7 @@ from renaissance.core.model import ASTFactory
 from renaissance.core.rewrite import ASTRewriter
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.parser_bindings.python.ast.factory import PythonPatternFactory
-from steps.conftest import FEATURES_BASE_DIR
+from test.features.steps.conftest import FEATURES_BASE_DIR
 
 
 class Context(dict):

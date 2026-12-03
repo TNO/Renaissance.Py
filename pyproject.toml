@@ -80,10 +80,10 @@ lint = [
 
 [tool.ruff]
 line-length = 140
-src = [ "features", "src", "test" ]
+src = [ "src", "test" ]
 # Test inputs: tests can assert their content (including line numbers), so neither Ruff nor the guard rails may change them.
 # tools/check_copyright.py reads this list too; it holds the test inputs only.
-extend-exclude = [ "features/targets" ]
+extend-exclude = [ "test/features/targets" ]
 force-exclude = true
 # Ruff's default keeps each file's own line ending; LF matches .gitattributes, also on Windows.
 format.line-ending = "lf"
@@ -168,14 +168,14 @@ generate_python_version_classifiers = false
 [tool.pyright]
 typeCheckingMode = "off"
 # typeCheckingMode = "strict"
-include = [ "features", "src", "test", "tools" ]
-# features/targets holds deliberately malformed sample input, so it is parsed by the tests rather than type-checked.
-exclude = [ "**/.*", "**/__pycache__", "**/node_modules", ".venv", "features/targets" ]
-extraPaths = [ "features", "src", "test" ]
+include = [ "src", "test", "tools" ]
+# test/features/targets holds deliberately malformed sample input, so it is parsed by the tests rather than type-checked.
+exclude = [ "**/.*", "**/__pycache__", "**/node_modules", ".venv", "test/features/targets" ]
+extraPaths = [ "src", "test" ]
 
 [tool.pytest]
-ini_options.testpaths = [ "test", "features" ]
-ini_options.pythonpath = [ "features", "src", "test" ]
+ini_options.testpaths = [ "test" ]
+ini_options.pythonpath = [ "src", "test" ]
 ini_options.norecursedirs = [
   "*.egg",
   ".*",
@@ -184,28 +184,32 @@ ini_options.norecursedirs = [
   "build",
   "CVS",
   "dist",
-  "features/targets",
   "node_modules",
+  "test/features/targets",
   "venv"
 ]
 ini_options.markers = [
-  "xfail_append_ancestor_first: known-failing rewrite_semantics.feature Examples row (see features/steps/conftest.py)",
   """\
-  xfail_prepend_descendant_first: known-failing rewrite_semantics.feature Examples row (see features/steps/conftest.py)\
+  xfail_append_ancestor_first: known-failing rewrite_semantics.feature Examples row (see \
+  test/features/steps/conftest.py)\
+  """,
+  """\
+  xfail_prepend_descendant_first: known-failing rewrite_semantics.feature Examples row (see \
+  test/features/steps/conftest.py)\
   """,
   """\
   xfail_surround_ancestor_first_shared_end: known-failing rewrite_semantics.feature Examples row (see \
-  features/steps/conftest.py)\
+  test/features/steps/conftest.py)\
   """,
   """\
   xfail_surround_descendant_first_shared_start: known-failing rewrite_semantics.feature Examples row (see \
-  features/steps/conftest.py)\
+  test/features/steps/conftest.py)\
   """,
 ]
 
 [tool.coverage]
 run.source = [ "src" ]
-run.omit = [ "features/*", "test/*" ]
+run.omit = [ "test/*" ]
 report.skip_covered = false
 report.show_missing = true
 
@@ -1276,7 +1280,7 @@ allowed_importers = [ "tools", "test.tools" ]
 [tool.rumdl]
 flavor = "mkdocs"
 # Test inputs, see the Ruff exclusion above.
-exclude = [ "features/targets" ]
+exclude = [ "test/features/targets" ]
 MD013.line-length = 140
 MD013.heading-line-length = 140
 MD013.tables = false

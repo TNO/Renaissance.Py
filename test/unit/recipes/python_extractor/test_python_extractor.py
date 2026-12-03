@@ -10,8 +10,9 @@ from pathlib import Path
 
 from hamcrest import assert_that, empty, is_not
 
-import targets
 from renaissance.recipes.python_extractor import PythonExtractor
+
+TARGETS = Path(__file__).parents[3] / "features" / "targets"
 
 
 class TestPythonExtractor:
@@ -25,7 +26,7 @@ class TestPythonExtractor:
     def test_extract_python_file(self) -> None:
         """AI: Verify processing a Python file populates the extractor's codebase and graph."""
         extractor = PythonExtractor()
-        extractor.process(Path(targets.__file__).parent / "demo.py")
+        extractor.process(TARGETS / "demo.py")
 
         assert_that(extractor.codebase, is_not(empty()))
         assert_that(extractor.graph, is_not(None))
@@ -35,8 +36,8 @@ class TestPythonExtractor:
     def test_extract_python_file_and_save_graphml(self) -> None:
         """AI: Verify processing a Python file and saving its graph produces a readable graphml file."""
         extractor = PythonExtractor()
-        extractor.process(Path(targets.__file__).parent / "demo.py")
-        graphml = Path(targets.__file__).parent / "demo.graphml"
+        extractor.process(TARGETS / "demo.py")
+        graphml = TARGETS / "demo.graphml"
         extractor.save_graph(graphml)
         try:
             with graphml.open() as f:

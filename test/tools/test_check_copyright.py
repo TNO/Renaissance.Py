@@ -167,7 +167,7 @@ def test_a_notice_that_would_end_a_block_comment_is_rejected() -> None:
 def test_the_repository_configures_the_test_inputs() -> None:
     """The test inputs are shared with Ruff, through its extend-exclude list in pyproject.toml."""
     test_inputs = check_copyright.load_test_inputs(ROOT / "pyproject.toml")
-    assert "features/targets" in test_inputs  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
+    assert "test/features/targets" in test_inputs  # noqa: S101 (pytest assertion; new tests must not raise the S101 budget)
 
 
 @pytest.mark.parametrize(

@@ -306,9 +306,9 @@ Run the repository checks with the parser's optional dependencies installed:
 
 ```powershell
 uv run pytest ./test
-uv run pytest ./features
-uv run ruff check ./src ./test ./tools ./features
-uv run pyright ./src ./test ./tools ./features
+uv run pytest ./test/features
+uv run ruff check ./src ./test ./tools
+uv run pyright ./src ./test ./tools
 uv run mkdocs build --strict
 ```
 

@@ -35,8 +35,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Concepts:** [Rewrite semantics](../../user/concepts/rewrite_semantics.md), [Rewrite](../../user/core/rewrite/rewrite.md)
 - **Code modules:** [Core AST rewriter](../core/rewrite/ast_rewriter.md), [Core rewriter](../core/rewrite/rewriter.md)
 - **Test modules:** [Rewrite semantics test module](../architecture/modules/rewrite_semantics.md)
-- **BDD feature file:** `features/rewrite_semantics.feature`
-- **BDD steps:** `features/steps/test_rewrite_semantics.py`
+- **BDD feature file:** `test/features/rewrite_semantics.feature`
+- **BDD steps:** `test/features/steps/test_rewrite_semantics.py`
 - **Test file(s):**
     - `test/unit/core/rewrite/test_rewriter.py`
     - `test/unit/core/rewrite/test_ast_rewriter___comment_location.py`
