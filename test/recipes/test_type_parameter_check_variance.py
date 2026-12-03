@@ -11,13 +11,13 @@ The type checker (pyright) and the interpreter judge the code before and after T
 
 import importlib.util
 import json
-import subprocess
 import sys
 from typing import NamedTuple
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 lazy from types import ModuleType
 
+import pyright
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_item, has_property, not_
 
@@ -42,9 +42,9 @@ def _write(source: str, path: Path) -> Path:
 
 def _type_check(path: Path) -> list[_Diagnostic]:
     """Return every diagnostic pyright reports for the file at `path`, `reveal_type` results included."""
-    command = [sys.executable, "-m", "pyright", "--pythonpath", sys.executable, "--outputjson", str(path)]
-    result = subprocess.run(command, capture_output=True, text=True, cwd=path.parent, check=False)  # noqa: S603 - fixed argv
-    report = json.loads(result.stdout[result.stdout.index("{") :])
+    result = pyright.run("--pythonpath", sys.executable, "--outputjson", str(path), capture_output=True, text=True, cwd=path.parent)
+    output = str(result.stdout)
+    report = json.loads(output[output.index("{") :])
     return [
         _Diagnostic(item["range"]["start"]["line"] + 1, item["severity"], item.get("rule", ""), item["message"])
         for item in report["generalDiagnostics"]

@@ -8,15 +8,18 @@
 
 import ast
 import codecs
+import importlib
 import re
-import subprocess
 import sys
 import textwrap
+from contextlib import contextmanager
+from unittest.mock import patch
+lazy from collections.abc import Generator
 lazy from pathlib import Path
 
 import libcst as cst
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, matches_regexp, not_
+from hamcrest import assert_that, contains_string, equal_to, matches_regexp, not_, same_instance
 lazy from hamcrest.core.matcher import Matcher
 lazy from pytest_mock import MockerFixture
 
@@ -691,6 +694,14 @@ class TestMainFileEncoding:
         assert_that(good.read_text(), contains_string("def identity[T]"))
 
 
+@contextmanager
+def _importable(directory: Path) -> Generator[None]:
+    """Make the modules in directory importable, and forget the ones imported meanwhile."""
+    with patch.dict(sys.modules), patch.object(sys, "path", [str(directory), *sys.path]):
+        importlib.invalidate_caches()
+        yield
+
+
 def _function_using(name: str, imported: str) -> str:
     """Return the source of a function `name` whose signature uses the type parameter `imported`."""
     return f"\n\ndef {name}(x: {imported}) -> {imported}:\n    return x\n"
@@ -709,7 +720,7 @@ class TestMainProjectWideImportSafety:
                     "pkg/client.py": "from pkg.typing_mod import T" + _function_using("use", "T"),
                     "pkg/unused.py": "from pkg.typing_mod import T\n",
                 },
-                "pkg.typing_mod, pkg.client, pkg.unused",
+                ["pkg.typing_mod", "pkg.client", "pkg.unused"],
                 id="two-importers",
             ),
             pytest.param(
@@ -718,7 +729,7 @@ class TestMainProjectWideImportSafety:
                     "b.py": "from a import T" + _function_using("fb", "T"),
                     "c.py": "from b import T" + _function_using("fc", "T"),
                 },
-                "a, b, c",
+                ["a", "b", "c"],
                 id="chain-origin-sorted-first",
             ),
             pytest.param(
@@ -727,7 +738,7 @@ class TestMainProjectWideImportSafety:
                     "b.py": "from c import T" + _function_using("fb", "T"),
                     "c.py": 'from typing import TypeVar\n\nT = TypeVar("T")' + _function_using("fc", "T"),
                 },
-                "a, b, c",
+                ["a", "b", "c"],
                 id="chain-origin-sorted-last",
             ),
             pytest.param(
@@ -735,12 +746,14 @@ class TestMainProjectWideImportSafety:
                     "a.py": 'from typing import TypeVar\n\nT = TypeVar("T")\n\nfrom b import U' + _function_using("fa", "U"),
                     "b.py": 'from typing import TypeVar\n\nU = TypeVar("U")\n\nfrom a import T' + _function_using("fb", "T"),
                 },
-                "a, b",
+                ["a", "b"],
                 id="import-cycle",
             ),
         ],
     )
-    def test_declaration_is_removed_once_every_importer_is_localized(self, tmp_path: Path, sources: dict[str, str], modules: str) -> None:
+    def test_declaration_is_removed_once_every_importer_is_localized(
+        self, tmp_path: Path, sources: dict[str, str], modules: list[str]
+    ) -> None:
         """One run leaves no legacy declaration in any file, converts every function, and every module still imports.
 
         The report counts each file once and leaves nothing for manual review.
@@ -760,8 +773,9 @@ class TestMainProjectWideImportSafety:
             text = (tmp_path / relative).read_text()
             assert_that(text, not_(contains_string("TypeVar(")))
             assert_that(text, not_(matches_regexp(r"def \w+\(")))
-        result = subprocess.run([sys.executable, "-c", f"import {modules}"], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
-        assert_that(result.stderr, equal_to(""))
+        with _importable(tmp_path):
+            for module in modules:
+                importlib.import_module(module)
 
     @pytest.mark.parametrize(
         "import_line", [pytest.param("from pkg.base import T", id="absolute"), pytest.param("from .base import T", id="relative")]
@@ -781,9 +795,9 @@ class TestMainProjectWideImportSafety:
         base_text = (package / "base.py").read_text()
         assert_that(base_text, contains_string('T = TypeVar("T")'))
         assert_that(base_text, contains_string("def first[T](items: list[T]) -> T:"))
-        same_object = "import pkg, pkg.base; assert pkg.T is pkg.base.T"
-        result = subprocess.run([sys.executable, "-c", same_object], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
-        assert_that(result.stderr, equal_to(""))
+        with _importable(tmp_path):
+            pkg, base = importlib.import_module("pkg"), importlib.import_module("pkg.base")
+            assert_that(pkg.T, same_instance(base.T))
 
     def test_declaration_that_another_file_imports_lazily_is_kept(self, tmp_path: Path) -> None:
         """A lazy import of T stays as it is, and T still resolves through it after the run."""
@@ -796,9 +810,9 @@ class TestMainProjectWideImportSafety:
         assert_that(exit_code, equal_to(0))
         assert_that((tmp_path / "shapes.py").read_text(), contains_string("def identity[T](x: T) -> T:"))
         assert_that((tmp_path / "client.py").read_text(), equal_to(client_source))
-        resolve_lazy_import = "import client; client.T"
-        result = subprocess.run([sys.executable, "-c", resolve_lazy_import], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
-        assert_that(result.stderr, equal_to(""))
+        with _importable(tmp_path):
+            client_module, shapes = importlib.import_module("client"), importlib.import_module("shapes")
+            assert_that(client_module.T, same_instance(shapes.T))
 
     @pytest.mark.xfail(
         strict=True,
@@ -976,14 +990,14 @@ class TestLazyImports:
         (tmp_path / "shapes.py").write_text(LEGACY_TYPEVAR_SOURCE)
         client = tmp_path / "client.py"
         client.write_text("from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shapes import T\n")
-        resolve_lazy_import = "import client; client.T"
 
         for _ in range(2):
             migration.main([str(tmp_path), "--py", "3.15", "--no-ruff"])
 
             assert_that(client.read_text(), contains_string("\nlazy from shapes import T\n"))
-            result = subprocess.run([sys.executable, "-c", resolve_lazy_import], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
-            assert_that(result.stderr, equal_to(""))
+            with _importable(tmp_path):
+                client_module, shapes = importlib.import_module("client"), importlib.import_module("shapes")
+                assert_that(client_module.T, same_instance(shapes.T))
 
     def test_error_in_one_file_does_not_abort_the_batch(self, tmp_path: Path, mocker: MockerFixture) -> None:
         """The file that raises is listed under ERRORS with exit code 3, and the next file is still converted."""
