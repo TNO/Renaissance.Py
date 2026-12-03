@@ -168,6 +168,7 @@ nav:
 
       - Recipes:
           - Cleanup refactoring: user/recipes/cleanup_refactoring/cleanup_refactoring.md
+          - Python refactoring: user/recipes/python_refactoring/python_refactoring.md
           - Refactor actions: user/recipes/refactor_actions/refactor_actions.md
           - Python extractor: user/recipes/python_extractor/python_extractor.md
           - Code graph extractor: user/recipes/code_graph_extractor/code_graph_extractor.md
@@ -304,6 +305,8 @@ nav:
       - Recipes:
           - Cleanup refactoring:
               - cleanup_refactoring: developer/recipes/cleanup_refactoring/cleanup_refactoring.md
+          - Python refactoring:
+              - python_refactoring: developer/recipes/python_refactoring/python_refactoring.md
           - Refactor actions:
               - ast_refactor_actions: developer/recipes/refactor_actions/ast_refactor_actions.md
           - Python extractor:

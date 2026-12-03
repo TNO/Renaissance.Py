@@ -21,7 +21,8 @@ lazy from pytest_mock import MockerFixture
 from renaissance.core.model import SemanticKind
 from renaissance.parser_bindings.python.ast import PythonRstNode
 from renaissance.parser_bindings.python.libcst import PythonCstNode
-from renaissance.recipes.python_refactoring import PythonRefactoring, snake_case
+from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.python_refactoring.python_refactoring import snake_case
 from renaissance.recipes.unit_to_pytest import UnitToPytest
 lazy from renaissance.parser_bindings.python.ast.factory import PythonFactory
 

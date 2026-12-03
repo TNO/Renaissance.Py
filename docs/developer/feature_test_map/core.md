@@ -61,7 +61,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_type_parameter_localization.py`
     - `test/recipes/test_type_parameter_rules.py`
     - `test/recipes/test_step_runner.py`
-    - `test/recipes/test_python_refactoring.py`
+    - `test/unit/recipes/python_refactoring/test_python_refactoring___base_class.py`
     - `test/unit/parser_bindings/python/libcst/test_cst_utils.py`
     - `test/utils/test_import_resolution.py`
     - `test/recipes/test_ruff_utils.py`
@@ -70,7 +70,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
   `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
   `src/renaissance/recipes/type_parameter_uses.py`,
   `src/renaissance/recipes/step_runner.py`,
-  `src/renaissance/recipes/python_refactoring.py`,
+  `src/renaissance/recipes/python_refactoring/python_refactoring.py`,
   `src/renaissance/utils/import_resolution.py`, `src/renaissance/parser_bindings/python/libcst/cst_utils.py`,
   `src/renaissance/recipes/ruff_utils.py`,
   `src/rejuvenation/migration_type_recipes.py`

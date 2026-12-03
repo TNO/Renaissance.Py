@@ -417,7 +417,7 @@ run the tool again.
 - `test/recipes/test_type_parameter_localization.py`
 - `test/recipes/test_type_parameter_rules.py`
 - `test/recipes/test_step_runner.py`
-- `test/recipes/test_python_refactoring.py`
+- `test/unit/recipes/python_refactoring/test_python_refactoring___base_class.py`
 - `test/unit/parser_bindings/python/libcst/test_cst_utils.py`
 - `test/utils/test_import_resolution.py`
 - `test/recipes/test_ruff_utils.py`
@@ -427,7 +427,7 @@ run the tool again.
 
 - [Refactoring recipes](../../developer/architecture/modules/recipes.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and `python_refactoring.py`.
+  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and `python_refactoring/python_refactoring.py`.
 - `src/renaissance/utils/import_resolution.py`, `src/renaissance/parser_bindings/python/libcst/cst_utils.py` and
   `src/renaissance/recipes/ruff_utils.py`
 - `src/rejuvenation/migration_type_recipes.py` (the CLI)

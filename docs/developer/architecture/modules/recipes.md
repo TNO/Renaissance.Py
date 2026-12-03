@@ -28,7 +28,7 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
 - `src/renaissance/recipes/type_parameter_uses.py`: finds where a declared name is used.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
   that fixed something.
-- `src/renaissance/recipes/python_refactoring.py`: the base class.
+- `src/renaissance/recipes/python_refactoring/python_refactoring.py`: the base class.
 - `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
   `from X import Y` to a file in the project, the re-anchoring of one file's relative import on another file, and the
   names each project file imports from the others.

@@ -345,6 +345,12 @@ mirror = "test/unit/recipes/cleanup_refactoring/test_{path}.py"
 aspects = "instead"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/python_refactoring"
+units = "modules"
+mirror = "test/unit/recipes/python_refactoring/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -376,6 +382,12 @@ mirror = "docs/developer/recipes/{path}/"
 code = "src/renaissance/recipes/cleanup_refactoring"
 units = "modules"
 mirror = "docs/developer/recipes/cleanup_refactoring/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/python_refactoring"
+units = "modules"
+mirror = "docs/developer/recipes/python_refactoring/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -676,15 +688,21 @@ ignore_imports = [
   # The code graph extractors parse with tree-sitter and walk its LST.
   "renaissance.recipes.code_graph_extractor.code_graph_extractor -> renaissance.parser_bindings.tree_sitter",
   # Parsing a file and creating patterns without naming the parser is missing in the core.
-  "renaissance.recipes.python_refactoring -> renaissance.parser_bindings.python.libcst",
-  "renaissance.recipes.python_refactoring -> renaissance.parser_bindings.python.ast.factory",
-  "renaissance.recipes.python_refactoring -> renaissance.parser_bindings.python.ast",
+  "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.libcst",
+  "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.ast.factory",
+  "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.ast",
   "rejuvenation.cli -> renaissance.parser_bindings.python.ast",
   "rejuvenation.cli -> renaissance.parser_bindings.project",
-  "test.recipes.test_python_refactoring -> renaissance.parser_bindings.python.libcst",
-  "test.recipes.test_python_refactoring -> renaissance.parser_bindings.python.ast.factory",
-  "test.recipes.test_python_refactoring -> renaissance.parser_bindings.python.ast",
-  "test.recipes.test_refactor_with_rewrite -> renaissance.parser_bindings.python.ast",
+  """\
+  test.unit.recipes.python_refactoring.test_python_refactoring___base_class -> \
+  renaissance.parser_bindings.python.libcst\
+  """,
+  """\
+  test.unit.recipes.python_refactoring.test_python_refactoring___base_class -> \
+  renaissance.parser_bindings.python.ast.factory\
+  """,
+  "test.unit.recipes.python_refactoring.test_python_refactoring___base_class -> renaissance.parser_bindings.python.ast",
+  "test.unit.recipes.python_refactoring.test_python_refactoring___rewrite -> renaissance.parser_bindings.python.ast",
   "test.recipes.test_unit_to_pytest -> renaissance.parser_bindings.python.ast",
   "test.unit.recipes.cleanup_refactoring.test_cleanup_refactoring -> test.unit.shared.factories",
   # Access to the parameters of a function is missing in the core; convert_function reads stdlib ast.
@@ -957,6 +975,13 @@ name = "Only recipes.cleanup_refactoring and its unit tests import the modules o
 type = "protected"
 protected_modules = [ "renaissance.recipes.cleanup_refactoring.cleanup_refactoring" ]
 allowed_importers = [ "renaissance.recipes.cleanup_refactoring", "test.unit.recipes.cleanup_refactoring" ]
+
+[[tool.importlinter.contracts]]
+id = "recipes-python-refactoring-api"
+name = "Only recipes.python_refactoring and its unit tests import the modules of recipes.python_refactoring"
+type = "protected"
+protected_modules = [ "renaissance.recipes.python_refactoring.python_refactoring" ]
+allowed_importers = [ "renaissance.recipes.python_refactoring", "test.unit.recipes.python_refactoring" ]
 
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"
