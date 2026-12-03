@@ -22,6 +22,7 @@ from renaissance.recipes.type_parameter_declarations import (
 from renaissance.recipes.type_parameter_rules import UnsafeReason, is_safe_to_localize, is_safe_to_remove, mark_unsafe
 from renaissance.utils.cst_utils import module_statements
 from renaissance.utils.import_resolution import (
+    AnyImportFrom,
     from_import_binding,
     from_import_sources,
     import_from_module,
@@ -183,7 +184,7 @@ class _Planner:
         #  https://github.com/TNO/Renaissance.Py/issues/279
         for statement in module_statements(self.module):
             if (
-                isinstance(statement, cst.ImportFrom)
+                isinstance(statement, AnyImportFrom)
                 and not isinstance(statement.names, cst.ImportStar)
                 and import_from_text(statement) == ctor_module
                 and any(imported_name(alias) == ctor_name for alias in statement.names)
@@ -241,7 +242,7 @@ def _argument_import(origin: cst.Module, origin_path: Path, via: cst.ImportFrom,
 
     A name the origin imports is imported from the module it gets it from, as named from this file, which
     reaches the origin (origin_path) through via. Any other name, or one this file can't name the module
-    of, is imported from the origin module itself.
+    of, is imported from the origin module itself. An import that is lazy in the origin stays lazy.
     """
     binding = from_import_binding(origin, name)
     if binding is not None:
@@ -255,7 +256,8 @@ def _argument_import(origin: cst.Module, origin_path: Path, via: cst.ImportFrom,
         )
         if module is not None:
             imported = alias.evaluated_name
-            return f"from {module} import {name if imported == name else f'{imported} as {name}'}"
+            keyword = "lazy from" if isinstance(statement, cst.LazyImportFrom) else "from"
+            return f"{keyword} {module} import {name if imported == name else f'{imported} as {name}'}"
     return f"from {import_from_text(via)} import {name}"
 
 

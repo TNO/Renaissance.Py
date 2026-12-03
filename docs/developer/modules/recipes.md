@@ -45,9 +45,9 @@ pages describe what they change and refuse; this page says where it is decided.
   class. `outcomes` holds what the last `run()` decided about each subject.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
   not.
-- `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
-  `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
-  the names each project file imports from the others.
+- `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
+  `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, the re-anchoring of a
+  relative import on another file, and `ProjectImportGraph`, the names each project file imports from the others.
 - `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, shared by
   `PrivateTypeParameterCheck` and `SelfType`.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
@@ -165,8 +165,9 @@ Conversion skips orphaned names too.
 - `NAME_NOT_AT_MODULE_LEVEL` is returned when the origin binds a name the arguments use (`declaration_argument_names`)
   only inside a block, or this file binds it to something else (`from_import_sources`).
 - A name the origin imports, such as the constructor, is imported here from the same module, with its alias
-  (`from_import_binding`). `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the
-  origin defines itself, or one whose module this file cannot name, is imported from the origin.
+  (`from_import_binding`). A lazy import of a name the arguments use stays lazy; the constructor is always imported
+  eagerly. `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the origin defines
+  itself, or one whose module this file cannot name, is imported from the origin.
 - The import a localization replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
   `DECLARED_TYPEVAR_EXPORTED` can refuse there, since the planner gets no `project_wide_imported_names`.
 - An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its trailing
@@ -275,8 +276,8 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 - Every file is parsed and analysed, with no caching. An origin is parsed once per importing statement, and a file is
   processed again while the names imported from it change.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
-- Renamed imports (`from shapes import T as U`) and imports inside blocks are not localized (`_Planner.run` reads only
-  top-level `from` imports).
+- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localized
+  (`_Planner.run` reads only eager top-level `from` imports).
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
 - Only declarations in the file can block a function. A legacy type parameter that stays imported, such as

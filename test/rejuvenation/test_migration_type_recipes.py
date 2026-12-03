@@ -783,6 +783,21 @@ class TestMainProjectWideImportSafety:
         result = subprocess.run([sys.executable, "-c", same_object], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
         assert_that(result.stderr, equal_to(""))
 
+    def test_declaration_that_another_file_imports_lazily_is_kept(self, tmp_path: Path) -> None:
+        """A lazy import of T stays as it is, and T still resolves through it after the run."""
+        (tmp_path / "shapes.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        client_source = "lazy from shapes import T\n"
+        (tmp_path / "client.py").write_text(client_source)
+
+        exit_code = migration.main([str(tmp_path), "--py", "3.15", "--no-ruff"])
+
+        assert_that(exit_code, equal_to(0))
+        assert_that((tmp_path / "shapes.py").read_text(), contains_string("def identity[T](x: T) -> T:"))
+        assert_that((tmp_path / "client.py").read_text(), equal_to(client_source))
+        resolve_lazy_import = "import client; client.T"
+        result = subprocess.run([sys.executable, "-c", resolve_lazy_import], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
+        assert_that(result.stderr, equal_to(""))
+
     @pytest.mark.xfail(
         strict=True,
         reason="`import *` is not checked when deciding whether a declaration is imported elsewhere in the project: "

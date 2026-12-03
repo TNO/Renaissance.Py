@@ -161,6 +161,7 @@ class TestPlanLocalizations:
             pytest.param("from typing import Any", "from typing import Any", id="absolute-module"),
             pytest.param("from ._shapes import Shape", "from sub._shapes import Shape", id="relative-module-in-origin"),
             pytest.param("from shapes import Base as Shape", "from shapes import Base as Shape", id="aliased-in-origin"),
+            pytest.param("lazy from ._shapes import Shape", "lazy from sub._shapes import Shape", id="lazy-in-origin"),
         ],
     )
     def test_names_a_declaration_uses_are_imported_from_where_the_origin_gets_them(
@@ -192,6 +193,11 @@ class TestPlanLocalizations:
                 id="name-means-something-else-here",
             ),
             pytest.param(
+                'from typing import TypeVar\nfrom shapes import Shape\nT = TypeVar("T", bound=Shape)\n',
+                "lazy from other import Shape",
+                id="lazy-import-means-something-else-here",
+            ),
+            pytest.param(
                 "from typing import TYPE_CHECKING, TypeVar\n"
                 "if TYPE_CHECKING:\n"
                 "    from shapes import Shape\n"
@@ -220,6 +226,8 @@ class TestPlanLocalizations:
         [
             pytest.param("from typing import TypeVar", "", ["from typing import TypeVar"], id="missing-here"),
             pytest.param("from typing import TypeVar", 'from typing import TypeVar\nU = TypeVar("U")', [], id="already-here"),
+            pytest.param("lazy from typing import TypeVar", "", ["from typing import TypeVar"], id="lazy-in-origin"),
+            pytest.param("from typing import TypeVar", "lazy from typing import TypeVar", [], id="lazy-here"),
             # The origin has no from-import of "TypeVar"; only safe because this file imports it.
             pytest.param("from typing import *", "from typing import TypeVar", [], id="origin-wildcard-import"),
         ],
