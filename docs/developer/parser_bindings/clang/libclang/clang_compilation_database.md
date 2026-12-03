@@ -33,7 +33,7 @@ bindings. It is lazy: one translation unit is parsed per step.
 
 ## Validated by test modules
 
-None of its own; the example `src/rejuvenation/walk_compilation_database.py` uses it.
+None of its own; the example `src/renaissance/recipes/examples/walk_compilation_database.py` uses it.
 
 ## Related concepts
 

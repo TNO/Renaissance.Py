@@ -206,7 +206,7 @@ recipes/
 ├── python_extractor/       # PythonExtractor: parser specific, uses python.ast
 ├── code_graph_extractor/   # the *CodeGraphExtractor classes: parser specific, use tree_sitter
 ├── cli/                    # the rejuvenate command
-└── examples/               # the example applications that are now in src/rejuvenation
+└── examples/               # the example applications
 ```
 
 Decisions:

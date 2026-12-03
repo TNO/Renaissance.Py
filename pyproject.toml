@@ -363,6 +363,22 @@ mirror = "test/unit/recipes/unit_to_pytest/test_{path}.py"
 aspects = "instead"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/examples"
+units = "modules"
+mirror = "test/unit/recipes/examples/test_{path}.py"
+aspects = "instead"
+# No test file of their own; test_examples.py tests four of them.
+exempt = [
+  "cpp_clang_lst_example",
+  "refactor_examples_different_styles",
+  "refactor_with_nested_compositions",
+  "remove_unused_variable",
+  "replace_if_with_ternary",
+  "walk_compilation_database",
+]
+extra = [ "test/unit/recipes/examples/test_examples.py" ]  # tests four examples, so it mirrors no single module
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -412,6 +428,12 @@ aspects = "beside"
 code = "src/renaissance/recipes/unit_to_pytest"
 units = "modules"
 mirror = "docs/developer/recipes/unit_to_pytest/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/examples"
+units = "modules"
+mirror = "docs/developer/recipes/examples/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -601,7 +623,7 @@ name = "Layers, and the order of the core sub-packages"
 type = "layers"
 layers = [
   # recipes
-  "renaissance.recipes : rejuvenation : test.examples : test.unit.recipes",
+  "renaissance.recipes : rejuvenation : test.unit.recipes",
   # parser_bindings
   "renaissance.parser_bindings : test.unit.parser_bindings : test.unit.shared.factories",
   # core.processing
@@ -696,7 +718,6 @@ type = "forbidden"
 source_modules = [
   "renaissance.recipes",
   "rejuvenation",
-  "test.examples",
   "test.unit.recipes",
 ]
 forbidden_modules = [ "renaissance.parser_bindings", "test.unit.parser_bindings", "test.unit.shared.factories" ]
@@ -733,16 +754,16 @@ ignore_imports = [
   # A pattern factory protocol is missing in the core; CPPPatternFactory is used in an annotation only.
   "renaissance.recipes.refactor_actions.ast_refactor_actions -> renaissance.parser_bindings.clang.libclang",
   # The examples that show how one parser represents code become unit tests of that binding; the others are violations.
-  "rejuvenation.cpp_clang_lst_example -> renaissance.parser_bindings.clang.**",
-  "rejuvenation.refactor_examples_different_styles -> renaissance.parser_bindings.clang.**",
-  "rejuvenation.refactor_with_nested_compositions -> renaissance.parser_bindings.clang.**",
-  "rejuvenation.remove_unused_variable -> renaissance.parser_bindings.clang.**",
-  "rejuvenation.replace_if_with_ternary -> renaissance.parser_bindings.clang.**",
-  "rejuvenation.walk_compilation_database -> renaissance.parser_bindings.clang.**",
-  "test.examples.test_descendant_search -> renaissance.parser_bindings.clang.**",
-  "test.examples.test_descendant_search -> test.unit.shared.factories",
-  "test.examples.test_examples -> renaissance.parser_bindings.clang.**",
-  "test.examples.test_examples -> test.unit.shared.factories",
+  "renaissance.recipes.examples.cpp_clang_lst_example -> renaissance.parser_bindings.clang.**",
+  "renaissance.recipes.examples.refactor_examples_different_styles -> renaissance.parser_bindings.clang.**",
+  "renaissance.recipes.examples.refactor_with_nested_compositions -> renaissance.parser_bindings.clang.**",
+  "renaissance.recipes.examples.remove_unused_variable -> renaissance.parser_bindings.clang.**",
+  "renaissance.recipes.examples.replace_if_with_ternary -> renaissance.parser_bindings.clang.**",
+  "renaissance.recipes.examples.walk_compilation_database -> renaissance.parser_bindings.clang.**",
+  "test.unit.recipes.examples.test_descendant_search -> renaissance.parser_bindings.clang.**",
+  "test.unit.recipes.examples.test_descendant_search -> test.unit.shared.factories",
+  "test.unit.recipes.examples.test_examples -> renaissance.parser_bindings.clang.**",
+  "test.unit.recipes.examples.test_examples -> test.unit.shared.factories",
 ]
 
 # One contract per binding: a binding and its tests import no other binding.
@@ -1019,6 +1040,21 @@ name = "Only recipes.unit_to_pytest and its unit tests import the modules of rec
 type = "protected"
 protected_modules = [ "renaissance.recipes.unit_to_pytest.unit_to_pytest" ]
 allowed_importers = [ "renaissance.recipes.unit_to_pytest", "test.unit.recipes.unit_to_pytest" ]
+
+[[tool.importlinter.contracts]]
+id = "recipes-examples-api"
+name = "Only recipes.examples and its unit tests import the modules of recipes.examples"
+type = "protected"
+protected_modules = [
+  "renaissance.recipes.examples.cpp_clang_lst_example",
+  "renaissance.recipes.examples.descendant_search",
+  "renaissance.recipes.examples.refactor_examples_different_styles",
+  "renaissance.recipes.examples.refactor_with_nested_compositions",
+  "renaissance.recipes.examples.remove_unused_variable",
+  "renaissance.recipes.examples.replace_if_with_ternary",
+  "renaissance.recipes.examples.walk_compilation_database",
+]
+allowed_importers = [ "renaissance.recipes.examples", "test.unit.recipes.examples" ]
 
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"

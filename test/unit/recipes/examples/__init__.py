@@ -4,4 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""AI: Example scripts and fixtures used by the test suite."""
+"""Unit tests of renaissance.recipes.examples."""

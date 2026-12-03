@@ -4,4 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Example scripts and the command-line interface for the refactoring recipes."""
+"""The command-line interface for the refactoring recipes."""

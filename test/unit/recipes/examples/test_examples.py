@@ -16,23 +16,23 @@ from hamcrest import (
     is_not,
 )
 
-from rejuvenation.refactor_examples_different_styles import (
+from renaissance.core.model import ASTFactory
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
+from renaissance.recipes.examples.refactor_examples_different_styles import (
     example_add_comment_and_commit,
     example_replace_old_by_fancy_new,
     example_use_ast_function_finder,
     example_use_ast_kind_finder,
 )
-from rejuvenation.refactor_with_nested_compositions import (
+from renaissance.recipes.examples.refactor_with_nested_compositions import (
     refactor_with_nested_compositions,
 )
-from rejuvenation.remove_unused_variable import (
+from renaissance.recipes.examples.remove_unused_variable import (
     remove_unused_variable_low_level,
     remove_unused_variable_using_refactor_method,
 )
-from rejuvenation.replace_if_with_ternary import replace_if_with_ternary
-from renaissance.core.model import ASTFactory
-from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
-from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
+from renaissance.recipes.examples.replace_if_with_ternary import replace_if_with_ternary
 from test.unit.shared.factories import Factories
 lazy from renaissance.core.model import ASTNode
 

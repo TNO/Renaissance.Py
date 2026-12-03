@@ -28,7 +28,7 @@ It skips:
 - the target of a Markdown link, such as `[Tools](tools/index.md)`: `mkdocs build --strict` checks it, relative to the page;
 - a name with a placeholder, a wildcard or an ellipsis, such as `test/unit/{path}/` or `src/*.py`, which names no single file;
 - an example: a path with `example` as one of its words, such as `tools/example.py` or `src/example_package/typing.py`.
-  Words are separated by `/`, `_`, `-` and `.`, so `test/examples/` is no example. Name a path that only illustrates a point
+  Words are separated by `/`, `_`, `-` and `.`, so `test/unit/recipes/examples/` is no example. Name a path that only illustrates a point
   this way.
 
 ## Where the deviations live
