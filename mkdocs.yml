@@ -198,7 +198,6 @@ nav:
           - Overview: developer/architecture/index.md
           - Code architecture: developer/architecture/code_architecture.md
           - Repository structure: developer/architecture/repository_structure.md
-          - Repository structure migration: developer/architecture/repository_structure_migration.md
           - Code base: developer/architecture/code_base.md
           - Navigation: developer/architecture/navigation.md
           - Matching: developer/architecture/matching.md

@@ -59,9 +59,6 @@ A path in the mirror is checked when it has the shape of the template, such as `
 `conftest.py` in `test/tools/` do not have that shape and are left alone. A directory below a mirrored directory, such as a directory
 of test data, does have that shape, and is listed in `extra`.
 
-During the migration to the target structure, mirrors are added for each part of `src/renaissance` once that part is in its
-target place: for its packages, and for the modules of each package, which its unit tests mirror.
-
 ## Running it
 
 ```powershell

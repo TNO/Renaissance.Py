@@ -33,8 +33,6 @@ The rules are the contracts in `[tool.importlinter]` of `pyproject.toml`. That s
 - `tools-independent`: tools and their tests import nothing from `renaissance` or other tests.
 - `tools-used-by-their-tests-only`: nothing but the tools and `test/tools` imports a tool.
 
-Each contract names the packages of the target structure.
-
 ## Tests follow the same rules
 
 A test module is listed next to the unit it tests and follows the rules of that unit. A unit test of `core.match`, for

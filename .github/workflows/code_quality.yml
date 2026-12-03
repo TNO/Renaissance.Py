@@ -59,7 +59,7 @@ jobs:
       - name: Check that the tools list the same source roots
         run: uv run python -m tools.check_source_roots --check
       - name: Check spelling with codespell
-        run: uv run codespell ./src ./test ./tools
+        run: uv run codespell ./src ./test ./tools --ignore-words-list=NotIn,ANC
       - name: Test with pytest and collect coverage
         run: uv run coverage run -m pytest ./test
       - name: Coverage report

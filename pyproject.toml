@@ -158,10 +158,6 @@ lint.flake8-tidy-imports.require-lazy = [
   "tree_sitter_python", # Python grammar for the tree-sitter backend
 ]
 
-[tool.codespell]
-# NotIn and ANC are identifiers in the code, not misspellings.
-ignore-words-list = "NotIn,ANC"
-
 [tool.pyproject-fmt]
 generate_python_version_classifiers = false
 
@@ -218,7 +214,7 @@ report.show_missing = true
 # counterpart; `exempt` lists units without a counterpart, `extra` lists paths in the mirror that are no counterpart. With
 # `aspects = "instead"`, the tests of a module may instead be split into several files, one per aspect, `test_x___<aspect>.py`;
 # with `aspects = "beside"`, the page of a module `x.md` may have pages per aspect `x___<aspect>.md` beside it. `{name}` is the
-# last part of `{path}`. The migration adds the mirrors of each part of src/renaissance once that part is in its target place.
+# last part of `{path}`.
 [[tool.check_layout.mirrors]]
 code = "tools"
 units = "modules"
@@ -600,8 +596,7 @@ exempt = [ "clang", "python" ]  # Grouping packages, without pages.
 # known to be missing. An entry that no longer applies fails the check, so these lists only shrink.
 [tool.check_references]
 exclude = [
-  "docs/developer/architecture/adr/",                              # the decision records record history
-  "docs/developer/architecture/repository_structure_migration.md", # names the paths that the migration creates
+  "docs/developer/architecture/adr/", # the decision records record history
 ]
 # Type parameter modernization is documented, but its code is not yet integrated.
 known_issues = [
@@ -636,7 +631,6 @@ stale = [
 ]
 
 # The dependency rules of docs/developer/architecture/repository_structure.md. This is their single source of truth.
-# The module lists map today's packages onto the target units; each list shrinks to one package as the migration proceeds.
 # A test module follows the rules of the unit it tests. Every ignore_imports entry is a known violation, with its reason.
 [tool.importlinter]
 root_packages = [ "renaissance", "test", "tools" ]

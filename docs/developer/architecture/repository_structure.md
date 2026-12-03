@@ -12,19 +12,18 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 **Stable ID:** `ARCH-CODE-STRUCTURE`
 
-**Status:** Accepted, for [issue 187](https://github.com/TNO/Renaissance.Py/issues/187).
+**Status:** Implemented, for [issue 187](https://github.com/TNO/Renaissance.Py/issues/187).
 It supersedes the decision record [Code repository structure](adr/14_code_repositories.md); its decisions that remain are
 listed under [Carried over from the code repository decision](#carried-over-from-the-code-repository-decision).
 
 ## Purpose
 
-Document the target structure of the source code, the tests and the documentation, the dependencies allowed between its parts,
+Document the structure of the source code, the tests and the documentation, the dependencies allowed between its parts,
 and the public API of each package.
 
 ## Scope
 
 This page describes *where code lives* and *what may depend on what*.
-It does not describe how to get there; that is the job of the [migration plan](repository_structure_migration.md).
 It does not introduce new functionality: every package listed here holds code that exists today.
 Packages envisioned in issue 187 for which no code exists yet, such as semantic services, are added when that code is written.
 
@@ -151,7 +150,7 @@ Kind names, property names, keywords and comment syntax belong to the binding of
 Where generic logic needs such a fact, the binding supplies it, either through the model (a member of the node protocol) or as a
 parameter of the generic algorithm.
 An import check cannot detect a violation of this rule, so it is enforced by review.
-The violations known at the time of writing are listed under [Known violations](#known-violations).
+The known violations are listed under [Known violations](#known-violations).
 
 #### Comments are handled by the parser bindings
 
@@ -433,11 +432,7 @@ The [layering check](../tools/check_layering.md) enforces these rules.
 
 ## Known violations
 
-The migration to this structure moves code; it does not fix violations.
-A violation that remains after a step of the migration is recorded as a known violation.
-Once the structure is in place, each known violation gets an issue.
-
-At the time of writing, the current code violates this structure as follows.
+The code violates this structure as follows. Each known violation is resolved in an issue of its own.
 The violations an import check can find are the `ignore_imports` entries of the contracts in `pyproject.toml`, each with its
 reason. They include recipes that import parser bindings, and unit tests of the core that parse real code.
 
