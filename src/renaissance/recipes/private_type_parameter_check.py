@@ -7,7 +7,7 @@
 """Recipe that drops the leading underscore from the names of PEP 695 type parameters."""
 
 import keyword
-from typing import cast
+from typing import cast, override
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -43,15 +43,18 @@ class _RenameNames(cst.CSTTransformer):
         super().__init__()
         self.renames = renames
 
-    def leave_Name(self, original_node: cst.Name, updated_node: cst.Name) -> cst.Name:  # noqa: N802 - libcst dispatches on this name
+    @override
+    def leave_Name(self, original_node: cst.Name, updated_node: cst.Name) -> cst.Name:
         """Return the node with its new name if it has one."""
         return updated_node.with_changes(value=self.renames.get(original_node.value, original_node.value))
 
-    def leave_Attribute(self, original_node: cst.Attribute, updated_node: cst.Attribute) -> cst.Attribute:  # noqa: N802 - libcst dispatches on this name
+    @override
+    def leave_Attribute(self, original_node: cst.Attribute, updated_node: cst.Attribute) -> cst.Attribute:
         """Keep the attribute's own name: in `np.T`, `T` is not a read of the name `T`."""
         return updated_node.with_changes(attr=original_node.attr)
 
-    def leave_Arg(self, original_node: cst.Arg, updated_node: cst.Arg) -> cst.Arg:  # noqa: N802 - libcst dispatches on this name
+    @override
+    def leave_Arg(self, original_node: cst.Arg, updated_node: cst.Arg) -> cst.Arg:
         """Keep the keyword argument's own name."""
         return updated_node.with_changes(keyword=original_node.keyword)
 
@@ -64,7 +67,8 @@ class _StringNames(cst.CSTVisitor):
         super().__init__()
         self.names: set[str] = set()
 
-    def visit_SimpleString(self, node: cst.SimpleString) -> None:  # noqa: N802 - libcst dispatches on this exact name
+    @override
+    def visit_SimpleString(self, node: cst.SimpleString) -> None:
         """Record the names read by the string, if it parses as an expression."""
         try:
             self.names |= names_read_by(cst.parse_expression(node.raw_value))

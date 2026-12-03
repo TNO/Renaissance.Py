@@ -14,17 +14,15 @@ Example:
 
 """
 
-# Printing progress and the commit message is this CLI's purpose.
-# ruff: noqa: T201
-
 import argparse
+import logging
 import textwrap
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from termcolor import colored
+from termcolor import cprint
 
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
@@ -35,6 +33,7 @@ from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES
 from renaissance.utils.import_resolution import ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
 
+_LOGGER = logging.getLogger(__name__)
 _MAJOR_MINOR_PART_COUNT = 2
 _TYPE_PARAM_KINDS = ("TypeVar", "ParamSpec", "TypeVarTuple")
 _FIXED_DESCRIPTIONS = {
@@ -139,7 +138,7 @@ def process_file(
 ) -> FileReport:
     """Run TypeParameterCheck's three phases and then PrivateTypeParameterCheck on one file; return its FileReport.
 
-    Any exception is caught and stored on FileReport.error, so one bad file never aborts a batch run.
+    Any exception is caught, logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
     """
     try:
         recipe = TypeParameterCheck(path)
@@ -157,7 +156,8 @@ def process_file(
             "orphaned": recipe.orphaned_unsafe_reasons,
             "renamed": private.unsafe_reasons,
         }
-    except Exception as exc:  # noqa: BLE001 - isolate one bad file, never abort the whole batch
+    except Exception as exc:
+        _LOGGER.debug("%s failed", path, exc_info=True)
         return FileReport(path=path, result=None, error=f"{type(exc).__name__}: {exc}")
     return FileReport(
         path=path,
@@ -223,10 +223,10 @@ def _process_files(
             graph.refresh(path)
             if path in reports:
                 reports[path] = _merge_reports(reports[path], report)
-                print(f"File {path} checked again.")
+                cprint(f"File {path} checked again.")
             else:
                 reports[path] = report
-                print(f"File {path} checked.")
+                cprint(f"File {path} checked.")
             processed_with[path] = imported_names
             changed = True
     return reports
@@ -236,14 +236,15 @@ def _make_imports_lazy(report: FileReport, min_python: tuple[int, int]) -> FileR
     """Run TypeCheckingToLazy on the file of report; return report with the number of imports made lazy.
 
     A file that errored is not processed, and neither is any file when min_python is below PEP_810_MINIMUM. An exception
-    is caught and stored on the returned report's error.
+    is caught, logged at debug level and stored on the returned report's error, so one bad file never aborts a batch run.
     """
     if report.error is not None or min_python < PEP_810_MINIMUM:
         return report
     try:
         recipe = TypeCheckingToLazy(report.path)
         recipe.run()
-    except Exception as exc:  # noqa: BLE001 - isolate one bad file, never abort the whole batch
+    except Exception as exc:
+        _LOGGER.debug("%s failed", report.path, exc_info=True)
         return replace(report, error=f"{type(exc).__name__}: {exc}")
     return replace(report, lazy_imports=recipe.lazy_imports)
 
@@ -612,7 +613,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reports = [_make_imports_lazy(reports_by_path[path], args.py) for path in files if path in reports_by_path]
     for report in reports:
         if report.error is not None:
-            print(colored(f"File {report.path} failed: {report.error}", "red"))
+            cprint(f"File {report.path} failed: {report.error}", "red")
 
     modified_paths = [report.path for report in reports if has_fixed(report)]
     ruff_ran = bool(modified_paths) and not args.no_ruff
@@ -623,11 +624,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commit_summary = _format_commit_summary(reports, args.py) if modified_paths else None
     review_line = _format_manual_review_line(reports)
     if commit_summary is not None:
-        print()
-        print(colored(commit_summary, "green", attrs=["bold"]))
+        cprint("")
+        cprint(commit_summary, "green", attrs=["bold"])
     elif review_line is not None:
-        print()
-        print(colored(review_line, "yellow", attrs=["bold"]))
+        cprint("")
+        cprint(review_line, "yellow", attrs=["bold"])
 
     if args.report is not None:
         report_text = _format_report(

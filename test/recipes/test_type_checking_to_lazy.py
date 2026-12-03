@@ -6,6 +6,7 @@
 
 """Tests for the TypeCheckingToLazy recipe."""
 
+import runpy
 from pathlib import Path
 
 import pytest
@@ -189,11 +190,11 @@ class TestTypeCheckingToLazy:
         assert_that(run_recipe(mocker, source), equal_to(source))
 
     @pytest.mark.parametrize("source", BOUND_BEFORE)
-    def test_names_keep_their_value_at_runtime(self, mocker: MockerFixture, source: str) -> None:
+    def test_names_keep_their_value_at_runtime(self, mocker: MockerFixture, tmp_path: Path, source: str) -> None:
         """A name that is bound before the block has the same value after the recipe as before it."""
+        file = tmp_path / "x.py"
         values: list[object] = []
         for code in (source, run_recipe(mocker, source)):
-            namespace: dict[str, object] = {"TYPE_CHECKING": False}
-            exec(compile(code, "x.py", "exec"), namespace)  # noqa: S102 - fixed test source
-            values.append(namespace["result"])
+            file.write_text(code)
+            values.append(runpy.run_path(str(file), init_globals={"TYPE_CHECKING": False})["result"])
         assert_that(values[1], same_instance(values[0]))
