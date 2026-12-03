@@ -75,14 +75,20 @@ CONVERTED = [
 ]
 
 
-def run_recipe(mocker: MockerFixture, source: str) -> str:
-    """Run TypeCheckingToLazy in memory on source and return the resulting code."""
+def create_recipe(mocker: MockerFixture, source: str) -> TypeCheckingToLazy:
+    """Return a TypeCheckingToLazy that runs in memory on source."""
     mocker.patch(
         "renaissance.integrations.python.ast.factory.PythonFactory.create",
         return_value=PythonRstNode.load_from_text(source),
     )
     recipe = TypeCheckingToLazy(Path("x.py"))
     recipe.in_memory = True
+    return recipe
+
+
+def run_recipe(mocker: MockerFixture, source: str) -> str:
+    """Run TypeCheckingToLazy in memory on source and return the resulting code."""
+    recipe = create_recipe(mocker, source)
     recipe.run()
     return recipe.apply_to_string()
 
@@ -94,6 +100,19 @@ class TestTypeCheckingToLazy:
     def test_converts_the_block_to_lazy_imports(self, mocker: MockerFixture, source: str, expected: str) -> None:
         """Each import of a module-level TYPE_CHECKING block becomes a lazy import, and the if is removed."""
         assert_that(run_recipe(mocker, source), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param("if TYPE_CHECKING:\n    import os\n    import sys\nif False:\n    from a import b, c\n", 3, id="two-blocks"),
+            pytest.param("if TYPE_CHECKING:\n    import os\n    X = int\n", 0, id="block-left-unchanged"),
+        ],
+    )
+    def test_counts_the_imports_of_the_converted_blocks(self, mocker: MockerFixture, source: str, expected: int) -> None:
+        """Each import statement of a converted block counts once, however many names it imports."""
+        recipe = create_recipe(mocker, source)
+        recipe.run()
+        assert_that(recipe.lazy_imports, equal_to(expected))
 
     @pytest.mark.parametrize("converted", [pytest.param(case.values[1], id=case.id) for case in CONVERTED])
     def test_converted_code_compiles_and_stays_unchanged(self, mocker: MockerFixture, converted: str) -> None:

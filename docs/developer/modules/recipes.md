@@ -45,7 +45,7 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
   `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It sets the recipe attributes, orders and repeats the files
-  with `ProjectImportGraph`, runs the `ruff` step and writes the report.
+  with `ProjectImportGraph`, runs `TypeCheckingToLazy` and the `ruff` step, and writes the report.
 
 ## Public entry points
 
@@ -84,7 +84,9 @@ pages describe what they change and refuse; this page says where it is decided.
   of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it after `TypeParameterCheck`, as
   step `renamed`.
 
-- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. It is run with `cli.py refactor`.
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
+  statements in those blocks. It is run with `cli.py refactor`, and by the CLI when `--py` is at least
+  `PEP_810_MINIMUM`.
 
 ## Internal structure
 
@@ -171,6 +173,9 @@ file, the graph reads its imports again, and a file is processed again (`_merge_
 imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
 that file.
 
+`TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
+imports as the project wrote them. Files that errored and `--ignore` files are skipped.
+
 ### Private type parameters
 
 `PrivateTypeParameterCheck` finds the type parameters of every `def`, `async def` and `class`, nested ones included,
@@ -186,7 +191,8 @@ is neither a name nor a single string.
 `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body, matched against the module's statements without
 recursion. A pattern without `else` does not match an `if` with one. `_can_be_lazy` checks the `ast` node of each
 statement captured by `$$includes`, since a pattern cannot restrict the statements a `$$` placeholder captures. It
-accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted.
+accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted
+(`_lazy_import_count`).
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
 
@@ -218,7 +224,7 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
 - A new refusal rule: add an `UnsafeReason` member, a check function, a `RefusalRule` entry in the stage's tuple and
   an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
-  `PEP_696_MINIMUM` does.
+  `PEP_696_MINIMUM` and `PEP_810_MINIMUM` do.
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.

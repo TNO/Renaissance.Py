@@ -4,10 +4,10 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 syntax.
+"""CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 syntax and typing-only imports to PEP 810.
 
-Runs TypeParameterCheck and then PrivateTypeParameterCheck on a file or directory, and reports which files were
-modified and which need manual review.
+Runs TypeParameterCheck and then PrivateTypeParameterCheck on a file or directory, followed by TypeCheckingToLazy from
+Python 3.15 on, and reports which files were modified and which need manual review.
 
 Example:
     python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --ignore folder/types.py
@@ -20,7 +20,7 @@ Example:
 import argparse
 import textwrap
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 lazy from collections.abc import Sequence
 
@@ -29,6 +29,7 @@ from termcolor import colored
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.step_runner import Step, run_steps
+from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
 from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
@@ -47,7 +48,7 @@ _MAX_LISTED_NAMES = 10
 
 @dataclass
 class FileReport:
-    """Outcome of running TypeParameterCheck against a single file."""
+    """Outcome of running the recipes against a single file."""
 
     path: Path
     result: dict[str, dict[str, str]] | None
@@ -55,6 +56,7 @@ class FileReport:
     reasons: dict[str, dict[str, UnsafeReason]] | None = None
     kinds: dict[str, str] | None = None
     ignored: frozenset[str] = frozenset()
+    lazy_imports: int = 0
 
 
 @dataclass
@@ -109,10 +111,10 @@ def _parse_py_version(text: str) -> tuple[int, int]:
 
 
 def has_fixed(report: FileReport) -> bool:
-    """Return True if any phase of report.result fixed at least one name."""
+    """Return True if any phase of report.result fixed at least one name, or an import was made lazy."""
     if report.result is None:
         return False
-    return any("fixed" in phase.values() for phase in report.result.values())
+    return report.lazy_imports > 0 or any("fixed" in phase.values() for phase in report.result.values())
 
 
 def has_unsafe(report: FileReport) -> bool:
@@ -121,10 +123,10 @@ def has_unsafe(report: FileReport) -> bool:
 
 
 def is_clean(report: FileReport) -> bool:
-    """Return True if report.result found no type parameter usage at all."""
+    """Return True if report.result found no type parameter usage at all, and no import was made lazy."""
     if report.result is None:
         return False
-    return not any(phase for phase in report.result.values())
+    return report.lazy_imports == 0 and not any(phase for phase in report.result.values())
 
 
 def process_file(
@@ -230,6 +232,22 @@ def _process_files(
     return reports
 
 
+def _make_imports_lazy(report: FileReport, min_python: tuple[int, int]) -> FileReport:
+    """Run TypeCheckingToLazy on the file of report; return report with the number of imports made lazy.
+
+    A file that errored is not processed, and neither is any file when min_python is below PEP_810_MINIMUM. An exception
+    is caught and stored on the returned report's error.
+    """
+    if report.error is not None or min_python < PEP_810_MINIMUM:
+        return report
+    try:
+        recipe = TypeCheckingToLazy(report.path)
+        recipe.run()
+    except Exception as exc:  # noqa: BLE001 - isolate one bad file, never abort the whole batch
+        return replace(report, error=f"{type(exc).__name__}: {exc}")
+    return replace(report, lazy_imports=recipe.lazy_imports)
+
+
 def _files(count: int) -> str:
     """Return count with "file" pluralized, e.g. "1 file" or "2 files"."""
     return f"{count} file" if count == 1 else f"{count} files"
@@ -261,8 +279,8 @@ def _format_manual_review_line(reports: Sequence[FileReport]) -> str | None:
 def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int, int]) -> str:
     """Build the copy-pasteable commit message: what was done to which names, and what is left for manual review.
 
-    Names are grouped by action with the number of files they were fixed in. The manual review line is left out
-    when no file needs review.
+    Names are grouped by action with the number of files they were fixed in, followed by the number of imports made
+    lazy. The manual review line is left out when no file needs review.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -271,11 +289,13 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
             for action in actions:
                 names_by_action[action][name] += 1
     version = ".".join(map(str, min_python))
-    lines = [
-        f"Convert type parameters to PEP 695 syntax in {_files(len(modified))} (Python {version}+).",
-        "",
-        *(f"- {action}: {_format_names(file_counts)}" for action, file_counts in names_by_action.items() if file_counts),
-    ]
+    changes = [f"- {action}: {_format_names(file_counts)}" for action, file_counts in names_by_action.items() if file_counts]
+    subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
+    lazy_imports = sum(report.lazy_imports for report in reports)
+    if lazy_imports:
+        changes.append(f"- TYPE_CHECKING imports made lazy: {lazy_imports}")
+        subject = f"Modernize {_files(len(modified))}"
+    lines = [f"{subject} (Python {version}+).", "", *changes]
     review_line = _format_manual_review_line(reports)
     if review_line is not None:
         lines.extend(["", review_line])
@@ -393,9 +413,12 @@ def _fixed_descriptions(report: FileReport) -> dict[str, list[str]]:
 
 
 def _modified_entry(report: FileReport, project_root: Path) -> list[str]:
-    """Return the MODIFIED lines for one file: its path relative to project_root, then what was done to each name."""
+    """Return the MODIFIED lines for one file: its path relative to project_root, what was done to each name, the lazy imports."""
     lines = [f"  {_code(report.path.relative_to(project_root))}"]
     lines.extend(f"    {_code(name)}: {', '.join(texts)}" for name, texts in _fixed_descriptions(report).items())
+    if report.lazy_imports:
+        imports = "1 import" if report.lazy_imports == 1 else f"{report.lazy_imports} imports"
+        lines.append(f"    {imports} made lazy")
     return lines
 
 
@@ -446,8 +469,8 @@ def _format_report(
     """Build the full report as Markdown: MODIFIED / NEEDS MANUAL REVIEW / ERRORS sections.
 
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
-    its names, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
-    files (no type parameter usage at all) are only counted, not listed, so the report shows what needs
+    its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
+    files (nothing to change or review) are only counted, not listed, so the report shows what needs
     attention. The IGNORED FILES section is only included when localization.ignored_files is not empty,
     and the Ignored column when it is not empty or localization is disabled. The COMMIT MESSAGE section,
     with commit_summary in a code block, is only included when commit_summary is not None.
@@ -458,7 +481,7 @@ def _format_report(
     clean_count = sum(1 for report in reports if is_clean(report))
 
     lines = [
-        "Renaissance TypeParameterCheck migration report",
+        "Renaissance migration report",
         (
             f"Processed {len(reports)} files: {len(modified)} modified, {len(needs_review)} need "
             f"manual review, {clean_count} clean, {len(errors)} errors"
@@ -491,7 +514,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         prog="migration_type_recipes.py",
         description=(
             "Modernize legacy TypeVar/ParamSpec/TypeVarTuple usage to PEP 695 syntax, "
-            "and drop the leading underscore of its type parameters."
+            "drop the leading underscore of its type parameters, "
+            "and from Python 3.15 on make the imports of TYPE_CHECKING blocks lazy."
         ),
         epilog=textwrap.dedent("""\
             Examples:
@@ -555,7 +579,7 @@ def _localization_settings(parser: argparse.ArgumentParser, args: argparse.Names
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse arguments, run TypeParameterCheck across the target, print progress and the commit message, return an exit code.
+    """Parse arguments, run the recipes across the target, print progress and the commit message, return an exit code.
 
     Each file that raised an exception is printed with its error after the progress lines. Without a modified file,
     the manual review line is printed instead of the commit message. The report is written only if --report is given.
@@ -584,7 +608,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     processed = [path for group in graph.processing_order() for path in group if path not in localization.ignored_files]
     reports_by_path = _process_files(processed, graph, min_python=args.py, project_root=project_root, localization=localization)
-    reports = [reports_by_path[path] for path in files if path in reports_by_path]
+    # Only once every type parameter phase is done, so those phases see the imports as the project wrote them.
+    reports = [_make_imports_lazy(reports_by_path[path], args.py) for path in files if path in reports_by_path]
     for report in reports:
         if report.error is not None:
             print(colored(f"File {report.path} failed: {report.error}", "red"))

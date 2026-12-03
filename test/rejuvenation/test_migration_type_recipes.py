@@ -18,8 +18,10 @@ import libcst as cst
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, matches_regexp, not_
 lazy from hamcrest.core.matcher import Matcher
+lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
+from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 
 LEGACY_TYPEVAR_SOURCE = textwrap.dedent("""\
@@ -897,3 +899,120 @@ class TestPyVersionFlag:
 
         assert_that(excinfo.value.code, equal_to(2))
         assert_that(capsys.readouterr().err, contains_string(expected_error))
+
+
+_TYPE_CHECKING_SOURCE = textwrap.dedent("""\
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from collections.abc import Callable
+        from pathlib import Path
+
+
+    def run(func: Callable[[], Path]) -> Path:
+        return func()
+    """)
+
+_LAZY_SOURCE = textwrap.dedent("""\
+    lazy from collections.abc import Callable
+    lazy from pathlib import Path
+
+
+    def run(func: Callable[[], Path]) -> Path:
+        return func()
+    """)
+
+
+class TestLazyImports:
+    """main(): from --py 3.15 on, the imports of TYPE_CHECKING blocks become lazy imports."""
+
+    @pytest.mark.parametrize(
+        ("py_version", "expected"),
+        [
+            pytest.param("3.14", _TYPE_CHECKING_SOURCE, id="3.14-unchanged"),
+            pytest.param("3.15", _LAZY_SOURCE, id="3.15-converted"),
+        ],
+    )
+    def test_py_flag_decides_whether_imports_become_lazy(self, tmp_path: Path, py_version: str, expected: str) -> None:
+        """Below 3.15 the file is unchanged; from 3.15 on its imports are lazy and the ruff step drops TYPE_CHECKING."""
+        target = tmp_path / "mod.py"
+        target.write_text(_TYPE_CHECKING_SOURCE)
+
+        exit_code = migration.main([str(target), "--py", py_version])
+
+        assert_that(exit_code, equal_to(0))
+        assert_that(target.read_text(), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "entry", "summary"),
+        [
+            pytest.param(
+                _TYPE_CHECKING_SOURCE,
+                "    2 imports made lazy\n",
+                "Modernize 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 2",
+                id="only-lazy-imports",
+            ),
+            pytest.param(
+                f"if False:\n    import os\n\n{LEGACY_TYPEVAR_SOURCE}",
+                "    `T`: converted to PEP 695 in functions\n    1 import made lazy\n",
+                "Modernize 1 file (Python 3.15+).\n\n- converted to PEP 695 in functions: T\n- TYPE_CHECKING imports made lazy: 1",
+                id="with-a-type-parameter",
+            ),
+        ],
+    )
+    def test_report_and_commit_message_count_the_imports(self, tmp_path: Path, source: str, entry: str, summary: str) -> None:
+        """The file is modified, not clean, with its number of lazy imports after its type parameters."""
+        target = tmp_path / "mod.py"
+        target.write_text(source)
+
+        report = _report_of(tmp_path, str(target), "--py", "3.15", "--no-ruff")
+
+        assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
+        assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
+        assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{summary}\n```"))
+
+    def test_type_parameter_imported_in_a_block_survives_a_second_run(self, tmp_path: Path) -> None:
+        """The origin keeps its declaration, so T still resolves through the lazy import after each run."""
+        (tmp_path / "shapes.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        client = tmp_path / "client.py"
+        client.write_text("from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shapes import T\n")
+        resolve_lazy_import = "import client; client.T"
+
+        for _ in range(2):
+            migration.main([str(tmp_path), "--py", "3.15", "--no-ruff"])
+
+            assert_that(client.read_text(), contains_string("\nlazy from shapes import T\n"))
+            result = subprocess.run([sys.executable, "-c", resolve_lazy_import], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
+            assert_that(result.stderr, equal_to(""))
+
+    def test_error_in_one_file_does_not_abort_the_batch(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """The file that raises is listed under ERRORS with exit code 3, and the next file is still converted."""
+        (tmp_path / "bad.py").write_text(_TYPE_CHECKING_SOURCE)
+        good = tmp_path / "good.py"
+        good.write_text(_TYPE_CHECKING_SOURCE)
+        run = TypeCheckingToLazy.run
+
+        def run_unless_bad(recipe: TypeCheckingToLazy) -> None:
+            """Raise for bad.py, and run the recipe for any other file."""
+            if recipe.filename.endswith("bad.py"):
+                message = "cannot rewrite"
+                raise ValueError(message)
+            run(recipe)
+
+        mocker.patch.object(TypeCheckingToLazy, "run", run_unless_bad)
+        report = tmp_path / "report.md"
+
+        exit_code = migration.main([str(tmp_path), "--py", "3.15", "--no-ruff", "--report", str(report)])
+
+        assert_that(exit_code, equal_to(3))
+        assert_that(report.read_text(), contains_string("**ERRORS (1)**\n  `bad.py`: ValueError: cannot rewrite"))
+        assert_that(good.read_text(), contains_string("lazy from pathlib import Path\n"))
+
+    def test_ignored_file_keeps_its_block(self, tmp_path: Path) -> None:
+        """A file given to --ignore is left untouched."""
+        target = tmp_path / "mod.py"
+        target.write_text(_TYPE_CHECKING_SOURCE)
+
+        migration.main([str(tmp_path), "--py", "3.15", "--no-ruff", "--ignore", "mod.py"])
+
+        assert_that(target.read_text(), equal_to(_TYPE_CHECKING_SOURCE))

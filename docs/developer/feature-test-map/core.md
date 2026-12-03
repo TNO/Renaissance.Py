@@ -78,4 +78,5 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
 - **Test file(s):**
     - `test/recipes/test_type_checking_to_lazy.py`
-- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`
+    - `test/rejuvenation/test_migration_type_recipes.py`
+- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`, `src/rejuvenation/migration_type_recipes.py`

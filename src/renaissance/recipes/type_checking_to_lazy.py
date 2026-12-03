@@ -7,10 +7,13 @@
 """Recipe that turns module-level `if TYPE_CHECKING:` import blocks into PEP 810 lazy imports."""
 
 import ast
+lazy from collections.abc import Sequence
 
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
+
+PEP_810_MINIMUM = (3, 15)
 
 # `if False:` is the older form of `if TYPE_CHECKING:`, with the same meaning at runtime.
 TYPE_CHECKING_BLOCKS = (
@@ -25,16 +28,30 @@ class TypeCheckingToLazy(PythonRefactoring):
 
     A block stays unchanged when it has an `else` or `elif`, holds a statement that is not an import, a star import
     or a `__future__` import, or is not at module level.
+
+    Attributes:
+        lazy_imports: The number of import statements in the blocks that run() replaced.
+
     """
+
+    lazy_imports: int = 0
 
     def run(self) -> None:
         """Rewrite every eligible block, then commit the result."""
+        self.lazy_imports = 0
         for block in TYPE_CHECKING_BLOCKS:
             pattern = self.pattern_factory.create_statements(block)
             for match in match_pattern(self.body, pattern, recursive=False):
-                if all(_can_be_lazy(include) for include in match.expansions["$$includes"]):
+                import_count = _lazy_import_count(match.expansions["$$includes"])
+                if import_count:
                     self.replace("$$includes", match, include_comments=False, transforms={"$$includes": _make_lazy})
+                    self.lazy_imports += import_count
         self.commit()
+
+
+def _lazy_import_count(statements: Sequence[PythonRstNode]) -> int:
+    """Return the number of statements, or 0 if one of them cannot be a lazy import."""
+    return len(statements) if all(_can_be_lazy(statement) for statement in statements) else 0
 
 
 # TODO(FrancescoPezzella): patterns cannot check this yet, e.g. `import $$names` does not match `import numpy as np`.

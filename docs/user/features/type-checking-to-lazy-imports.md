@@ -46,7 +46,9 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
   imports, each with `lazy` in front and dedented to module level. An import that is already lazy keeps a single
   `lazy`.
 - The file is changed in place.
-- `from typing import TYPE_CHECKING` stays. `ruff check --select F401 --fix` removes it once nothing uses it.
+- `from typing import TYPE_CHECKING` stays. `ruff check --select F401 --fix` removes it once nothing uses it. The
+  migration CLI does this in its `ruff` step.
+- The migration CLI reports the number of imports made lazy per file. Blocks that stay unchanged are not reported.
 
 ### Known limitations
 
@@ -55,6 +57,8 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
 - A comment after the last import keeps its indentation. `ruff format` dedents it.
 - When a block holds one import that spans several lines, the lines inside its parentheses keep their indentation. The
   code stays valid. `ruff format` dedents them.
+- A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
+  ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - `if 0:` is converted like `if False:`, since the pattern compares values with `==`.
@@ -82,11 +86,13 @@ A lazy import still runs, when its name is first used. Under `TYPE_CHECKING`, it
 ## Verified by test modules
 
 - `test/recipes/test_type_checking_to_lazy.py`
+- `test/rejuvenation/test_migration_type_recipes.py`
 
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_checking_to_lazy.py`
+- `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
 ## API entry points
 
@@ -96,7 +102,15 @@ python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 
 Without `FILE`, every Python source under the working directory is processed.
 
+The migration CLI runs the recipe after the [type parameter phases](type-parameter-modernization.md) when `--py` is 3.15
+or higher:
+
+```shell
+python src/rejuvenation/migration_type_recipes.py <path> --py 3.15
+```
+
 ## Change considerations
 
 - `TYPE_CHECKING_BLOCKS` holds the patterns. A new form of the block is a new pattern there.
 - `_can_be_lazy` decides which imports PEP 810 allows to be lazy.
+- `PEP_810_MINIMUM` is the lowest `--py` with which the migration CLI runs the recipe.
