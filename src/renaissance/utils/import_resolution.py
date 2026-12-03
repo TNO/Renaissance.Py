@@ -17,8 +17,12 @@ lazy import networkx as nx
 
 from renaissance.utils.cst_utils import assigned_names, module_statements
 
+# libcst's lazy import nodes (PEP 810) are not subclasses of its eager ones.
+AnyImport = cst.Import | cst.LazyImport
+AnyImportFrom = cst.ImportFrom | cst.LazyImportFrom
 
-def import_from_module(statement: cst.ImportFrom) -> str | None:
+
+def import_from_module(statement: AnyImportFrom) -> str | None:
     """Return the dotted module an import-from names after its leading dots, or None for a bare `from . import x`."""
     return get_full_name_for_node(statement.module) if statement.module is not None else None
 
@@ -28,16 +32,14 @@ def imported_name(alias: cst.ImportAlias) -> str:
     return alias.evaluated_alias or alias.evaluated_name
 
 
-def import_from_text(statement: cst.ImportFrom) -> str:
+def import_from_text(statement: AnyImportFrom) -> str:
     """Return what follows `from` in an import-from: its leading dots and dotted module, e.g. "..pkg.mod"."""
     return "." * len(statement.relative) + (import_from_module(statement) or "")
 
 
 def is_import_line(statement: cst.BaseStatement) -> bool:
     """Return True if statement is a line made only of import statements."""
-    return isinstance(statement, cst.SimpleStatementLine) and all(
-        isinstance(small, cst.Import | cst.ImportFrom) for small in statement.body
-    )
+    return isinstance(statement, cst.SimpleStatementLine) and all(isinstance(small, AnyImport | AnyImportFrom) for small in statement.body)
 
 
 def from_import_sources(module: cst.Module) -> dict[str, tuple[str, int] | None]:
@@ -47,14 +49,14 @@ def from_import_sources(module: cst.Module) -> dict[str, tuple[str, int] | None]
     """
     sources: dict[str, tuple[str, int] | None] = {}
     for statement in module_statements(module):
-        if isinstance(statement, cst.ImportFrom):
+        if isinstance(statement, AnyImportFrom):
             source = (import_from_module(statement) or "", len(statement.relative))
             if isinstance(statement.names, cst.ImportStar):
                 sources["*"] = source
             else:
                 for alias in statement.names:
                     sources[imported_name(alias)] = source
-        elif isinstance(statement, cst.Import):
+        elif isinstance(statement, AnyImport):
             for alias in statement.names:
                 sources[imported_name(alias).split(".")[0]] = None
         elif isinstance(statement, cst.ClassDef | cst.FunctionDef):
@@ -64,15 +66,21 @@ def from_import_sources(module: cst.Module) -> dict[str, tuple[str, int] | None]
     return sources
 
 
-def from_import_binding(module: cst.Module, name: str) -> tuple[cst.ImportFrom, cst.ImportAlias] | None:
+def from_import_binding(module: cst.Module, name: str) -> tuple[AnyImportFrom, cst.ImportAlias] | None:
     """Return the module-level `from` import and the alias that bind name, or None if another statement binds it last."""
     if from_import_sources(module).get(name) is None:
         return None
-    binding: tuple[cst.ImportFrom, cst.ImportAlias] | None = None
+    binding: tuple[AnyImportFrom, cst.ImportAlias] | None = None
     for statement in module_statements(module):
-        if isinstance(statement, cst.ImportFrom) and not isinstance(statement.names, cst.ImportStar):
+        if isinstance(statement, AnyImportFrom) and not isinstance(statement.names, cst.ImportStar):
             binding = next(((statement, alias) for alias in statement.names if imported_name(alias) == name), binding)
     return binding
+
+
+def _import_statements(node: cst.CSTNode) -> Sequence[AnyImport | AnyImportFrom]:
+    """Return every import statement inside node, lazy and nested ones included."""
+    any_import = matchers.OneOf(matchers.Import(), matchers.ImportFrom(), matchers.LazyImport(), matchers.LazyImportFrom())
+    return cast("Sequence[AnyImport | AnyImportFrom]", matchers.findall(node, any_import))
 
 
 def imports_name_conditionally(module: cst.Module, name: str) -> bool:
@@ -80,8 +88,8 @@ def imports_name_conditionally(module: cst.Module, name: str) -> bool:
     for statement in module.body:
         if not isinstance(statement, cst.If | cst.Try | cst.TryStar):
             continue
-        for node in matchers.findall(statement, matchers.Import() | matchers.ImportFrom()):
-            names = cast("cst.Import | cst.ImportFrom", node).names
+        for node in _import_statements(statement):
+            names = node.names
             if not isinstance(names, cst.ImportStar) and any(imported_name(alias).split(".")[0] == name for alias in names):
                 return True
     return False
@@ -175,11 +183,11 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
         return {}
     imported: dict[Path, set[str]] = {}
     module_bindings: dict[str, Path] = {}
-    for statement in matchers.findall(module, matchers.ImportFrom() | matchers.Import()):
-        if isinstance(statement, cst.ImportFrom):
+    for statement in _import_statements(module):
+        if isinstance(statement, AnyImportFrom):
             _record_from_import(file, project_root, statement, imported, module_bindings)
         else:
-            _bind_imported_modules(file, project_root, cast("cst.Import", statement), module_bindings)
+            _bind_imported_modules(file, project_root, statement, module_bindings)
     _record_module_attribute_reads(module, module_bindings, imported)
     return {path: frozenset(names) for path, names in imported.items()}
 
@@ -225,7 +233,7 @@ class ProjectImportGraph:
 def _record_from_import(
     file: Path,
     project_root: Path,
-    statement: cst.ImportFrom,
+    statement: AnyImportFrom,
     imported: dict[Path, set[str]],
     module_bindings: dict[str, Path],
 ) -> None:
@@ -243,7 +251,7 @@ def _record_from_import(
             module_bindings[imported_name(alias)] = submodule_origin
 
 
-def _bind_imported_modules(file: Path, project_root: Path, statement: cst.Import, module_bindings: dict[str, Path]) -> None:
+def _bind_imported_modules(file: Path, project_root: Path, statement: AnyImport, module_bindings: dict[str, Path]) -> None:
     """Bind the dotted name(s) `statement` makes available to the project module file each one refers to."""
     for alias in statement.names:
         if alias.evaluated_alias is not None:
