@@ -1,0 +1,88 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Tests for the example of four refactoring styles."""
+
+lazy from collections.abc import Callable
+
+import pytest
+from hamcrest import (
+    assert_that,
+    contains_string,
+    is_,
+)
+
+from renaissance.core.model import ASTFactory
+from renaissance.parser_bindings.clang.json_ast import ClangJsonASTNode
+from renaissance.parser_bindings.clang.libclang import ClangASTNode, CPatternFactory
+from renaissance.recipes.examples.refactor_examples_different_styles import (
+    example_add_comment_and_commit,
+    example_replace_old_by_fancy_new,
+    example_use_ast_function_finder,
+    example_use_ast_kind_finder,
+)
+from test.unit.shared.factories import Factories
+lazy from renaissance.core.model import ASTNode
+
+
+class TestExamplesDifferentStyles:
+    """AI: Tests the same refactor produces identical results across different AST-finder styles."""
+
+    @pytest.mark.parametrize(
+        ("_", "factory", "_node_type", "method"),
+        list(
+            Factories.extend(
+                [
+                    ("kind", example_use_ast_kind_finder),
+                    ("function", example_use_ast_function_finder),
+                ],
+            ),
+        ),
+    )
+    def test(
+        self,
+        _,
+        factory: ASTFactory,
+        _node_type: type[ASTNode],
+        method: Callable[[ASTFactory, CPatternFactory], tuple[str, str]],
+    ) -> None:
+        """AI: Verify the given AST-finder-style example method produces the expected refactor result."""
+        pattern_factory = CPatternFactory(factory)
+        result, expected = method(factory, pattern_factory)
+
+        assert_that(expected, is_(result))
+
+    @pytest.mark.xfail(
+        reason="The declaration patterns do not match the 'old' declarations of the target file, so the "
+        "comment is inserted twice before every declaration instead of once before each 'old' one.",
+        strict=True,
+    )
+    def test_example_add_comment_and_commit(self) -> None:
+        """Verify example_add_comment_and_commit adds the obsolete-comment once before each 'old' declaration using Clang."""
+        factory = ASTFactory(ClangASTNode)
+        pattern_factory = CPatternFactory(factory)
+        result, expected = example_add_comment_and_commit(factory, pattern_factory)
+
+        assert_that(result, is_(expected))
+
+    def test_example_add_comment_and_commit_json(self) -> None:
+        """AI: Verify example_add_comment_and_commit inserts the expected obsolete-comment text using Clang JSON."""
+        factory = ASTFactory(ClangJsonASTNode)
+        pattern_factory = CPatternFactory(factory)
+        result, expected = example_add_comment_and_commit(factory, pattern_factory)
+        assert_that(result, contains_string("        // old has become obsolete\n        old b = 2;"))
+
+    @pytest.mark.xfail(
+        reason="The declaration patterns never bind $old to the 'old' type, so no declaration is replaced.",
+        strict=True,
+    )
+    def test_example_replace_old_by_fancy_new(self) -> None:
+        """Verify example_replace_old_by_fancy_new replaces every 'old' declaration type with 'fancy_new' using Clang."""
+        factory = ASTFactory(ClangASTNode)
+        pattern_factory = CPatternFactory(factory)
+        result, expected = example_replace_old_by_fancy_new(factory, pattern_factory)
+
+        assert_that(result, is_(expected))

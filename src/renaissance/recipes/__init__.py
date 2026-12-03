@@ -4,8 +4,4 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""AI: Reusable refactoring recipes built on top of the core rewrite engine."""
-
-from renaissance.recipes.cleanup_refactoring import CleanupRefactoring
-
-__all__ = ["CleanupRefactoring"]
+"""The recipes, one package per recipe; it exports nothing from its root."""
