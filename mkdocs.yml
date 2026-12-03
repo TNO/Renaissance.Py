@@ -142,6 +142,7 @@ nav:
           - 10. Modify: user/features/modify.md
           - 11. Rewrite semantics: user/features/rewrite_semantics.md
           - 12. Type parameter modernization: user/features/type_parameter_modernization.md
+          - 13. TYPE_CHECKING to lazy imports: user/features/type_checking_to_lazy_imports.md
 
       - Workflows:
           - Overview: user/workflows/index.md
@@ -173,6 +174,7 @@ nav:
           - Unit to pytest: user/recipes/unit_to_pytest/unit_to_pytest.md
           - Examples: user/recipes/examples/examples.md
           - CLI: user/recipes/cli/cli.md
+          - TYPE_CHECKING to lazy: user/recipes/type_checking_to_lazy/type_checking_to_lazy.md
           - Refactor actions: user/recipes/refactor_actions/refactor_actions.md
           - Python extractor: user/recipes/python_extractor/python_extractor.md
           - Code graph extractor: user/recipes/code_graph_extractor/code_graph_extractor.md
@@ -325,6 +327,8 @@ nav:
               - walk_compilation_database: developer/recipes/examples/walk_compilation_database.md
           - CLI:
               - cli: developer/recipes/cli/cli.md
+          - TYPE_CHECKING to lazy:
+              - type_checking_to_lazy: developer/recipes/type_checking_to_lazy/type_checking_to_lazy.md
           - Refactor actions:
               - ast_refactor_actions: developer/recipes/refactor_actions/ast_refactor_actions.md
           - Python extractor:

@@ -378,6 +378,12 @@ aspects = "instead"
 exempt = [ "cli" ]  # no unit tests of its own yet
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/type_checking_to_lazy"
+units = "modules"
+mirror = "test/unit/recipes/type_checking_to_lazy/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -440,6 +446,12 @@ aspects = "beside"
 code = "src/renaissance/recipes/cli"
 units = "modules"
 mirror = "docs/developer/recipes/cli/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/type_checking_to_lazy"
+units = "modules"
+mirror = "docs/developer/recipes/type_checking_to_lazy/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -590,6 +602,7 @@ exclude = [
 # Type parameter modernization is documented, but its code is not yet integrated.
 known_issues = [
   "src/rejuvenation/migration_type_recipes.py",
+  "src/renaissance/recipes/private_type_parameter_check.py",
   "src/renaissance/recipes/step_runner.py",
   "src/renaissance/recipes/type_parameter_check.py",
   "src/renaissance/recipes/type_parameter_declarations.py",
@@ -597,6 +610,7 @@ known_issues = [
   "src/renaissance/recipes/type_parameter_rules.py",
   "src/renaissance/recipes/type_parameter_uses.py",
   "src/renaissance/utils/import_resolution.py",
+  "test/recipes/test_private_type_parameter_check.py",
   "test/recipes/test_step_runner.py",
   "test/recipes/test_type_parameter_check.py",
   "test/recipes/test_type_parameter_check_convert.py",
@@ -747,6 +761,9 @@ ignore_imports = [
   "renaissance.recipes.python_extractor.python_extractor -> renaissance.parser_bindings.python.ast",
   # The code graph extractors parse with tree-sitter and walk its LST.
   "renaissance.recipes.code_graph_extractor.code_graph_extractor -> renaissance.parser_bindings.tree_sitter",
+  # TypeCheckingToLazy reads the stdlib ast node of an import to decide whether it may be lazy.
+  "renaissance.recipes.type_checking_to_lazy.type_checking_to_lazy -> renaissance.parser_bindings.python.ast",
+  "test.unit.recipes.type_checking_to_lazy.test_type_checking_to_lazy -> renaissance.parser_bindings.python.ast",
   # Parsing a file and creating patterns without naming the parser is missing in the core.
   "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.libcst",
   "renaissance.recipes.python_refactoring.python_refactoring -> renaissance.parser_bindings.python.ast.factory",
@@ -1080,6 +1097,13 @@ name = "Only recipes.cli imports the modules of recipes.cli"
 type = "protected"
 protected_modules = [ "renaissance.recipes.cli.cli" ]
 allowed_importers = [ "renaissance.recipes.cli" ]
+
+[[tool.importlinter.contracts]]
+id = "recipes-type-checking-to-lazy-api"
+name = "Only recipes.type_checking_to_lazy and its unit tests import the modules of recipes.type_checking_to_lazy"
+type = "protected"
+protected_modules = [ "renaissance.recipes.type_checking_to_lazy.type_checking_to_lazy" ]
+allowed_importers = [ "renaissance.recipes.type_checking_to_lazy", "test.unit.recipes.type_checking_to_lazy" ]
 
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"

@@ -33,3 +33,4 @@ This section documents the main user-visible features of the repository.
 ## 5. Code modernization
 
 1. [Type parameter modernization](type_parameter_modernization.md)
+1. [TYPE_CHECKING to lazy imports](type_checking_to_lazy_imports.md)
