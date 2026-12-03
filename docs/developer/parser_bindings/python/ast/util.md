@@ -32,7 +32,7 @@ Two functions.
 ## Validated by test modules
 
 None of its own; `test/unit/parser_bindings/python/ast/test_factory___offset_encoding.py` checks the offsets of the nodes, and
-`test/recipes/test_unit_to_pytest.py` the recipe that uses `convert_function`.
+`test/unit/recipes/unit_to_pytest/test_unit_to_pytest.py` the recipe that uses `convert_function`.
 
 ## Related concepts
 

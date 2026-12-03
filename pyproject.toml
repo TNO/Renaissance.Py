@@ -357,6 +357,12 @@ mirror = "test/unit/recipes/ruff_utils/test_{path}.py"
 aspects = "instead"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/unit_to_pytest"
+units = "modules"
+mirror = "test/unit/recipes/unit_to_pytest/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -400,6 +406,12 @@ aspects = "beside"
 code = "src/renaissance/recipes/ruff_utils"
 units = "modules"
 mirror = "docs/developer/recipes/ruff_utils/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/unit_to_pytest"
+units = "modules"
+mirror = "docs/developer/recipes/unit_to_pytest/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -589,7 +601,7 @@ name = "Layers, and the order of the core sub-packages"
 type = "layers"
 layers = [
   # recipes
-  "renaissance.recipes : rejuvenation : test.recipes : test.examples : test.unit.recipes",
+  "renaissance.recipes : rejuvenation : test.examples : test.unit.recipes",
   # parser_bindings
   "renaissance.parser_bindings : test.unit.parser_bindings : test.unit.shared.factories",
   # core.processing
@@ -684,7 +696,6 @@ type = "forbidden"
 source_modules = [
   "renaissance.recipes",
   "rejuvenation",
-  "test.recipes",
   "test.examples",
   "test.unit.recipes",
 ]
@@ -715,10 +726,10 @@ ignore_imports = [
   """,
   "test.unit.recipes.python_refactoring.test_python_refactoring___base_class -> renaissance.parser_bindings.python.ast",
   "test.unit.recipes.python_refactoring.test_python_refactoring___rewrite -> renaissance.parser_bindings.python.ast",
-  "test.recipes.test_unit_to_pytest -> renaissance.parser_bindings.python.ast",
+  "test.unit.recipes.unit_to_pytest.test_unit_to_pytest -> renaissance.parser_bindings.python.ast",
   "test.unit.recipes.cleanup_refactoring.test_cleanup_refactoring -> test.unit.shared.factories",
   # Access to the parameters of a function is missing in the core; convert_function reads stdlib ast.
-  "renaissance.recipes.unit_to_pytest -> renaissance.parser_bindings.python.ast",
+  "renaissance.recipes.unit_to_pytest.unit_to_pytest -> renaissance.parser_bindings.python.ast",
   # A pattern factory protocol is missing in the core; CPPPatternFactory is used in an annotation only.
   "renaissance.recipes.refactor_actions.ast_refactor_actions -> renaissance.parser_bindings.clang.libclang",
   # The examples that show how one parser represents code become unit tests of that binding; the others are violations.
@@ -1001,6 +1012,13 @@ name = "Only recipes.ruff_utils and its unit tests import the modules of recipes
 type = "protected"
 protected_modules = [ "renaissance.recipes.ruff_utils.ruff_utils" ]
 allowed_importers = [ "renaissance.recipes.ruff_utils", "test.unit.recipes.ruff_utils" ]
+
+[[tool.importlinter.contracts]]
+id = "recipes-unit-to-pytest-api"
+name = "Only recipes.unit_to_pytest and its unit tests import the modules of recipes.unit_to_pytest"
+type = "protected"
+protected_modules = [ "renaissance.recipes.unit_to_pytest.unit_to_pytest" ]
+allowed_importers = [ "renaissance.recipes.unit_to_pytest", "test.unit.recipes.unit_to_pytest" ]
 
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"

@@ -4,4 +4,10 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""AI: Tests for the reusable refactoring recipes."""
+"""The recipe that converts unittest-style test files to pytest style."""
+
+from renaissance.recipes.unit_to_pytest.unit_to_pytest import UnitToPytest
+
+__all__ = [
+    "UnitToPytest",
+]

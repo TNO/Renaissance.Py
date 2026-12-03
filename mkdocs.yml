@@ -170,6 +170,7 @@ nav:
           - Cleanup refactoring: user/recipes/cleanup_refactoring/cleanup_refactoring.md
           - Python refactoring: user/recipes/python_refactoring/python_refactoring.md
           - Ruff utils: user/recipes/ruff_utils/ruff_utils.md
+          - Unit to pytest: user/recipes/unit_to_pytest/unit_to_pytest.md
           - Refactor actions: user/recipes/refactor_actions/refactor_actions.md
           - Python extractor: user/recipes/python_extractor/python_extractor.md
           - Code graph extractor: user/recipes/code_graph_extractor/code_graph_extractor.md
@@ -310,6 +311,8 @@ nav:
               - python_refactoring: developer/recipes/python_refactoring/python_refactoring.md
           - Ruff utils:
               - ruff_utils: developer/recipes/ruff_utils/ruff_utils.md
+          - Unit to pytest:
+              - unit_to_pytest: developer/recipes/unit_to_pytest/unit_to_pytest.md
           - Refactor actions:
               - ast_refactor_actions: developer/recipes/refactor_actions/ast_refactor_actions.md
           - Python extractor:
