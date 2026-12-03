@@ -124,6 +124,7 @@ class TestImportedProjectNames:
             pytest.param("from origin import X\n", {"origin.py": frozenset({"X"})}, id="absolute-import"),
             pytest.param("from .origin import X\n", {"origin.py": frozenset({"X"})}, id="relative-import"),
             pytest.param("from origin import X as Z\n", {"origin.py": frozenset({"X"})}, id="aliased-import-records-original-name"),
+            pytest.param("lazy from origin import X\n", {"origin.py": frozenset({"X"})}, id="lazy-import"),
             pytest.param("from typing import TypeVar\n", {}, id="stdlib-import-not-recorded"),
         ],
     )
@@ -180,6 +181,8 @@ class TestImportedModuleAttributeAccess:
             pytest.param("from . import mod\nx = mod.T\n", "pkg/mod.py", "T", id="from-dot-import-module"),
             pytest.param("from pkg import mod as m\nx = m.T\n", "pkg/mod.py", "T", id="from-import-module-as"),
             pytest.param("import pkg.mod\nx = pkg.X\n", "pkg/__init__.py", "X", id="import-dotted-parent-package"),
+            pytest.param("lazy import pkg.mod as m\nx = m.T\n", "pkg/mod.py", "T", id="lazy-import-as"),
+            pytest.param("lazy from pkg import mod\nx = mod.T\n", "pkg/mod.py", "T", id="lazy-from-package-import-module"),
         ],
     )
     def test_records_attribute_accessed_through_module_import(
@@ -278,6 +281,8 @@ class TestFromImportSources:
             pytest.param("from ..pkg import X as Y\n", {"Y": ("pkg", 2)}, id="relative-alias-keys-the-bound-name"),
             pytest.param("from . import x\n", {"x": ("", 1)}, id="bare-relative"),
             pytest.param("import os.path\n", {"os": None}, id="plain-import-binds-the-top-package"),
+            pytest.param("lazy from a.b import X\n", {"X": ("a.b", 0)}, id="lazy-from"),
+            pytest.param("lazy import os.path\n", {"os": None}, id="lazy-plain-import"),
             pytest.param("class C: ...\n", {"C": None}, id="class"),
             pytest.param("from a import X\nX = 1\n", {"X": None}, id="later-assignment-rebinds"),
         ],
@@ -290,9 +295,16 @@ class TestFromImportSources:
 class TestFromImportBinding:
     """See module docstring."""
 
-    def test_returns_the_import_and_alias_binding_the_name(self) -> None:
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("from a import X as Y\n", id="eager"),
+            pytest.param("lazy from a import X as Y\n", id="lazy"),
+        ],
+    )
+    def test_returns_the_import_and_alias_binding_the_name(self, source: str) -> None:
         """Verify the alias that binds an aliased name is returned with its import statement."""
-        binding = from_import_binding(cst.parse_module("from a import X as Y\n"), "Y")
+        binding = from_import_binding(cst.parse_module(source), "Y")
 
         assert_that(binding, not_none())
         statement, alias = cast("tuple[cst.ImportFrom, cst.ImportAlias]", binding)
@@ -324,6 +336,7 @@ class TestImportsNameConditionally:
                 True,
                 id="under-try",
             ),
+            pytest.param("if sys.version_info >= (3, 15):\n    lazy from typing import TypeVar\n", True, id="lazy-under-if"),
             pytest.param("from typing import TypeVar\n", False, id="unconditional"),
             pytest.param("if TYPE_CHECKING:\n    from typing import ParamSpec\n", False, id="other-name"),
         ],

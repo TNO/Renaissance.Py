@@ -264,6 +264,7 @@ class TestTypeParameterCheckLocalize:
             pytest.param("import os\nfrom file_1 import T\n", id="removed-is-last-import"),
             pytest.param("from __future__ import annotations\nfrom file_1 import T\nimport os\n", id="future-import-present"),
             pytest.param("from file_1 import T, helper\nimport os\n", id="narrowed-import"),
+            pytest.param("from file_1 import T\nlazy import os\n", id="lazy-import-after-removed"),
             pytest.param("from file_1 import T\n", id="only-import"),
         ],
     )

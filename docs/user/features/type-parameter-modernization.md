@@ -62,6 +62,7 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`). Only a 
 
 - imports from outside `<path>`;
 - imports inside an `if` or `try` block, or inside a function;
+- a lazy import ([PEP 810](https://peps.python.org/pep-0810/), `lazy from shapes import T`);
 - a renamed import (`from shapes import T as U`);
 - a re-export through an `__init__.py` that keeps its own import, for example because its `__all__` lists `T`.
 
@@ -279,7 +280,7 @@ The importing file keeps its import, and `shapes.py` is reported under *Imported
 ### Imported by another project file { #feature-type-parameter-modernization-imported-elsewhere-in-project }
 
 After the run, another file still uses `T` from this module: it reads `shapes.T`, imports `T` under another name, or
-keeps `from shapes import T` because localizing was refused or disabled. The functions are converted and the
+keeps its import because it is lazy, or because localizing was refused or disabled. The functions are converted and the
 declaration stays. This is only checked when a directory is passed, and not for an `import *` of this module.
 
 ```python
