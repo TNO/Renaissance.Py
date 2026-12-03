@@ -34,7 +34,7 @@ safely cover. This page covers `TypeParameterCheck`, the recipe behind
   names each project file imports from the others.
 - `src/renaissance/parser_bindings/python/libcst/cst_utils.py`: a module's top-level statements, the names they read or bind and
   the comment trailing a statement's line. They are part of the libcst parser binding.
-- `src/renaissance/recipes/ruff_utils.py`: `run_ruff_import_cleanup` and `run_ruff_format`, which the CLI runs on the
+- `src/renaissance/recipes/ruff_utils/ruff_utils.py`: `run_ruff_import_cleanup` and `run_ruff_format`, which the CLI runs on the
   files the recipe changed. The first removes unused imports and sorts the imports, the second formats the files.
 
 ## Public entry points

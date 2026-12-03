@@ -351,6 +351,12 @@ mirror = "test/unit/recipes/python_refactoring/test_{path}.py"
 aspects = "instead"
 
 [[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/ruff_utils"
+units = "modules"
+mirror = "test/unit/recipes/ruff_utils/test_{path}.py"
+aspects = "instead"
+
+[[tool.check_layout.mirrors]]
 code = "src/renaissance/recipes/refactor_actions"
 units = "modules"
 mirror = "test/unit/recipes/refactor_actions/test_{path}.py"
@@ -388,6 +394,12 @@ aspects = "beside"
 code = "src/renaissance/recipes/python_refactoring"
 units = "modules"
 mirror = "docs/developer/recipes/python_refactoring/{path}.md"
+aspects = "beside"
+
+[[tool.check_layout.mirrors]]
+code = "src/renaissance/recipes/ruff_utils"
+units = "modules"
+mirror = "docs/developer/recipes/ruff_utils/{path}.md"
 aspects = "beside"
 
 [[tool.check_layout.mirrors]]
@@ -982,6 +994,13 @@ name = "Only recipes.python_refactoring and its unit tests import the modules of
 type = "protected"
 protected_modules = [ "renaissance.recipes.python_refactoring.python_refactoring" ]
 allowed_importers = [ "renaissance.recipes.python_refactoring", "test.unit.recipes.python_refactoring" ]
+
+[[tool.importlinter.contracts]]
+id = "recipes-ruff-utils-api"
+name = "Only recipes.ruff_utils and its unit tests import the modules of recipes.ruff_utils"
+type = "protected"
+protected_modules = [ "renaissance.recipes.ruff_utils.ruff_utils" ]
+allowed_importers = [ "renaissance.recipes.ruff_utils", "test.unit.recipes.ruff_utils" ]
 
 [[tool.importlinter.contracts]]
 id = "recipes-refactor-actions-api"
