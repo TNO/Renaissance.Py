@@ -12,7 +12,8 @@ unchanged, turns a class into `instance_of(x)` and anything else into `equal_to(
 never used, and `not_` replaces `is_not`, whose type hints are incomplete. This script also reports
 assertions that look valid but test less than they seem:
 
-- `assert_that(x, not <matcher>)`: Python's `not` turns the matcher into `False`, the failure message.
+- `assert_that(x, not <...>)`: Python's `not` makes the second argument the constant `False`, so only the
+  truthiness of `x` is checked.
 - `assert_that(x, <variable or constant>)`: a second argument that is not a matcher is the failure
   message, so only the truthiness of `x` is checked.
 - `has_length(greater_than(0))`: states "not empty" indirectly; `not_(empty())` says it directly.
@@ -237,8 +238,14 @@ class _Checker(ast.NodeVisitor):
 
     def _check_assert_that(self, node: ast.Call, actual: ast.expr, matcher: ast.expr) -> None:
         if isinstance(matcher, ast.UnaryOp) and isinstance(matcher.op, ast.Not):
-            message = "Python's not turns the matcher into False, which becomes the failure message"
-            self._report(node, "python-not", message, f"not_({ast.unparse(matcher.operand)})")
+            message = "Python's not makes the second argument the constant False, so only the truthiness of the first is checked"
+            negated = self.names.classify(matcher.operand)
+            if negated.kind == "matcher":
+                self._report(node, "python-not", message, f"not_({negated.text})")
+            else:
+                if negated.kind == "call":
+                    message += f" (if the call returns a matcher, use not_({negated.text}) instead)"
+                self._report(node, "python-not", message, f"equal_to({ast.unparse(matcher)})")
         elif isinstance(matcher, ast.Constant) and not isinstance(matcher.value, str):
             message = "a constant second argument is the failure message, so only the truthiness is checked"
             self._report(node, "reason-constant", message, f"equal_to({ast.unparse(matcher)})")

@@ -153,8 +153,8 @@ value under test. Therefore PyHamcrest's `is_` is never used: it only hides whic
 
 Some assertions look valid but test less than they seem:
 
-- `assert_that(x, not <matcher>)` applies Python's `not` to the matcher, so the second argument is `False`.
-  Negate with `not_(<matcher>)`.
+- `assert_that(x, not <matcher>)` applies Python's `not` to the matcher, which makes the second argument the
+  constant `False`, so only the truthiness of `x` is checked. Negate with `not_(<matcher>)`.
 - A second argument that is not a matcher is the failure message. `assert_that(x, expected)` and
   `assert_that(x, 1)` only check that `x` is truthy; write `assert_that(x, equal_to(expected))`.
 - `has_length(greater_than(0))` and `has_length(greater_than_or_equal_to(1))` state "not empty"

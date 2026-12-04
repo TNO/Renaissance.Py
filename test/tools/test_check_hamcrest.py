@@ -117,8 +117,25 @@ def test_unparsable_module_is_skipped() -> None:
 
 
 def test_python_not_on_a_matcher_is_reported() -> None:
-    """Assert Python's not applied to a matcher is reported, as it makes the matcher the failure message."""
+    """Assert Python's not applied to a matcher is reported with not_, as it only checks the first argument's truthiness."""
     assert_that(_findings("assert_that(x, not is_in(y))"), equal_to([("python-not", "not_(is_in(y))")]))
+
+
+def test_python_not_on_a_matcher_variable_suggests_not() -> None:
+    """Assert not_ is also suggested when the negated name holds a matcher."""
+    assert_that(_findings("expected = empty()\nassert_that(x, not expected)\n"), equal_to([("python-not", "not_(expected)")]))
+
+
+def test_python_not_on_a_value_suggests_equal_to_its_negation() -> None:
+    """Assert Python's not applied to a non-matcher is reported, suggesting a comparison with the negated value."""
+    assert_that(_findings("assert_that(x, not flag)"), equal_to([("python-not", "equal_to(not flag)")]))
+
+
+def test_python_not_on_a_call_hints_that_the_call_may_return_a_matcher() -> None:
+    """Assert Python's not applied to a call outside PyHamcrest suggests equal_to, with a hint for a custom matcher."""
+    findings = check_hamcrest.findings_in_source(f"{IMPORTS}assert_that(x, not f())\n".encode(), Path("sample.py"))
+    assert_that([(finding.rule, finding.replacement) for finding in findings], equal_to([("python-not", "equal_to(not f())")]))
+    assert_that(findings[0].message, contains_string("use not_(f()) instead"))
 
 
 def test_variable_as_reason_is_reported() -> None:
