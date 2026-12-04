@@ -7,7 +7,7 @@
 """Tests for the Pythonic-style (RST) AST pattern matching."""
 
 import pytest
-from hamcrest import assert_that, empty, has_length, has_property, is_, is_in, is_not
+from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_, is_in, is_not
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -68,7 +68,7 @@ class TestPythonicStyle:
         it = PythonRstNode.load_from_text(raw).body[-1]
         assert_that(it.parser_kind, is_(kind))
         assert_that(it.name, is_(name))
-        assert_that(it.operator, op)
+        assert_that(it.operator, equal_to(op))
         assert_that(it.type, is_(typ))
         assert_that(it.value, is_(value))
 
