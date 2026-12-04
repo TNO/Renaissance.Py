@@ -12,7 +12,7 @@ import hypothesis
 import hypothesmith
 import libcst
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, is_, is_in
 from hypothesis import HealthCheck, given, settings
 lazy import tree_sitter
 lazy import tree_sitter_python
