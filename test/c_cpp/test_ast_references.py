@@ -80,7 +80,7 @@ class TestASTReference:
         call = first(find_nodes(ast, is_clang_declaration_reference))
         assert_that(call, instance_of(ASTNode))
         refs = call.references
-        assert_that(refs, has_length(equal_to(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
         assert_that(ref_node.semantic_kind, same_instance(SemanticKind.FUNCTION))
@@ -108,7 +108,7 @@ class TestASTReference:
         using = first(find_nodes(ast, is_clang_declaration_reference))
         assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(equal_to(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
         assert_that(ref_node.semantic_kind, is_in({SemanticKind.PARAMETER, SemanticKind.DECLARATION}))
@@ -144,7 +144,7 @@ class TestASTReference:
             )
         assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(equal_to(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
         assert_that(ref_node.semantic_kind, is_in({SemanticKind.CLASS, SemanticKind.DECLARATION}))
@@ -176,7 +176,7 @@ class TestASTReference:
             using = first(n for n in find_nodes(ast, lambda node: node.semantic_kind is SemanticKind.CLASS) if n.name == "B")
         assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(equal_to(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
         assert_that(ref_node.semantic_kind, same_instance(SemanticKind.CLASS))
