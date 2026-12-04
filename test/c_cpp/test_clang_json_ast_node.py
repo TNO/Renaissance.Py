@@ -9,7 +9,7 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, instance_of, is_
 
 from renaissance.integrations.clang import CPatternFactory
 from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
@@ -22,7 +22,7 @@ class TestClangJsonAstNode:
     def test_load_from_text(self) -> None:
         """AI: Verify load_from_text returns a ClangJsonASTNode instance for simple source text."""
         node = ClangJsonASTNode.load_from_text("int main(){return 0;}", "hello.c", [], Path())
-        assert_that(isinstance(node, ClangJsonASTNode))
+        assert_that(node, is_(instance_of(ClangJsonASTNode)))
 
     def test_name_in_props(self) -> None:
         """AI: Verify a declaration reference node's name is exposed in its properties dict."""
