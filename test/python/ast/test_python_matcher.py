@@ -76,7 +76,7 @@ class TestPythonMatcher:
         if_then_statement = self.pattern_factory.create_statement(code_if_then_statement)
         if_then_else_if_statement = self.pattern_factory.create_statement(code_if_then_else_if_statement)
 
-        assert_that(variant_in_match_stmt(if_then_else_if_statement.children[2], if_then_statement.children[2], {}), is_([]))
+        assert_that(variant_in_match_stmt(if_then_else_if_statement.children[2], if_then_statement.children[2], {}), equal_to([]))
 
     @pytest.mark.parametrize(
         ("stmt_txt", "pattern_txt", "expected"),
@@ -115,7 +115,7 @@ class TestPythonMatcher:
 
         simple = self.pattern_factory.create_statement("$pa(55)")
 
-        assert_that(simple.parser_kind, is_("Expr"))
+        assert_that(simple.parser_kind, equal_to("Expr"))
         assert_that(is_match(atu.children[0], simple, {}), equal_to(True))
 
     def test_generic_is_match_any_assignment(self) -> None:
@@ -295,12 +295,12 @@ class TestPythonMatcher:
     def test_ast_name(self) -> None:
         """AI: Verify a call statement pattern's name reflects the full call signature."""
         simple = self.pattern_factory.create_statement("pa(55)")
-        assert_that(simple.name, is_("pa(55)"))
+        assert_that(simple.name, equal_to("pa(55)"))
 
     def test_python_ast_name(self) -> None:
         """AI: Verify the raw Python ast module exposes the called function's id via value.func.id."""
         simple = ast.parse("pa(55)").body[0]
-        assert_that(simple.value.func.id, is_("pa"))
+        assert_that(simple.value.func.id, equal_to("pa"))
 
     def test_equal_nodes(self) -> None:
         """AI: Verify an exact statement pattern equals the identical statement node in the parsed module."""
@@ -378,8 +378,8 @@ class TestPythonMatcher:
         pattern = self.pattern_factory.create_statements("$$before\n3\n$$after")
         variants = find_variants(atu.children, pattern)
         assert_that(variants, has_length(2))
-        assert_that(variants[0].end_index, is_(6))
-        assert_that(variants[1].end_index, is_(6))
+        assert_that(variants[0].end_index, equal_to(6))
+        assert_that(variants[1].end_index, equal_to(6))
 
         assert_that(variants[0].exp["$$before"], has_length(6))
         assert_that(variants[0].exp["$$after"], has_length(0))
@@ -460,7 +460,7 @@ class TestPythonMatcher:
         pattern = self.pattern_factory.create_statements("$$before\n$mid\n$$after\n$$before\n$dido\n$$after")
         variants = find_variants(atu.children, pattern)
         assert_that(variants, has_length(3))
-        assert_that(variants[2].end_index, is_(2))  # [] 0 [] [] 1 []
+        assert_that(variants[2].end_index, equal_to(2))  # [] 0 [] [] 1 []
         # assert_that(trimmed_variants[1], has_length(3)) # [] 0 [1] [] 2 missing 1
         # assert_that(trimmed_variants[2], has_length(5))
 
@@ -488,7 +488,7 @@ class TestPythonMatcher:
         variants = variant_in_match_stmt(atu.body[0], pattern[0], {})
         assert_that(variants, has_length(5))
         assert_that(variants[2].exp["$$before"], has_length(2))
-        assert_that(variants[2].exp["$a"][0].signature, is_("3"))
+        assert_that(variants[2].exp["$a"][0].signature, equal_to("3"))
         assert_that(variants[2].exp["$$after"], has_length(2))
 
     def test_variant_in_children_function_with_expansion(self) -> None:
@@ -502,7 +502,7 @@ class TestPythonMatcher:
         variants = variant_in_match_stmt(atu.body[0], pattern[0], variants[2].exp)
 
         assert_that(variants, has_length(1))
-        assert_that(variants[0].exp["$b"][0].name, is_("6"))
+        assert_that(variants[0].exp["$b"][0].name, equal_to("6"))
 
     def test_find_variant_in_children_function(self) -> None:
         """AI: Verify find_variants finds more than one variant for a placeholder call pattern among the module's top-level children."""

@@ -10,7 +10,7 @@ import sys
 lazy from collections.abc import Callable, Sequence
 
 import pytest
-from hamcrest import assert_that, has_length, is_
+from hamcrest import assert_that, equal_to, has_length, is_
 lazy from pytest_mock import MockerFixture
 
 from c_cpp.factories import Factories
@@ -129,7 +129,7 @@ class TestRewrites:
             rewriter.insert_before("int b=4;int c=5;", nodes, True, True)
         assert_that(
             rewriter.apply_to_string(),
-            is_("void f() { /* c1 */ int b=4;int c=5;\n /* c2 */ int a=3;\n}"),
+            equal_to("void f() { /* c1 */ int b=4;int c=5;\n /* c2 */ int a=3;\n}"),
         )
 
     @staticmethod
@@ -222,7 +222,7 @@ class TestRemove(TestRewrites):
         rewriter = ASTRewriter(atu)
         rewriter.remove(matches[0].nodes, False, False)
 
-        assert_that(rewriter.apply_to_string(), is_("import DDXA"))
+        assert_that(rewriter.apply_to_string(), equal_to("import DDXA"))
 
 
 class TestReplace(TestRewrites):
@@ -1097,7 +1097,7 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         rewriter.replace("two", callee, include_whitespace=False, include_comments=False)
         rewriter.replace("$$includes", match, include_whitespace=False, include_comments=False)
-        assert_that(rewriter.apply_to_string(), is_("def f():\n    first()\n    two()\n    return 0\n"))
+        assert_that(rewriter.apply_to_string(), equal_to("def f():\n    first()\n    two()\n    return 0\n"))
 
     @pytest.mark.parametrize(
         "factory",
@@ -1144,7 +1144,7 @@ class TestComposeReplacement:
         """AI: Verify __get_texts raises/returns gracefully when given an empty node list (currently fails)."""
         it = _RewriteActions([], sys.getfilesystemencoding(), True)
         text = it._RewriteActions__get_texts([])
-        assert_that(text, is_("node"))
+        assert_that(text, equal_to("node"))
 
     def test_get_text_from_rewrite(self, mocker: MockerFixture) -> None:
         """AI: Verify __get_texts extracts the node's text slice from its binary file content."""
@@ -1157,7 +1157,7 @@ class TestComposeReplacement:
 
         it = _RewriteActions(node, sys.getfilesystemencoding(), True)
         text = it._RewriteActions__get_texts([node])
-        assert_that(text, is_("int x =0"))
+        assert_that(text, equal_to("int x =0"))
 
 
 class TestAroundComposition:
@@ -1190,7 +1190,7 @@ class TestAroundComposition:
         rewriter.insert_after("]", placeholder)
 
         # verify
-        assert_that(rewriter.apply_to_string(), is_("x = [ ( a ) ]"), "Unexpected replacement")
+        assert_that(rewriter.apply_to_string(), equal_to("x = [ ( a ) ]"), "Unexpected replacement")
 
 
 class TestContainedOperations:

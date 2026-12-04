@@ -210,7 +210,7 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("2\n3\n4\n5\n61\n2\n3\n4\n5\n7\n8\n9")
         pattern = self.pattern_factory.create_statements("2")
 
-        assert_that(find_in_list(src, pattern, {}), is_(0))
+        assert_that(find_in_list(src, pattern, {}), equal_to(0))
 
     def test_find_in_list_with_expansion(self) -> None:
         """AI: Verify find_in_list returns the match index and populates the expansion dict for a single-placeholder."""
@@ -218,8 +218,8 @@ class TestMatchTree:
         pattern = self.pattern_factory.create_statements("2\n$3\n4")
         exp = {}
 
-        assert_that(find_in_list(src, pattern, exp), is_(2))
-        assert_that(exp["$3"][0].name, is_("3"))
+        assert_that(find_in_list(src, pattern, exp), equal_to(2))
+        assert_that(exp["$3"][0].name, equal_to("3"))
 
     def test_can_t_find_in_list(self) -> None:
         """AI: Verify find_in_list returns a negative index when the pattern has no match."""
@@ -233,7 +233,7 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("0\n1\n2\n3\n4\n5\n61\n2\n3\n4\n5\n7\n8\n9")
         pattern = self.pattern_factory.create_statements("0\n1\n2\n3\n4\n5")
 
-        assert_that(find_in_list(src, pattern, {}), is_(5))
+        assert_that(find_in_list(src, pattern, {}), equal_to(5))
 
     def test_find_with_match_all_returns_last_pos(self) -> None:
         """AI: Verify find_in_list returns the last index when the pattern ends with a trailing multi-placeholder."""
@@ -247,14 +247,14 @@ class TestMatchTree:
         atu = self.factory.create_from_text("ca(13,14,15)", "test.py")
         src = atu.children
         pattern = self.pattern_factory.create_statements("ca($$all)")
-        assert_that(find_in_list(src, pattern, {}), is_(0))
+        assert_that(find_in_list(src, pattern, {}), equal_to(0))
 
     def test_find_function_with_any_param_and_all_param_in_python(self) -> None:
         """AI: Verify find_in_list locates a Python call statement matched by a single-plus-variadic argument pattern."""
         atu = self.factory.create_from_text("ca(13,14,15)", "test.py")
         src = atu.children
         pattern = self.pattern_factory.create_statements("$f($a,$$all)")
-        assert_that(find_in_list(src, pattern, {}), is_(0))
+        assert_that(find_in_list(src, pattern, {}), equal_to(0))
 
     def test_match_all_function_with_any_param_clang(self) -> None:
         """AI: Verify match_pattern finds both matching C function calls against a variadic-argument pattern."""
@@ -270,7 +270,7 @@ class TestMatchTree:
         pattern = self.pattern_factory.create_statements("2\n$3\n4")
         matches = match_pattern(src, pattern)
         assert_that(matches, has_length(2))
-        assert_that(matches[0].expansions["$3"][0].name, is_("3"))
+        assert_that(matches[0].expansions["$3"][0].name, equal_to("3"))
 
     def test_find_all_in_python_list_with_expansion(self) -> None:
         """AI: Verify match_pattern finds a TestCase subclass and captures its class-name expansion."""
@@ -298,7 +298,7 @@ class TestMatchTree:
         is_match(atu.children[-1], pattern)
         matches = match_pattern([atu.children[-1]], [pattern])
         assert_that(matches, has_length(1))
-        assert_that(matches[0].expansions["$name"][0], is_("TestExample"))
+        assert_that(matches[0].expansions["$name"][0], equal_to("TestExample"))
 
     def test_find_all_in_python_arg_list_with_expansion1(self) -> None:
         """AI: Verify match_pattern finds a call matched by a bare variadic-argument pattern and captures a non-empty expansion."""

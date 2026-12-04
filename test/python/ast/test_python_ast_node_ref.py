@@ -9,7 +9,7 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, greater_than, has_length, has_string, instance_of, is_, is_in, same_instance
+from hamcrest import assert_that, equal_to, greater_than, has_length, has_string, instance_of, is_in, same_instance
 from more_itertools.more import first
 
 from renaissance import syntax_tree
@@ -96,14 +96,14 @@ class TestPythonNode:
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
         assert_that(ref_node.semantic_kind, same_instance(SemanticKind.FUNCTION))
-        assert_that(ref_node.name.lower(), is_("a"))
+        assert_that(ref_node.name.lower(), equal_to("a"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(1))  # Function a referenced by function f and var x.
         assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
         ref1 = refs[1]
         ref_node1 = ast.translation_unit._nodes[ref1.node_id]
         assert_that(ref_node1.semantic_kind, same_instance(SemanticKind.FUNCTION))
-        assert_that(ref_node1.name.lower(), is_("b"))
+        assert_that(ref_node1.name.lower(), equal_to("b"))
         referenced_by1 = ref_node1.referenced_by
         assert_that(referenced_by1, has_length(1))  # Function b referenced by function f.
         assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
@@ -122,7 +122,7 @@ class TestPythonNode:
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
         assert_that(ref_node.semantic_kind, same_instance(SemanticKind.NAME))
-        assert_that(ref_node.name.lower(), is_("a"))
+        assert_that(ref_node.name.lower(), equal_to("a"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))
         assert_that(type_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))

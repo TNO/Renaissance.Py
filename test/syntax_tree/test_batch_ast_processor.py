@@ -26,7 +26,7 @@ class TestBatchASTProcessor:
         """AI: Verify BatchASTProcessor stores its in_memory flag and max_processes count."""
         it = BatchASTProcessor(True, 8)
         assert_that(it.in_memory)
-        assert_that(it.max_processes, is_(8))
+        assert_that(it.max_processes, equal_to(8))
 
     def test_once(self, mocker: MockerFixture) -> None:
         """AI: Verify once() invokes the processor's internal __process method."""

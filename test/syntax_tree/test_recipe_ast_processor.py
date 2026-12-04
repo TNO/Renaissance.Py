@@ -65,7 +65,7 @@ class TestRecipeASTProcessor:
         processor = RecipeASTProcessor(recipe, iterable_provider, "")
         processor.run()
 
-        assert_that(recipe.ran, is_(["done"]))
+        assert_that(recipe.ran, equal_to(["done"]))
 
     def test_annotate_decorator(self) -> None:
         """AI: Verify annotate_decorator preserves the wrapped decorator's name and attaches a recipe_action name."""
@@ -82,7 +82,7 @@ class TestRecipeASTProcessor:
         def sample() -> int:
             return 1
 
-        assert_that(sample.recipe_action, is_("test_decorator"))
+        assert_that(sample.recipe_action, equal_to("test_decorator"))
 
     def test_get_methods_with_decorator(self) -> None:
         """AI: Verify get_methods_with_decorator finds methods decorated with @recipe_step."""
@@ -94,7 +94,7 @@ class TestRecipeASTProcessor:
 
         methods = list(get_methods_with_decorator(Sample, recipe_step))
         assert_that(methods, has_length(1))
-        assert_that(methods[0].__name__, is_("step1"))
+        assert_that(methods[0].__name__, equal_to("step1"))
 
     def test_final_action(self) -> None:
         """AI: Verify get_methods_with_decorator finds methods decorated with @final_action."""
@@ -106,7 +106,7 @@ class TestRecipeASTProcessor:
 
         methods = list(get_methods_with_decorator(Sample, final_action))
         assert_that(methods, has_length(1))
-        assert_that(methods[0].__name__, is_("final"))
+        assert_that(methods[0].__name__, equal_to("final"))
 
 
 def clang_files(files: dict[str, str]) -> IterableProvider:

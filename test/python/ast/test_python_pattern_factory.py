@@ -46,7 +46,7 @@ class TestPythonFactory:
     def test_if_else(self, statement) -> None:
         """AI: Verify if/elif/else statement variants parse with kind 'If' and preserve their signature."""
         node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.parser_kind, is_("If"))
+        assert_that(node.parser_kind, equal_to("If"))
         assert_that(node.signature, is_(statement))
 
     def test_import(self) -> None:
@@ -54,9 +54,9 @@ class TestPythonFactory:
         statement = "from module import foo, bar"
 
         node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.parser_kind, is_("ImportFrom"))
+        assert_that(node.parser_kind, equal_to("ImportFrom"))
         assert_that(node.signature, is_(statement))
-        assert_that(node.properties["module"], is_("module"))
+        assert_that(node.properties["module"], equal_to("module"))
 
     @pytest.mark.parametrize(
         "statement",
@@ -72,7 +72,7 @@ class TestPythonFactory:
         """AI: Verify try/except statement patterns parse with kind 'Try' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
-        assert_that(node.parser_kind, is_("Try"))
+        assert_that(node.parser_kind, equal_to("Try"))
         assert_that(node.signature, is_(statement))
 
     @pytest.mark.parametrize(
@@ -87,7 +87,7 @@ class TestPythonFactory:
         """AI: Verify for-loop statement patterns parse with kind 'For' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
-        assert_that(node.parser_kind, is_("For"))
+        assert_that(node.parser_kind, equal_to("For"))
         assert_that(node.signature, is_(statement))
 
     @pytest.mark.parametrize(
@@ -101,7 +101,7 @@ class TestPythonFactory:
         """AI: Verify while-loop statement patterns (with and without else) parse with kind 'While' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
-        assert_that(node.parser_kind, is_("While"))
+        assert_that(node.parser_kind, equal_to("While"))
         assert_that(node.signature, is_(statement))
 
     @pytest.mark.parametrize(
@@ -115,7 +115,7 @@ class TestPythonFactory:
         """AI: Verify with-statement patterns parse with kind 'With' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
-        assert_that(node.parser_kind, is_("With"))
+        assert_that(node.parser_kind, equal_to("With"))
         assert_that(node.signature, is_(statement))
 
     @pytest.mark.parametrize(
@@ -130,7 +130,7 @@ class TestPythonFactory:
         """AI: Verify function definition patterns parse with kind 'FunctionDef' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("FunctionDef"))
+        assert_that(node.parser_kind, equal_to("FunctionDef"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize(
@@ -145,7 +145,7 @@ class TestPythonFactory:
         """AI: Verify class definition patterns parse with kind 'ClassDef' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("ClassDef"))
+        assert_that(node.parser_kind, equal_to("ClassDef"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize(
@@ -160,7 +160,7 @@ class TestPythonFactory:
         """AI: Verify return statement patterns parse with kind 'Return' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Return"))
+        assert_that(node.parser_kind, equal_to("Return"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize(
@@ -178,7 +178,7 @@ class TestPythonFactory:
         """
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Assert"))
+        assert_that(node.parser_kind, equal_to("Assert"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize(
@@ -192,7 +192,7 @@ class TestPythonFactory:
         """AI: Verify delete statement patterns parse with kind 'Delete' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Delete"))
+        assert_that(node.parser_kind, equal_to("Delete"))
         assert_that(node.signature, is_(code))
 
     def test_pass(self) -> None:
@@ -200,7 +200,7 @@ class TestPythonFactory:
         code = "pass"
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Pass"))
+        assert_that(node.parser_kind, equal_to("Pass"))
         assert_that(node.signature, is_(code))
 
     def test_break_statement(self) -> None:
@@ -208,7 +208,7 @@ class TestPythonFactory:
         code = "break"
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Break"))
+        assert_that(node.parser_kind, equal_to("Break"))
         assert_that(node.signature, is_(code))
 
     def test_cont_statement(self) -> None:
@@ -216,7 +216,7 @@ class TestPythonFactory:
         code = "continue"
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Continue"))
+        assert_that(node.parser_kind, equal_to("Continue"))
         assert_that(node.signature, is_(code))
 
     ### Expressions patterns
@@ -231,7 +231,7 @@ class TestPythonFactory:
         """AI: Verify a bare variable name statement parses with kind 'Expr' and preserves its signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Expr"))
+        assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize(
@@ -255,7 +255,7 @@ class TestPythonFactory:
         """AI: Verify a variety of expression statements parse with kind 'Expr' and preserve their signature."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Expr"))
+        assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, is_(code))
 
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
@@ -263,15 +263,15 @@ class TestPythonFactory:
         """Document that a `#` inside a string literal is not mistaken for a comment by the pattern factory."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, is_("Expr"))
+        assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, is_(code))
 
     def test_decorators(self) -> None:
         """AI: Verify creating a decorator pattern produces an ImplicitNode named 'decorator_list'."""
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_decorators("@parameterized.expand($exp)").node
-        assert_that(node.parser_kind, is_("ImplicitNode"))
-        assert_that(node.name, is_("decorator_list"))
+        assert_that(node.parser_kind, equal_to("ImplicitNode"))
+        assert_that(node.name, equal_to("decorator_list"))
 
     @pytest.mark.skip
     def test_match_decorators(self) -> None:
@@ -308,7 +308,7 @@ class TestPythonFactory:
     def test_function_with_multi_patterns(self) -> None:
         """AI: Verify a call pattern mixing MATCH_ONE and MATCH_ALL placeholders assigns the expected pattern kinds to each child."""
         pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
-        assert_that(pattern.parser_kind, is_("Call"))
+        assert_that(pattern.parser_kind, equal_to("Call"))
         assert_that(pattern.children[0].pattern_kind, is_(PatternKind.MATCH_ONE))
         assert_that(pattern.children[1].children[0].pattern_kind, is_(PatternKind.MATCH_ALL))
         assert_that(pattern.children[1].children[1].pattern_kind, is_(PatternKind.MATCH_ONE))

@@ -7,7 +7,7 @@
 """Tests for the Clang-backed ASTNode implementation."""
 
 import pytest
-from hamcrest import assert_that, has_length, has_string, is_
+from hamcrest import assert_that, equal_to, has_length, has_string, is_
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
@@ -43,7 +43,7 @@ class TestClangAstNode:
     def test_var_decl_includesemi_column(self) -> None:
         """AI: Verify a variable declaration's signature includes its trailing semicolon."""
         src = ClangASTNode.load_from_text("int x= 0;", "test.c")
-        assert_that(src.children[-1].signature, is_("int x= 0;"))
+        assert_that(src.children[-1].signature, equal_to("int x= 0;"))
 
     def test_var_decl_in_ancestor(self) -> None:
         """AI: Verify get_ancestor finds the enclosing VAR_DECL ancestor node."""
@@ -59,7 +59,7 @@ class TestClangAstNode:
     def test_var_decl_include_semi_column_and_keep_space(self) -> None:
         """AI: Verify a variable declaration's signature preserves surrounding whitespace and trailing semicolon."""
         src = ClangASTNode.load_from_text("   int    x   =    0   ;", "test.c")
-        assert_that(src.children[-1].signature, is_("   int    x   =    0   ;"))
+        assert_that(src.children[-1].signature, equal_to("   int    x   =    0   ;"))
 
     @pytest.mark.skip(
         "https://github.com/TNO/Renaissance.Py/issues/154 - load_from_text() caches file "
@@ -77,12 +77,12 @@ class TestClangAstNode:
         mocker.patch("sys.getfilesystemencoding", return_value="latin-1")
         code = "// café\nint x = 0;\n"
         src = ClangASTNode.load_from_text(code, "test.c")
-        assert_that(src.children[-1].signature, is_("int x = 0;"))
+        assert_that(src.children[-1].signature, equal_to("int x = 0;"))
 
     def test_struct_include_semicolon(self) -> None:
         """AI: Verify a struct forward-declaration's signature includes its trailing semicolon."""
         src = ClangASTNode.load_from_text("struct s;", "test.c")
-        assert_that(src.children[-1].signature, is_("struct s;"))
+        assert_that(src.children[-1].signature, equal_to("struct s;"))
 
     @pytest.mark.skip("last semicolon is cut off from struct")
     def test_struct_include_semicolon_and_space(self) -> None:

@@ -15,7 +15,7 @@ from typing import cast
 lazy from collections.abc import Callable
 
 import pytest
-from hamcrest import assert_that, greater_than, is_
+from hamcrest import assert_that, equal_to, greater_than, is_
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
@@ -116,4 +116,4 @@ def test_rewrite_preserves_non_ascii_text_outside_the_replaced_node(load: Callab
     rewriter = ASTRewriter(root)
     rewriter.replace("y = g(2)", root.children[-1])
 
-    assert_that(rewriter.apply_to_string(), is_('x = "\u00e9\u00e9\u00e9"\ny = g(2)\n'))
+    assert_that(rewriter.apply_to_string(), equal_to('x = "\u00e9\u00e9\u00e9"\ny = g(2)\n'))

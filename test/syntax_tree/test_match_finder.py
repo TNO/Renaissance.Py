@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from hamcrest import assert_that, has_length, is_
+from hamcrest import assert_that, equal_to, has_length
 
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
 from renaissance.syntax_tree import ASTFactory
@@ -45,7 +45,7 @@ class TestMatchFinder:
         atu = factory.create_from_text(code, "test.c")
         src = atu.children[-1].children[-1].children
         found_position = find_in_list(src, patterns[0], {})
-        assert_that(found_position, is_(0))
+        assert_that(found_position, equal_to(0))
 
     def test_find_in_tree_one_and_all_params_2(self) -> None:
         """AI: Verify find_in_list finds the pattern at position 0 when the list starts one statement later."""
@@ -55,7 +55,7 @@ class TestMatchFinder:
         atu = factory.create_from_text(code, "test.c")
         src = atu.children[-1].children[-1].children
         found_position = find_in_list(src[1:], patterns[0], {})
-        assert_that(found_position, is_(0))
+        assert_that(found_position, equal_to(0))
 
     def test_find_in_tree_one_and_all_params_3(self) -> None:
         """AI: Verify find_in_list finds the pattern at position 0 when the list starts two statements later."""
@@ -65,7 +65,7 @@ class TestMatchFinder:
         atu = factory.create_from_text(code, "test.c")
         src = atu.children[-1].children[-1].children
         found_position = find_in_list(src[2:], patterns[0], {})
-        assert_that(found_position, is_(0))
+        assert_that(found_position, equal_to(0))
 
     def test_match_one_and_all_params(self) -> None:
         """AI: Verify a single-placeholder-plus-variadic pattern matches all call statements in the sample code."""

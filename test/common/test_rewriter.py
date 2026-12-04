@@ -7,7 +7,7 @@
 """Tests for the byte-level content Rewriter."""
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to, is_
 
 from renaissance.common.rewriter import Rewriter
 
@@ -42,4 +42,4 @@ class TestRewriter:
         rewriter.replace(5, 10, b" world")
         rewriter.replace(0, 0, b"BEGIN")
         result = rewriter.apply()
-        assert_that(result, is_(b"BEGINabcdehello world"))
+        assert_that(result, equal_to(b"BEGINabcdehello world"))

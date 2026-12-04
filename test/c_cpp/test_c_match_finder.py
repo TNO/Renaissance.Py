@@ -531,9 +531,9 @@ class TestIndividualCases:
         variants = find_variants(atu.children[-1].children[-1].children, stmt_nodes)
 
         assert_that(variants, has_length(1))
-        assert_that(variants[0].end_index, is_(0))
-        assert_that(variants[0].exp["$$all"], is_([]))
-        assert_that(variants[0].exp["$a"][0].name, is_("a"))
+        assert_that(variants[0].end_index, equal_to(0))
+        assert_that(variants[0].exp["$$all"], equal_to([]))
+        assert_that(variants[0].exp["$a"][0].name, equal_to("a"))
         variants = find_in_list(atu.children[-1].children[-1].children, stmt_nodes, {}, 1)
         assert_that(variants, equal_to(1))
 

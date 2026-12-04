@@ -6,7 +6,7 @@
 
 """Tests for the ASTRefactorActions helper."""
 
-from hamcrest import assert_that, is_, not_none
+from hamcrest import assert_that, equal_to, not_none
 lazy from pytest_mock import MockerFixture
 
 from renaissance.syntax_tree import ASTRefactorActions
@@ -102,4 +102,4 @@ class TestASTRefactorActions:
         factory = mocker.Mock()
         refactor_actions = ASTRefactorActions(proc, factory)
         refactor_actions.collect("pattern", "pattern_kind")
-        assert_that(proc.find_match.called, is_(1))
+        assert_that(proc.find_match.called, equal_to(1))

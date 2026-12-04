@@ -71,8 +71,8 @@ class TestPythonRefactoring:
         self._patch_factory(mocker)
         subject = UnitToPytest("test_foo.py")
         # base class defaults are overridden by subclass, but they are set in __init__
-        assert_that(subject.black_list_pattern, is_("utils_for_test"))
-        assert_that(subject.white_list_pattern, is_("test"))
+        assert_that(subject.black_list_pattern, equal_to("utils_for_test"))
+        assert_that(subject.white_list_pattern, equal_to("test"))
 
     def test_replace_stmt_rewrites_matching_pattern(self, mocker: MockerFixture) -> None:
         """AI: Verify replace_stmt rewrites a statement matching an exact pattern."""
@@ -114,7 +114,7 @@ class TestPythonRefactoring:
         with pytest.raises(NotImplementedError, match="PythonRstNode"):
             subject.replace_stmt("x = 1", "x = 3")
 
-        assert_that(subject.apply_to_string(), is_("x = 1\ny = 2\n"))
+        assert_that(subject.apply_to_string(), equal_to("x = 1\ny = 2\n"))
 
     # ------------------------------------------------------------------
     # extract_call_arguments()
@@ -128,8 +128,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(call_node)
 
-        assert_that(positional, is_(["1", "'x'"]))
-        assert_that(keyword, is_({}))
+        assert_that(positional, equal_to(["1", "'x'"]))
+        assert_that(keyword, equal_to({}))
 
     def test_extract_call_arguments_keyword_only(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments returns only keyword values for keyword-only calls."""
@@ -139,8 +139,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(call_node)
 
-        assert_that(positional, is_([]))
-        assert_that(keyword, is_({"a": "1", "b": "'x'"}))
+        assert_that(positional, equal_to([]))
+        assert_that(keyword, equal_to({"a": "1", "b": "'x'"}))
 
     def test_extract_call_arguments_mixed(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments splits mixed positional and keyword arguments correctly."""
@@ -150,8 +150,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(call_node)
 
-        assert_that(positional, is_(["1", "2"]))
-        assert_that(keyword, is_({"b": "'x'", "c": "other"}))
+        assert_that(positional, equal_to(["1", "2"]))
+        assert_that(keyword, equal_to({"b": "'x'", "c": "other"}))
 
     def test_extract_call_arguments_accepts_node_inside_call(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments works when given a child node nested inside a call."""
@@ -162,8 +162,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(node_inside_call)
 
-        assert_that(positional, is_(["1"]))
-        assert_that(keyword, is_({"k": "'v'"}))
+        assert_that(positional, equal_to(["1"]))
+        assert_that(keyword, equal_to({"k": "'v'"}))
 
     def test_extract_call_arguments_walks_parent_chain_to_first_call(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments climbs ancestors and uses the first enclosing call node."""
@@ -176,8 +176,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(node_below_inner_call)
 
-        assert_that(positional, is_(["1"]))
-        assert_that(keyword, is_({}))
+        assert_that(positional, equal_to(["1"]))
+        assert_that(keyword, equal_to({}))
 
     def test_extract_call_arguments_returns_empty_for_non_call_node(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments returns empty positional/keyword results for non-call nodes."""
@@ -187,8 +187,8 @@ class TestPythonRefactoring:
 
         positional, keyword = subject.extract_call_arguments(assign_node)
 
-        assert_that(positional, is_([]))
-        assert_that(keyword, is_({}))
+        assert_that(positional, equal_to([]))
+        assert_that(keyword, equal_to({}))
 
     @settings(max_examples=50)
     @given(
@@ -225,7 +225,7 @@ class TestPythonRefactoring:
 
         bases = subject.class_base_arguments(class_node)
 
-        assert_that(bases, is_(["Base1", "Base2"]))
+        assert_that(bases, equal_to(["Base1", "Base2"]))
 
     def test_class_base_arguments_returns_empty_without_bases(self, mocker: MockerFixture) -> None:
         """Verify class_base_arguments returns an empty list for classes without base classes."""
@@ -235,7 +235,7 @@ class TestPythonRefactoring:
 
         bases = subject.class_base_arguments(class_node)
 
-        assert_that(bases, is_([]))
+        assert_that(bases, equal_to([]))
 
     def test_class_declares_base_checks_base_membership(self, mocker: MockerFixture) -> None:
         """Verify class_declares_base reports whether a requested base class is present."""
@@ -279,7 +279,7 @@ class TestPythonRefactoring:
         PythonRefactoring.process("UnitToPytest", "utils_for_test_foo.py")
         captured = capsys.readouterr()
         assert_that(captured.out, contains_string("skipping"))
-        assert_that(run_spy.call_count, is_(0))
+        assert_that(run_spy.call_count, equal_to(0))
 
     def test_process_skips_file_not_matching_white_list(self, mocker: MockerFixture, capsys) -> None:
         """AI: Verify process() skips and does not run the refactor when the filename doesn't match the white list."""
@@ -288,7 +288,7 @@ class TestPythonRefactoring:
         PythonRefactoring.process("UnitToPytest", "my_module.py")
         captured = capsys.readouterr()
         assert_that(captured.out, contains_string("skipping"))
-        assert_that(run_spy.call_count, is_(0))
+        assert_that(run_spy.call_count, equal_to(0))
 
     # ------------------------------------------------------------------
     # process() — run branch
@@ -301,7 +301,7 @@ class TestPythonRefactoring:
         PythonRefactoring.process("UnitToPytest", "test_foo.py")
         captured = capsys.readouterr()
         assert_that(captured.out, contains_string("refactor"))
-        assert_that(run_spy.call_count, is_(1))
+        assert_that(run_spy.call_count, equal_to(1))
 
     # ------------------------------------------------------------------
     # body property
@@ -326,4 +326,4 @@ class TestPythonRefactoring:
         subject.replace("x = 3", subject.body[0], include_whitespace=False, include_comments=False)
 
         assert_that(cast("PythonFactory", subject.factory).clazz, same_instance(node_class))
-        assert_that(subject.apply_to_string(), is_("x = 3\ny = 2\n"))
+        assert_that(subject.apply_to_string(), equal_to("x = 3\ny = 2\n"))

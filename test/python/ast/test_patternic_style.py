@@ -91,26 +91,26 @@ class TestPythonicStyle:
         """AI: Verify an annotated assignment exposes its name, type annotation, operator, and value."""
         it = PythonRstNode.load_from_text('name:str = "value"').body[-1]
 
-        assert_that(it.name, is_("name"))
-        assert_that(it.type, is_("str"))
-        assert_that(it.operator, is_("="))
-        assert_that(it.value, is_("value"))
+        assert_that(it.name, equal_to("name"))
+        assert_that(it.type, equal_to("str"))
+        assert_that(it.operator, equal_to("="))
+        assert_that(it.value, equal_to("value"))
 
     def test_assign_node(self) -> None:
         """AI: Verify a plain assignment exposes its name, no type, operator, and value."""
         it = PythonRstNode.load_from_text('name = "value"').body[-1]
-        assert_that(it.name, is_("name"))
+        assert_that(it.name, equal_to("name"))
         assert_that(it.type, none())
-        assert_that(it.operator, is_("="))
-        assert_that(it.value, is_("value"))
+        assert_that(it.operator, equal_to("="))
+        assert_that(it.value, equal_to("value"))
 
     def test_assign_node_2(self) -> None:
         """AI: Verify an augmented assignment exposes its name, no type, operator, and numeric value."""
         it = PythonRstNode.load_from_text("name += 5").body[-1]
-        assert_that(it.name, is_("name"))
+        assert_that(it.name, equal_to("name"))
         assert_that(it.type, none())
-        assert_that(it.operator, is_("+="))
-        assert_that(it.value, is_(5))
+        assert_that(it.operator, equal_to("+="))
+        assert_that(it.value, equal_to(5))
 
     def test_python_does_not_parse_dollar(self) -> None:
         """Verify plain Python parsing rejects a bare '$pa'; only the pattern factory accepts placeholders."""
@@ -201,7 +201,7 @@ class TestPythonicStyle:
             "ba(55)\nna(55)\nna(55)\npa(55)\npa(55)\nba(55)\nna(55)\nna(55)\nna=55",
             "test.py",
         )
-        assert_that(atu.parser_kind, is_("Module"))
+        assert_that(atu.parser_kind, equal_to("Module"))
 
     def test_property_name_call(self) -> None:
         """AI: Verify the module node's name matches the source file name it was created from."""
@@ -210,4 +210,4 @@ class TestPythonicStyle:
             "test.py",
         )
         name = atu.name
-        assert_that(name, is_("test.py"))
+        assert_that(name, equal_to("test.py"))
