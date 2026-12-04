@@ -71,7 +71,7 @@ pages describe what they change and refuse; this page says where it is decided.
     | `min_python`                  | `--py`                                                                      |
     | `project_root`                | `<path>`, or the file's folder for a single file                            |
     | `project_wide_imported_names` | `ProjectImportGraph.imported_names` of the file                             |
-    | `ignore_localize_origins`     | the absolute paths of the `--exclude` files                                 |
+    | `ignore_localize_origins`     | the absolute paths of the files under the `--exclude` paths                 |
     | `localize_imports`            | `False` without the `localize` rule                                         |
 
     `ignored_names` then holds the names this file imports from those files, or from any project file when
@@ -169,14 +169,14 @@ Conversion skips orphaned names too.
 
 ### Processing order
 
-The CLI reads the imports of every file, `--exclude` files included, into a `ProjectImportGraph`. It processes origins
+The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It processes origins
 before the files importing from them (`processing_order`); the files of an import cycle form one group. After each
 file, the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project
 imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
 that file.
 
 `TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
-imports as the project wrote them. Files that errored and `--exclude` files are skipped.
+imports as the project wrote them. Files that errored and excluded files are skipped.
 
 ### Private type parameters
 

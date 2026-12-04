@@ -575,29 +575,58 @@ class TestReportOutput:
 
 
 class TestExclude:
-    """main(): --exclude leaves a shared declaration file and the imports of its names untouched, and reports them."""
+    """main(): --exclude leaves shared declaration files and the imports of their names untouched, and reports them."""
 
+    @pytest.mark.parametrize(
+        ("shared_path", "excluded", "report_lines"),
+        [
+            pytest.param("shared.py", "shared.py", "**EXCLUDED (1 path, 1 file)**\n  `shared.py`\n", id="file"),
+            pytest.param("pkg/shared.py", "pkg", "**EXCLUDED (1 path, 2 files)**\n  `pkg` (2 files)\n", id="directory"),
+        ],
+    )
     def test_excluded_file_and_its_importer_are_left_untouched_and_the_report_lists_it(
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
+        shared_path: str,
+        excluded: str,
+        report_lines: str,
     ) -> None:
-        """Neither file changes, the excluded one is listed but not checked, and its name counts as reported and ignored."""
+        """Neither file changes, the excluded path is listed and its files are not checked, and the name counts as ignored.
+
+        A directory excludes every Python file under it and is listed with their number.
+        """
         shared_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
-        user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
-        (tmp_path / "shared.py").write_text(shared_source)
+        module = shared_path.removesuffix(".py").replace("/", ".")
+        user_source = f"from {module} import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
+        shared = tmp_path / shared_path
+        if shared.parent != tmp_path:
+            shared.parent.mkdir()
+            (shared.parent / "__init__.py").write_text("")
+        shared.write_text(shared_source)
         (tmp_path / "user.py").write_text(user_source)
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", "shared.py")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", excluded)
 
-        assert_that((tmp_path / "shared.py").read_text(), equal_to(shared_source))
+        assert_that(shared.read_text(), equal_to(shared_source))
         assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
-        assert_that(output, contains_string("**EXCLUDED FILES (1)**\n  `shared.py`\n"))
+        assert_that(output, contains_string(report_lines))
         assert_that(capsys.readouterr().out, not_(contains_string("shared.py checked")))
         assert_that(
             _table_rows(output, "Kind"),
             equal_to([["TypeVar", "1", "0", "0", "1"], ["ParamSpec", "0", "0", "0", "0"], ["TypeVarTuple", "0", "0", "0", "0"]]),
         )
+
+    def test_missing_path_is_a_usage_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """An --exclude path that is neither a file nor a directory exits with code 2, naming the path."""
+        (tmp_path / "mod.py").write_text(LEGACY_TYPEVAR_SOURCE)
+
+        with pytest.raises(SystemExit) as excinfo:
+            migration.main([str(tmp_path), "--py", "3.12", "--exclude", "missing"])
+
+        assert_that(excinfo.value.code, equal_to(2))
+        assert_that(capsys.readouterr().err, contains_string("--exclude: path does not exist: missing"))
+        assert_that((tmp_path / "mod.py").read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
 
 class TestIgnoreLocalize:
@@ -612,7 +641,7 @@ class TestIgnoreLocalize:
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--ignore", "localize")
 
         assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
-        assert_that(output, not_(contains_string("EXCLUDED FILES")))
+        assert_that(output, not_(contains_string("EXCLUDED (")))
         assert_that(_table_rows(output, "Kind")[0], equal_to(["TypeVar", "2", "0", "1", "1"]))
 
 

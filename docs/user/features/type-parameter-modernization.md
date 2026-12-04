@@ -73,11 +73,12 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`). Only a 
 ### Shared declaration files { #feature-type-parameter-modernization-exclude }
 
 The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
-lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. The file is not
-processed, and files importing from it keep that import, so their functions using it are not converted.
+lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. A directory
+stands for every Python file under it. The files are not processed, and files importing from them keep that import, so
+their functions using it are not converted.
 
 ```shell
-python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py
+python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py,tests
 ```
 
 ### Disabling localization { #feature-type-parameter-modernization-ignore-localize }
@@ -363,17 +364,17 @@ The type parameter keeps its leading underscore.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py <path> --py MAJOR.MINOR \
-    [--report PATH] [--select RULE,...] [--ignore RULE,...] [--exclude FILE,...]
+    [--report PATH] [--select RULE,...] [--ignore RULE,...] [--exclude PATH,...]
 ```
 
-| Argument             | Effect                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| `<path>`             | A `.py` file, or a directory scanned recursively                                        |
-| `--py MAJOR.MINOR`   | Required. The oldest Python version the project supports, 3.12 or higher                |
-| `--report PATH`      | Write the Markdown report to `PATH`. Without it, no report is written                   |
-| `--select RULE,...`  | Run only these rules (see *Rules*). `ALL`, the default, runs every rule                 |
-| `--ignore RULE,...`  | Do not run these rules                                                                  |
-| `--exclude FILE,...` | Leave these files untouched, relative to `<path>` (see *Shared declaration files*)      |
+| Argument             | Effect                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `<path>`             | A `.py` file, or a directory scanned recursively                                                   |
+| `--py MAJOR.MINOR`   | Required. The oldest Python version the project supports, 3.12 or higher                           |
+| `--report PATH`      | Write the Markdown report to `PATH`. Without it, no report is written                              |
+| `--select RULE,...`  | Run only these rules (see *Rules*). `ALL`, the default, runs every rule                            |
+| `--ignore RULE,...`  | Do not run these rules                                                                             |
+| `--exclude PATH,...` | Leave these files and directories untouched, relative to `<path>` (see *Shared declaration files*) |
 
 A directory scan skips names starting with `.`, and `__pycache__` and `venv` directories. Files are changed in place,
 so run the tool on a clean git checkout.
@@ -473,8 +474,9 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 - `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
   declaration removed, and leading underscore removed. A file with lazy imports also gets a line such as
   `2 imports made lazy`.
-- `EXCLUDED FILES` lists the `--exclude` files, which are not counted as processed. With `--exclude` or
-  `--ignore localize`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
+- `EXCLUDED` lists the `--exclude` paths, a directory with its number of files. Their files are not counted as
+  processed. With `--exclude` or `--ignore localize`, the kinds table gets an `Ignored` column: each name kept
+  imported, once per importing file.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
   of a syntax error, follow in a code block.
 - `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
@@ -487,7 +489,7 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | The run completed, also when names need manual review                                                                                                                                                    |
 | 1    | The run stopped on an uncaught exception                                                                                                                                                                 |
-| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), or a missing `--exclude` file or `--report` directory |
+| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), or a missing `--exclude` path or `--report` directory |
 | 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                     |
 
 ## Change considerations
