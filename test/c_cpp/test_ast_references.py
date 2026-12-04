@@ -103,7 +103,7 @@ class TestASTReference:
         assert_that(ref_node.semantic_kind, is_in({SemanticKind.PARAMETER, SemanticKind.DECLARATION}))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
-        assert_that(using.text in [r.node.text for r in referenced_by])
+        assert_that(using.text, is_in([r.node.text for r in referenced_by]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "code", "language"),
@@ -139,7 +139,7 @@ class TestASTReference:
         assert_that(ref_node.semantic_kind, is_in({SemanticKind.CLASS, SemanticKind.DECLARATION}))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))  # clang python returns 2 references, clang json 1
-        assert_that(using.text in [r.node.text for r in referenced_by])
+        assert_that(using.text, is_in([r.node.text for r in referenced_by]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "code", "language"),

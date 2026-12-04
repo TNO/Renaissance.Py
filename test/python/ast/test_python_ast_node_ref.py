@@ -99,14 +99,14 @@ class TestPythonNode:
         assert_that(ref_node.name.lower(), is_("a"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(1))  # Function a referenced by function f and var x.
-        assert_that(func_def in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
         ref1 = refs[1]
         ref_node1 = ast.translation_unit._nodes[ref1.node_id]
         assert_that(ref_node1.semantic_kind is SemanticKind.FUNCTION, is_(True))
         assert_that(ref_node1.name.lower(), is_("b"))
         referenced_by1 = ref_node1.referenced_by
         assert_that(referenced_by1, has_length(1))  # Function b referenced by function f.
-        assert_that(func_def in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_type_reference(self) -> None:
         """AI: Verify a type-annotated name resolves its reference to the imported name it annotates."""
@@ -125,7 +125,7 @@ class TestPythonNode:
         assert_that(ref_node.name.lower(), is_("a"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))
-        assert_that(type_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(type_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_class_reference(self) -> None:
         """AI: Verify a subclass resolves its reference to its base class."""
@@ -145,7 +145,7 @@ class TestPythonNode:
         assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(2))
-        assert_that(class_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(class_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_param_reference(self) -> None:
         """AI: Verify a parameter's type annotation resolves its reference to the class defined in the same file."""
@@ -183,7 +183,7 @@ class TestPythonNode:
         assert_that(ref_node.semantic_kind is SemanticKind.FUNCTION, is_(True))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(1))
-        assert_that(call_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(call_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_ref_node_to_str(self) -> None:
         """AI: Verify PythonRSTReference's string representation combines its message and kind."""
