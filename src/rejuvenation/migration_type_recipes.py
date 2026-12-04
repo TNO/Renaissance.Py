@@ -513,11 +513,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     """Build the argument parser for this CLI's --help/usage text and flags."""
     parser = argparse.ArgumentParser(
         prog="migration_type_recipes.py",
-        description=(
-            "Modernize legacy TypeVar/ParamSpec/TypeVarTuple usage to PEP 695 syntax, "
-            "drop the leading underscore of its type parameters, "
-            "and from Python 3.15 on make the imports of TYPE_CHECKING blocks lazy."
-        ),
+        usage="%(prog)s [OPTIONS] --py MAJOR.MINOR path",
         epilog=textwrap.dedent("""\
             Examples:
                 python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --ignore folder/types.py
