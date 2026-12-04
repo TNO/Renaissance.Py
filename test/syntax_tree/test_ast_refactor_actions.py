@@ -22,6 +22,8 @@ class TestASTRefactorActions:
         factory = mocker.Mock()
         refactor_actions = ASTRefactorActions(proc, factory)
         assert_that(refactor_actions, not_none())
+        # TODO(pjljvandelaar): Wrong test - A constructor never returns None
+        #  https://github.com/TNO/Renaissance.Py/issues/438
 
     def test_replace_expr(self, mocker: MockerFixture) -> None:
         """AI: Verify replace_expr delegates to the processor's find_all method."""

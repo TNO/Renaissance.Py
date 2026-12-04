@@ -21,6 +21,8 @@ class TestPythonExtractor:
         """AI: Verify PythonExtractor can be instantiated."""
         extractor = PythonExtractor()
         assert_that(extractor, not_none())
+        # TODO(pjljvandelaar): Wrong test - A constructor never returns None
+        #  https://github.com/TNO/Renaissance.Py/issues/438
 
     def test_extract_python_file(self) -> None:
         """AI: Verify processing a Python file populates the extractor's codebase and graph."""

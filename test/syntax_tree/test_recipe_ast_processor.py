@@ -34,6 +34,8 @@ class TestRecipeASTProcessor:
         """AI: Verify RecipeASTProcessor can be constructed from a recipe, iterable provider, and path."""
         it = RecipeASTProcessor(lambda n: n, lambda: (), "")
         assert_that(it, instance_of(RecipeASTProcessor))
+        # TODO(pjljvandelaar): Wrong test - A constructor always returns an instance of its class
+        #  https://github.com/TNO/Renaissance.Py/issues/438
 
     def test_run(self, mocker: MockerFixture) -> None:
         """AI: Verify run() invokes each recipe_step-decorated method via BatchASTProcessor.repeat."""

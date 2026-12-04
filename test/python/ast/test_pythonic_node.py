@@ -20,6 +20,8 @@ class TestPythonicNode:
         """AI: Verify a PythonRstNode can be created from a bare ast.Pass node."""
         it = PythonRstNode(ast.Pass())
         assert_that(it, not_none())
+        # TODO(pjljvandelaar): Wrong test - A constructor never returns None
+        #  https://github.com/TNO/Renaissance.Py/issues/438
 
     def test_it_has_elements(self) -> None:
         """AI: Verify indexing a PythonRstNode returns the same element as its children property."""
