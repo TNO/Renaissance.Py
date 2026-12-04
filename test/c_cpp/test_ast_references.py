@@ -9,7 +9,7 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, contains_exactly, contains_string, greater_than, has_length, instance_of, is_, is_in
+from hamcrest import assert_that, contains_exactly, contains_string, greater_than, has_length, instance_of, is_, is_in, same_instance
 from more_itertools.more import first
 
 from renaissance.integrations.clang import ClangASTNode
@@ -72,7 +72,7 @@ class TestASTReference:
         assert_that(refs, has_length(is_(1)))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind is SemanticKind.FUNCTION, is_(True))
+        assert_that(ref_node.semantic_kind, is_(same_instance(SemanticKind.FUNCTION)))
         assert_that(ref_node.name, is_("f"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
@@ -168,7 +168,7 @@ class TestASTReference:
         assert_that(refs, has_length(is_(1)))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
+        assert_that(ref_node.semantic_kind, is_(same_instance(SemanticKind.CLASS)))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
         name = referenced_by[0].node.children[0].name if len(referenced_by[0].node.children) else referenced_by[0].node.name
