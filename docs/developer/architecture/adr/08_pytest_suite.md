@@ -138,7 +138,7 @@ pytest-bdd is chosen over Behave and Robot Framework (see [Alternatives consider
 
 ```python
 import pytest
-from hamcrest import assert_that, is_, contains_inanyorder
+from hamcrest import assert_that, contains_inanyorder, empty, is_, is_not
 
 
 @pytest.fixture
@@ -150,7 +150,7 @@ class TestMatcherPlaceholder:
     def test_placeholder_matches_highest_ast_node(self, sut):
         pattern = pattern_factory("$x;", SyntacticKind.STATEMENT)
         result = sut.find(parse("a = f(1, 2+3);"), pattern)
-        assert_that(result, is_(non_empty()))
+        assert_that(result, is_not(empty()))
 
     @pytest.mark.parametrize(
         "source,expected",

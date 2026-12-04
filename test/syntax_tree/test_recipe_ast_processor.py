@@ -33,7 +33,7 @@ class TestRecipeASTProcessor:
     def test_receipe_proc(self) -> None:
         """AI: Verify RecipeASTProcessor can be constructed from a recipe, iterable provider, and path."""
         it = RecipeASTProcessor(lambda n: n, lambda: (), "")
-        assert_that(it, is_(instance_of(RecipeASTProcessor)))
+        assert_that(it, instance_of(RecipeASTProcessor))
 
     def test_run(self, mocker: MockerFixture) -> None:
         """AI: Verify run() invokes each recipe_step-decorated method via BatchASTProcessor.repeat."""

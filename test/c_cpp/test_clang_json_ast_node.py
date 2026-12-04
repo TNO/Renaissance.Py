@@ -22,7 +22,7 @@ class TestClangJsonAstNode:
     def test_load_from_text(self) -> None:
         """AI: Verify load_from_text returns a ClangJsonASTNode instance for simple source text."""
         node = ClangJsonASTNode.load_from_text("int main(){return 0;}", "hello.c", [], Path())
-        assert_that(node, is_(instance_of(ClangJsonASTNode)))
+        assert_that(node, instance_of(ClangJsonASTNode))
 
     def test_name_in_props(self) -> None:
         """AI: Verify a declaration reference node's name is exposed in its properties dict."""

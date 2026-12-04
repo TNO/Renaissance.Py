@@ -325,5 +325,5 @@ class TestPythonRefactoring:
 
         subject.replace("x = 3", subject.body[0], include_whitespace=False, include_comments=False)
 
-        assert_that(cast("PythonFactory", subject.factory).clazz, is_(same_instance(node_class)))
+        assert_that(cast("PythonFactory", subject.factory).clazz, same_instance(node_class))
         assert_that(subject.apply_to_string(), is_("x = 3\ny = 2\n"))
