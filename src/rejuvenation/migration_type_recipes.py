@@ -597,7 +597,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=_parse_py_version,
         required=True,
         metavar="MAJOR.MINOR",
-        help=("Minimum Python version the target project supports is 3.12."),
+        help="Minimum Python version the target project supports (3.12 or later).",
     )
     parser.add_argument("--report", type=Path, metavar="PATH", help="Write the full Markdown report to this file.")
     rule_selection = parser.add_argument_group("rule selection")
