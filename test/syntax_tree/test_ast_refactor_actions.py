@@ -6,7 +6,7 @@
 
 """Tests for the ASTRefactorActions helper."""
 
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, is_, not_none
 lazy from pytest_mock import MockerFixture
 
 from renaissance.syntax_tree import ASTRefactorActions
@@ -21,7 +21,7 @@ class TestASTRefactorActions:
         proc = mocker.Mock()
         factory = mocker.Mock()
         refactor_actions = ASTRefactorActions(proc, factory)
-        assert_that(refactor_actions, not is_(None))
+        assert_that(refactor_actions, not_none())
 
     def test_replace_expr(self, mocker: MockerFixture) -> None:
         """AI: Verify replace_expr delegates to the processor's find_all method."""

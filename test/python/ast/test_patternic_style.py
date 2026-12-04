@@ -7,7 +7,7 @@
 """Tests for the Pythonic-style (RST) AST pattern matching."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_, is_in, is_not
+from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_, is_in, is_not, none
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -100,7 +100,7 @@ class TestPythonicStyle:
         """AI: Verify a plain assignment exposes its name, no type, operator, and value."""
         it = PythonRstNode.load_from_text('name = "value"').body[-1]
         assert_that(it.name, is_("name"))
-        assert_that(it.type, is_(None))
+        assert_that(it.type, none())
         assert_that(it.operator, is_("="))
         assert_that(it.value, is_("value"))
 
@@ -108,7 +108,7 @@ class TestPythonicStyle:
         """AI: Verify an augmented assignment exposes its name, no type, operator, and numeric value."""
         it = PythonRstNode.load_from_text("name += 5").body[-1]
         assert_that(it.name, is_("name"))
-        assert_that(it.type, is_(None))
+        assert_that(it.type, none())
         assert_that(it.operator, is_("+="))
         assert_that(it.value, is_(5))
 

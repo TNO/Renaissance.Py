@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from hamcrest import assert_that, calling, contains_inanyorder, empty, equal_to, is_, raises
+from hamcrest import assert_that, calling, contains_inanyorder, empty, equal_to, is_, none, raises
 lazy from pytest_mock import MockerFixture
 
 from renaissance.project.project_scanner import (
@@ -209,7 +209,7 @@ class TestPythonScanner:
     def test_default_package_dirs(self) -> None:
         """Assert PythonScanner defaults package_dirs to None."""
         scanner = PythonScanner()
-        assert_that(scanner.package_dirs, is_(None))
+        assert_that(scanner.package_dirs, none())
 
     def test_default_root_dir(self) -> None:
         """AI: Assert PythonScanner defaults root_dir to "."."""
