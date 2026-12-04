@@ -1,9 +1,9 @@
 {
   "pyright": {
-    "reportArgumentType": 165,
+    "reportArgumentType": 164,
     "reportAssignmentType": 2,
     "reportAttributeAccessIssue": 251,
-    "reportCallIssue": 26,
+    "reportCallIssue": 25,
     "reportDeprecated": 1,
     "reportFunctionMemberAccess": 1,
     "reportGeneralTypeIssues": 24,
@@ -48,7 +48,7 @@
     "C901": 9,
     "EM101": 4,
     "EM102": 5,
-    "ERA001": 174,
+    "ERA001": 54,
     "FBT001": 58,
     "FBT002": 38,
     "FBT003": 37,
