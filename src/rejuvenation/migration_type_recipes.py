@@ -11,7 +11,7 @@ PrivateTypeParameterCheck, TypeCheckingToLazy from Python 3.15 on, and ruff. Rep
 which need manual review.
 
 Example:
-    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py
+    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py,tests
 
 """
 
@@ -20,6 +20,7 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 lazy from collections.abc import Sequence
 
@@ -95,11 +96,25 @@ class KindCount:
 
 
 @dataclass(frozen=True)
+class ExcludedPath:
+    """An --exclude path as given, and the absolute paths of the Python files it stands for."""
+
+    path: Path
+    files: frozenset[Path]
+    is_directory: bool
+
+
+@dataclass(frozen=True)
 class Selection:
-    """The rules to run, and the files left untouched, whose type parameters are never copied into their importers."""
+    """The rules to run, and the paths left untouched, whose type parameters are never copied into their importers."""
 
     rules: frozenset[Rule] = _ALL_RULES
-    excluded_files: frozenset[Path] = frozenset()
+    excluded: tuple[ExcludedPath, ...] = ()
+
+    @cached_property
+    def excluded_files(self) -> frozenset[Path]:
+        """Return the absolute paths of every file the excluded paths stand for."""
+        return frozenset(file for excluded in self.excluded for file in excluded.files)
 
 
 _DEFAULT_SELECTION = Selection()
@@ -524,6 +539,19 @@ def _needs_review_groups(reports: Sequence[FileReport], project_root: Path) -> l
     return groups
 
 
+def _excluded_lines(excluded: Sequence[ExcludedPath], file_count: int) -> list[str]:
+    """Return the EXCLUDED section: a heading with the number of paths and files, then each path as given, sorted.
+
+    A directory is followed by the number of files it stands for.
+    """
+    path_count = f"{len(excluded)} path" if len(excluded) == 1 else f"{len(excluded)} paths"
+    lines = ["", _heading(f"EXCLUDED ({path_count}, {_files(file_count)})")]
+    for entry in sorted(excluded, key=lambda entry: entry.path):
+        file_note = f" ({_files(len(entry.files))})" if entry.is_directory else ""
+        lines.append(f"  {_code(entry.path)}{file_note}")
+    return lines
+
+
 def _format_report(
     reports: list[FileReport],
     *,
@@ -536,7 +564,7 @@ def _format_report(
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
     its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
     files (nothing to change or review) are only counted, not listed, so the report shows what needs
-    attention. The EXCLUDED FILES section is only included when selection.excluded_files is not empty,
+    attention. The EXCLUDED section is only included when selection.excluded is not empty,
     and the Ignored column when it is not empty or the localize rule is not selected. The COMMIT MESSAGE section,
     with commit_summary in a code block, is only included when commit_summary is not None.
     """
@@ -552,10 +580,9 @@ def _format_report(
             f"manual review, {clean_count} clean, {len(errors)} errors"
         ),
     ]
-    if selection.excluded_files:
-        lines.extend(["", _heading(f"EXCLUDED FILES ({len(selection.excluded_files)})")])
-        lines.extend(f"  {_code(excluded.relative_to(project_root))}" for excluded in sorted(selection.excluded_files))
-    show_ignored = bool(selection.excluded_files) or Rule.LOCALIZE not in selection.rules
+    if selection.excluded:
+        lines.extend(_excluded_lines(selection.excluded, len(selection.excluded_files)))
+    show_ignored = bool(selection.excluded) or Rule.LOCALIZE not in selection.rules
     lines.extend(_summary_tables(reports, show_ignored=show_ignored))
     lines.extend(["", _heading(f"MODIFIED ({len(modified)})")])
     lines.extend(_join_with_blank_lines([_modified_entry(report, project_root) for report in modified]))
@@ -585,7 +612,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
                 *(f"    {rule:<15} {_RULE_DESCRIPTIONS[rule]}" for rule in Rule),
                 "",
                 "Examples:",
-                "    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py",
+                "    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py,tests",
                 "    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --select pep695,orphans",
             ],
         ),
@@ -622,10 +649,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="extend",
         type=_parse_paths,
         default=[],
-        metavar="FILE",
+        metavar="PATH",
         help=(
-            "Comma-separated list of files, relative to the scanned directory, that are left untouched; their type "
-            "parameters are not copied into the files importing them, which keep those imports."
+            "Comma-separated list of files and directories, relative to the scanned directory, that are left untouched; "
+            "their type parameters are not copied into the files importing them, which keep those imports."
         ),
     )
     return parser
@@ -650,17 +677,22 @@ def _selected_rules(parser: argparse.ArgumentParser, args: argparse.Namespace) -
 
 
 def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, project_root: Path, rules: frozenset[Rule]) -> Selection:
-    """Build the Selection from rules and --exclude, the latter resolved against project_root.
+    """Build the Selection from rules and --exclude, whose paths are resolved against project_root.
 
-    Calls parser.error, which exits with code 2, if an --exclude file does not exist.
+    A directory stands for every Python file under it. Calls parser.error, which exits with code 2, if an --exclude
+    path is neither a file nor a directory.
     """
-    for excluded in args.exclude:
-        if not (project_root / excluded).is_file():
-            parser.error(f"--exclude: file does not exist: {excluded}")
-    return Selection(
-        rules=rules,
-        excluded_files=frozenset((project_root / excluded).resolve() for excluded in args.exclude),
-    )
+    excluded: list[ExcludedPath] = []
+    for given in args.exclude:
+        full = project_root / given
+        if full.is_file():
+            files = frozenset({full.resolve()})
+        elif full.is_dir():
+            files = frozenset(path.resolve() for path in resolve_target_files(full))
+        else:
+            parser.error(f"--exclude: path does not exist: {given}")
+        excluded.append(ExcludedPath(path=given, files=files, is_directory=full.is_dir()))
+    return Selection(rules=rules, excluded=tuple(excluded))
 
 
 def _check_paths(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
