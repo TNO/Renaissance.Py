@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-from hamcrest import assert_that, empty, is_not
+from hamcrest import assert_that, empty, is_not, not_none
 
 import targets
 from renaissance.integrations.python.ast.extractor import PythonExtractor
@@ -20,7 +20,7 @@ class TestPythonExtractor:
     def test_extractor(self) -> None:
         """AI: Verify PythonExtractor can be instantiated."""
         extractor = PythonExtractor()
-        assert_that(extractor, is_not(None))
+        assert_that(extractor, not_none())
 
     def test_extract_python_file(self) -> None:
         """AI: Verify processing a Python file populates the extractor's codebase and graph."""

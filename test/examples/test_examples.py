@@ -13,7 +13,7 @@ from hamcrest import (
     assert_that,
     contains_string,
     is_,
-    is_not,
+    not_none,
 )
 
 from c_cpp.factories import Factories
@@ -43,7 +43,7 @@ class TestRefactorWithNestedCompositions:
     def test_refactor_with_nested_compositions(self) -> None:
         """AI: Verify the nested-compositions refactor example produces the expected rewritten C source."""
         result = refactor_with_nested_compositions(["", ""])
-        assert_that(result, is_not(None))
+        assert_that(result, not_none())
         expected_result_nested = """\
 void f1(int a, int b, int c);
 void f2(int a, int c);

@@ -10,7 +10,7 @@ import ast
 import textwrap
 
 import pytest
-from hamcrest import assert_that, empty, greater_than, has_length, is_, is_not
+from hamcrest import assert_that, empty, greater_than, has_length, is_, is_not, not_none
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -339,7 +339,7 @@ class TestPythonMatcher:
 
         """)
         atu = self.factory.create_from_text(example_code)
-        assert_that(atu, is_not(None))
+        assert_that(atu, not_none())
 
     def test_find_pattern_four_depth(self) -> None:
         """AI: Verify a keyword-argument call pattern matches occurrences nested 4 levels deep inside a class method."""

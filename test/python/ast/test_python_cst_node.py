@@ -17,7 +17,7 @@ from hamcrest import (
     has_properties,
     has_property,
     is_,
-    is_not,
+    not_none,
 )
 from libcst import ParserSyntaxError
 
@@ -94,12 +94,12 @@ class TestPythonCstNode:
     def test_load_file_with_ignored_types(self) -> None:
         """AI: Verify loading source with a '# type: ignore' comment still produces a valid translation unit."""
         atu = PythonCstNode.load_from_text("x = 1 # type: ignore", "bogus.py")
-        assert_that(atu.translation_unit, is_not(None))
+        assert_that(atu.translation_unit, not_none())
 
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces a valid node."""
         atu = PythonCstNode.load(Path(targets.__file__).parent / "demo.py")
-        assert_that(atu, is_not(None))
+        assert_that(atu, not_none())
 
     @pytest.mark.parametrize(
         "source",
