@@ -53,7 +53,7 @@ class TestFindDescendantMatch:
         inner_pattern = pattern_factory.create_expression(self.inner_text, self.extra_declarations_inner_text)
         results = find_descendant_match(code_pattern, outer_pattern, inner_pattern)
 
-        assert_that(results, has_length(3), f"length of results = {len(results)}")
+        assert_that(results, has_length(3))
 
     def test_descendant_search_with_json(self) -> None:
         """AI: Verify find_descendant_match locates nested call expressions inside outer if-statements using Clang JSON."""
@@ -64,7 +64,7 @@ class TestFindDescendantMatch:
         inner_pattern = pattern_factory.create_expression(self.inner_text, self.extra_declarations_inner_text)
         results = find_descendant_match(code_pattern, outer_pattern, inner_pattern)
 
-        assert_that(results, has_length(3), f"length of results = {len(results)}")
+        assert_that(results, has_length(3))
 
 
 class TestBasic:
@@ -100,7 +100,7 @@ class TestBasic:
         code_pattern = factory.create_from_text(self.code_text, "text.c")  # file extension consistent with C Pattern Factory
         snippet_pattern = pattern_factory.create_expression(snippet, extra_declarations)
         results = match_pattern(code_pattern.children, [snippet_pattern])
-        assert_that(results, has_length(1), f"length of results = {len(results)}")
+        assert_that(results, has_length(1))
 
     @pytest.mark.parametrize(("_", "factory"), Factories.factories)
     def test_is_match_assignment_expression(self, _: str, factory: ASTFactory) -> None:
