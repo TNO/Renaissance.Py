@@ -76,4 +76,4 @@ class TestPythonLstNode:
         child = LSTNode("stmt", {"name": "a"}, "a;")
         nodes = {parent}
         parent.add_child(child)
-        assert_that(parent in nodes, is_(True))
+        assert_that(parent, is_in(nodes))

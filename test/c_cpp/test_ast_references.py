@@ -100,7 +100,7 @@ class TestASTReference:
         assert_that(refs, has_length(is_(1)))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind in {SemanticKind.PARAMETER, SemanticKind.DECLARATION}, is_(True))
+        assert_that(ref_node.semantic_kind, is_in({SemanticKind.PARAMETER, SemanticKind.DECLARATION}))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
         assert_that(using.text in [r.node.text for r in referenced_by])

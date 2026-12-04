@@ -28,7 +28,7 @@ class TestPythonExtractor:
         extractor.process(Path(targets.__file__).parent / "demo.py")
 
         assert_that(extractor.codebase, is_not(empty()))
-        assert_that(extractor.graph, is_not(None))
+        assert_that(extractor.graph, not_none())
         assert_that(extractor.graph.nodes, is_not(empty()))
         assert_that(extractor.graph.edges, is_not(empty()))
 
