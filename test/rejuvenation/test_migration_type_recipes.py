@@ -49,6 +49,8 @@ UNSAFE_TYPEVAR_SOURCE = textwrap.dedent("""\
         return x
     """)
 
+_NO_RUFF = ("--ignore", "ruff-imports,ruff-format")
+
 
 def _report_of(tmp_path: Path, *args: str) -> str:
     """Run main() with args and --report, and return the Markdown report it wrote."""
@@ -89,21 +91,39 @@ class TestRuffCleanup:
     """main(): the final ruff pass cleans up the imports and type parameter names of the modified files."""
 
     @pytest.mark.parametrize(
-        ("extra_args", "import_matcher"),
+        ("extra_args", "import_matcher", "layout_matcher"),
         [
-            pytest.param([], not_(contains_string("TypeVar")), id="default-drops-import"),
-            pytest.param(["--no-ruff"], contains_string("from typing import TypeVar"), id="no-ruff-keeps-import"),
+            pytest.param([], not_(contains_string("TypeVar")), contains_string("[1, 2]"), id="default-cleans-and-formats"),
+            pytest.param(
+                ["--ignore", "ruff-imports"],
+                contains_string("from typing import TypeVar"),
+                contains_string("[1, 2]"),
+                id="ignore-ruff-imports-keeps-import",
+            ),
+            pytest.param(
+                ["--ignore", "ruff-format"],
+                not_(contains_string("TypeVar")),
+                contains_string("[1,2]"),
+                id="ignore-ruff-format-keeps-layout",
+            ),
+            pytest.param(
+                list(_NO_RUFF),
+                contains_string("from typing import TypeVar"),
+                contains_string("[1,2]"),
+                id="ignore-both-keeps-import-and-layout",
+            ),
         ],
     )
-    def test_unused_typevar_import_cleanup(
+    def test_unused_typevar_import_cleanup_and_format(
         self,
         tmp_path: Path,
         extra_args: list[str],
         import_matcher: Matcher[str],
+        layout_matcher: Matcher[str],
     ) -> None:
-        """The redundant TypeVar import is dropped unless --no-ruff; conversion runs either way."""
+        """ruff-imports drops the redundant TypeVar import and ruff-format formats the file; conversion runs either way."""
         target = tmp_path / "mod.py"
-        target.write_text(LEGACY_TYPEVAR_SOURCE)
+        target.write_text(LEGACY_TYPEVAR_SOURCE + "\n\nNUMBERS = [1,2]\n")
 
         exit_code = migration.main([str(target), "--py", "3.12", *extra_args])
 
@@ -111,6 +131,7 @@ class TestRuffCleanup:
         written = target.read_text()
         assert_that(written, contains_string("def identity[T]"))
         assert_that(written, import_matcher)
+        assert_that(written, layout_matcher)
 
     @pytest.mark.parametrize(
         ("source", "signature"),
@@ -211,7 +232,7 @@ class TestConsoleReportNeedsReviewSection:
                 """),
         )
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         assert_that(output.count("**Exported via `__all__`**"), equal_to(1))
         for line in ["  `one.py`: `T`\n", "  `three.py`: `A`, `B`\n", "  `two.py`: `U`\n"]:
@@ -237,7 +258,7 @@ class TestConsoleReportNeedsReviewSection:
                 """),
         )
 
-        output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
 
         modified, needs_review = output.split("**NEEDS MANUAL REVIEW (")
         assert_that(output, contains_string("1 modified, 1 need manual review"))
@@ -268,7 +289,7 @@ class TestConsoleReportModifiedSection:
                 """),
         )
 
-        output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
 
         assert_that(output, contains_string("    `T`: converted to PEP 695 in functions\n"))
         assert_that(output, not_(contains_string("    `T`: unused declaration removed")))
@@ -306,7 +327,7 @@ class TestPrivateTypeParameterRename:
         target = tmp_path / "mod.py"
         target.write_text(source)
 
-        output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
 
         assert_that(target.read_text(), contains_string(signature))
         assert_that(output, contains_string(report_line))
@@ -337,7 +358,7 @@ class TestPrivateTypeParameterRename:
         target = tmp_path / "mod.py"
         target.write_text(source)
 
-        output = _report_of(tmp_path, str(target), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
 
         message = UNSAFE_RULES[reason].message
         assert_that(target.read_text(), equal_to(source))
@@ -385,7 +406,7 @@ class TestSummaryTables:
         )
         (tmp_path / "broken.py").write_text("def broken(:\n")
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         assert_that(
             _table_rows(output, "Kind"),
@@ -439,6 +460,16 @@ class TestCommitSummary:
                 "- converted to PEP 695 in functions: T01, T02, T03, T04, T05, T06, T07, T08, T09, T10 and 2 more",
                 id="long-list-is-capped",
             ),
+            pytest.param(
+                {"a.py": "def identity[_T](x: _T) -> _T:\n    return x\n"},
+                "Modernize 1 file (Python 3.12+).\n\n- leading underscore removed: _T",
+                id="renamed-only",
+            ),
+            pytest.param(
+                {"a.py": _DEAD_TYPEVAR_SOURCE},
+                "Modernize 1 file (Python 3.12+).\n\n- unused declaration removed: T_FreqStr",
+                id="removed-only",
+            ),
         ],
     )
     def test_lists_what_changed_per_action_and_what_is_left_for_review(
@@ -448,14 +479,17 @@ class TestCommitSummary:
         files: dict[str, str],
         expected: str,
     ) -> None:
-        """Names are grouped by what was done to them, with the files they were fixed in; leftover review is summarised by reason."""
+        """Names are grouped by what was done to them, with the files they were fixed in; leftover review is summarised by reason.
+
+        The subject names PEP 695 only when a function was converted.
+        """
         for name, source in files.items():
             (tmp_path / name).write_text(source)
 
-        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         output = capsys.readouterr().out
-        summary = output[output.index(_COMMIT_SUBJECT) :].strip()
+        summary = output[output.index(expected.splitlines()[0]) :].strip()
         assert_that(summary, equal_to(expected))
         assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{expected}\n```"))
 
@@ -463,7 +497,7 @@ class TestCommitSummary:
         """A run that changes nothing prints no commit message and the report has no commit message section."""
         (tmp_path / "a.py").write_text("x = 1\n")
 
-        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         assert_that(capsys.readouterr().out, not_(contains_string(_COMMIT_SUBJECT)))
         assert_that(report, not_(contains_string("COMMIT MESSAGE")))
@@ -494,7 +528,7 @@ class TestManualReviewLine:
         for path in paths:
             path.write_text(_DEFAULT_TYPEVAR_SOURCE)
 
-        migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
+        migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
 
         output = capsys.readouterr().out
         message = UNSAFE_RULES[UnsafeReason.PEP696_VERSION_GATE].message
@@ -510,7 +544,7 @@ class TestReportOutput:
         """Without --report, the output has no report sections and no report file is created."""
         (tmp_path / "mod.py").write_text(UNSAFE_TYPEVAR_SOURCE)
 
-        migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
+        migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
 
         assert_that(capsys.readouterr().out, not_(contains_string("NEEDS MANUAL REVIEW")))
         assert_that(list(tmp_path.glob("*.md")), equal_to([]))
@@ -533,32 +567,32 @@ class TestReportOutput:
         target.write_text(LEGACY_TYPEVAR_SOURCE)
 
         with pytest.raises(SystemExit) as excinfo:
-            migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(tmp_path / report_path)])
+            migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(tmp_path / report_path)])
 
         assert_that(excinfo.value.code, equal_to(2))
         assert_that(capsys.readouterr().err, contains_string(f"--report: directory does not exist: {(tmp_path / report_path).parent}"))
         assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
 
-class TestIgnore:
-    """main(): --ignore leaves a shared declaration file and the imports of its names untouched, and reports them."""
+class TestExclude:
+    """main(): --exclude leaves a shared declaration file and the imports of its names untouched, and reports them."""
 
-    def test_ignored_file_and_its_importer_are_left_untouched_and_the_report_lists_it(
+    def test_excluded_file_and_its_importer_are_left_untouched_and_the_report_lists_it(
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """Neither file changes, the ignored one is listed but not checked, and its name counts as reported and ignored."""
+        """Neither file changes, the excluded one is listed but not checked, and its name counts as reported and ignored."""
         shared_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
         user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
         (tmp_path / "shared.py").write_text(shared_source)
         (tmp_path / "user.py").write_text(user_source)
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff", "--ignore", "shared.py")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", "shared.py")
 
         assert_that((tmp_path / "shared.py").read_text(), equal_to(shared_source))
         assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
-        assert_that(output, contains_string("**IGNORED FILES (1)**\n  `shared.py`\n"))
+        assert_that(output, contains_string("**EXCLUDED FILES (1)**\n  `shared.py`\n"))
         assert_that(capsys.readouterr().out, not_(contains_string("shared.py checked")))
         assert_that(
             _table_rows(output, "Kind"),
@@ -566,19 +600,19 @@ class TestIgnore:
         )
 
 
-class TestNoLocalization:
-    """main(): --no-localization keeps every project import of a type parameter and reports the names left."""
+class TestIgnoreLocalize:
+    """main(): --ignore localize keeps every project import of a type parameter and reports the names left."""
 
     def test_importer_is_left_untouched_and_the_report_counts_the_name_as_ignored(self, tmp_path: Path) -> None:
-        """The importer is unchanged, no file is listed as ignored, and the imported name counts as reported and ignored."""
+        """The importer is unchanged, no file is listed as excluded, and the imported name counts as reported and ignored."""
         (tmp_path / "shared.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n')
         user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
         (tmp_path / "user.py").write_text(user_source)
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff", "--no-localization")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--ignore", "localize")
 
         assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
-        assert_that(output, not_(contains_string("IGNORED FILES")))
+        assert_that(output, not_(contains_string("EXCLUDED FILES")))
         assert_that(_table_rows(output, "Kind")[0], equal_to(["TypeVar", "2", "0", "1", "1"]))
 
 
@@ -636,7 +670,7 @@ class TestMainBatchErrorIsolation:
             cst.parse_module(broken_source)
         first, *rest = f"ParserSyntaxError: {excinfo.value}".splitlines()
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--no-ruff")
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         block = "\n".join(f"  {line}" if line else "" for line in ["```text", *rest, "```"])
         assert_that(output, contains_string(f"**ERRORS (1)**\n  `broken.py`: {first}\n\n{block}"))
@@ -661,7 +695,7 @@ class TestMainFileEncoding:
         target = tmp_path / "mod.py"
         target.write_bytes(codecs.BOM_UTF8 + source.encode("utf-8"))
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
+        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
 
         assert_that(exit_code, equal_to(0))
         written = target.read_bytes()
@@ -686,7 +720,7 @@ class TestMainFileEncoding:
 
         report = tmp_path / "report.md"
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(report)])
+        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
 
         assert_that(exit_code, equal_to(3))
         assert_that(report.read_text(), contains_string("**ERRORS (1)**\n  `undecodable.py`"))
@@ -763,7 +797,7 @@ class TestMainProjectWideImportSafety:
             (tmp_path / relative).write_text(source)
         report = tmp_path / "report.md"
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff", "--report", str(report)])
+        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
 
         assert_that(exit_code, equal_to(0))
         report_text = report.read_text()
@@ -789,7 +823,7 @@ class TestMainProjectWideImportSafety:
         base_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
         (package / "base.py").write_text(base_source)
 
-        migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
+        migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
 
         assert_that((package / "__init__.py").read_text(), equal_to(init_source))
         base_text = (package / "base.py").read_text()
@@ -805,7 +839,7 @@ class TestMainProjectWideImportSafety:
         client_source = "lazy from shapes import T\n"
         (tmp_path / "client.py").write_text(client_source)
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.15", "--no-ruff"])
+        exit_code = migration.main([str(tmp_path), "--py", "3.15", *_NO_RUFF])
 
         assert_that(exit_code, equal_to(0))
         assert_that((tmp_path / "shapes.py").read_text(), contains_string("def identity[T](x: T) -> T:"))
@@ -838,7 +872,7 @@ class TestMainProjectWideImportSafety:
         consumer_source = f"{import_line}\n\n\ndef use(x: T) -> T:\n    return x\n"
         consumer.write_text(consumer_source)
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.12", "--no-ruff"])
+        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
 
         assert_that(exit_code, equal_to(0))
         assert_that(origin.read_text(), contains_string('T = TypeVar("T")'))
@@ -859,7 +893,7 @@ class TestMainProjectWideImportSafety:
         (pkg / "client.py").write_text(client_source)
         monkeypatch.chdir(tmp_path)
 
-        exit_code = migration.main([target_arg, "--py", "3.12", "--no-ruff"])
+        exit_code = migration.main([target_arg, "--py", "3.12", *_NO_RUFF])
 
         assert_that(exit_code, equal_to(0))
         typing_mod_text = (pkg / "typing_mod.py").read_text()
@@ -979,7 +1013,7 @@ class TestLazyImports:
         target = tmp_path / "mod.py"
         target.write_text(source)
 
-        report = _report_of(tmp_path, str(target), "--py", "3.15", "--no-ruff")
+        report = _report_of(tmp_path, str(target), "--py", "3.15", *_NO_RUFF)
 
         assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
         assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
@@ -992,7 +1026,7 @@ class TestLazyImports:
         client.write_text("from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shapes import T\n")
 
         for _ in range(2):
-            migration.main([str(tmp_path), "--py", "3.15", "--no-ruff"])
+            migration.main([str(tmp_path), "--py", "3.15", *_NO_RUFF])
 
             assert_that(client.read_text(), contains_string("\nlazy from shapes import T\n"))
             with _importable(tmp_path):
@@ -1016,17 +1050,91 @@ class TestLazyImports:
         mocker.patch.object(TypeCheckingToLazy, "run", run_unless_bad)
         report = tmp_path / "report.md"
 
-        exit_code = migration.main([str(tmp_path), "--py", "3.15", "--no-ruff", "--report", str(report)])
+        exit_code = migration.main([str(tmp_path), "--py", "3.15", *_NO_RUFF, "--report", str(report)])
 
         assert_that(exit_code, equal_to(3))
         assert_that(report.read_text(), contains_string("**ERRORS (1)**\n  `bad.py`: ValueError: cannot rewrite"))
         assert_that(good.read_text(), contains_string("lazy from pathlib import Path\n"))
 
-    def test_ignored_file_keeps_its_block(self, tmp_path: Path) -> None:
-        """A file given to --ignore is left untouched."""
+    def test_excluded_file_keeps_its_block(self, tmp_path: Path) -> None:
+        """A file given to --exclude is left untouched."""
         target = tmp_path / "mod.py"
         target.write_text(_TYPE_CHECKING_SOURCE)
 
-        migration.main([str(tmp_path), "--py", "3.15", "--no-ruff", "--ignore", "mod.py"])
+        migration.main([str(tmp_path), "--py", "3.15", *_NO_RUFF, "--exclude", "mod.py"])
 
         assert_that(target.read_text(), equal_to(_TYPE_CHECKING_SOURCE))
+
+
+_ONE_CHANGE_PER_RULE_SOURCE = textwrap.dedent("""\
+    from typing import TYPE_CHECKING, TypeVar
+
+    if TYPE_CHECKING:
+        from pathlib import Path
+
+    T = TypeVar("T")
+    Unused = TypeVar("Unused")
+
+
+    def identity(x: T) -> T:
+        return x
+
+
+    def first[_K](items: list[_K]) -> _K:
+        return items[0]
+
+
+    def parent(path: Path) -> Path:
+        return path.parent
+    """)
+
+_UNCHANGED_AND_CHANGED_PER_RULE = {
+    "pep695": (contains_string("def identity(x: T) -> T:"), contains_string("def identity[T](x: T) -> T:")),
+    "orphans": (contains_string('Unused = TypeVar("Unused")'), not_(contains_string("Unused"))),
+    "private-names": (contains_string("def first[_K](items: list[_K]) -> _K:"), contains_string("def first[K](items: list[K]) -> K:")),
+    "lazy-imports": (contains_string("if TYPE_CHECKING:"), contains_string("lazy from pathlib import Path")),
+}
+
+
+class TestRuleSelection:
+    """main(): --select and --ignore choose the rules that run."""
+
+    @pytest.mark.parametrize("rule", [pytest.param(rule, id=rule) for rule in _UNCHANGED_AND_CHANGED_PER_RULE])
+    def test_selected_rule_is_the_only_one_that_changes_the_file(self, tmp_path: Path, rule: str) -> None:
+        """Every rule has work in the file; only the selected one does it, and the ruff rules are not run."""
+        target = tmp_path / "mod.py"
+        target.write_text(_ONE_CHANGE_PER_RULE_SOURCE)
+
+        exit_code = migration.main([str(target), "--py", "3.15", "--select", rule])
+
+        assert_that(exit_code, equal_to(0))
+        written = target.read_text()
+        for other, (unchanged, changed) in _UNCHANGED_AND_CHANGED_PER_RULE.items():
+            assert_that(written, changed if other == rule else unchanged)
+
+    @pytest.mark.parametrize(
+        ("rule_args", "expected_error"),
+        [
+            pytest.param(["--select", "pep696"], "unknown rule 'pep696'", id="unknown-rule"),
+            pytest.param(["--ignore", "pep696"], "unknown rule 'pep696'", id="unknown-ignored-rule"),
+            pytest.param(["--select", "localize"], "localize requires pep695", id="localize-without-pep695"),
+            pytest.param(["--select", "lazy-imports"], "lazy-imports requires --py 3.15 or higher", id="lazy-imports-below-3.15"),
+        ],
+    )
+    def test_impossible_selection_is_a_usage_error_and_changes_nothing(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        rule_args: list[str],
+        expected_error: str,
+    ) -> None:
+        """A rule that does not exist or cannot run as selected exits with code 2, saying why, before any file changes."""
+        target = tmp_path / "mod.py"
+        target.write_text(_ONE_CHANGE_PER_RULE_SOURCE)
+
+        with pytest.raises(SystemExit) as excinfo:
+            migration.main([str(target), "--py", "3.12", *rule_args])
+
+        assert_that(excinfo.value.code, equal_to(2))
+        assert_that(capsys.readouterr().err, contains_string(expected_error))
+        assert_that(target.read_text(), equal_to(_ONE_CHANGE_PER_RULE_SOURCE))
