@@ -535,14 +535,7 @@ class TestIndividualCases:
         assert_that(variants[0].exp["$$all"], is_([]))
         assert_that(variants[0].exp["$a"][0].name, is_("a"))
         variants = find_in_list(atu.children[-1].children[-1].children, stmt_nodes, {}, 1)
-        assert_that(variants, 1)
+        assert_that(variants, equal_to(1))
 
-        variants = find_in_list(atu.children[-1].children[-1].children, stmt_nodes, {}, 1)
-
-        # TODO: out commented code can be removed?
-        # assert_that(variants[0].exp['$$all'], has_length(1))
-        # TODO: why are next two expressions there? They are not used!
-        ({"$f": ["two"], "$$all": ["a"], "$a": ["b"]},)
-        ({"$f": ["three"], "$$all": ["a", "b"], "$a": ["c"]},)
         found = match_pattern(atu.children[-1].children[-1].children, stmt_nodes)
         assert_that(found, has_length(3))
