@@ -9,7 +9,7 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, greater_than, has_length, has_string, is_, is_in, same_instance
+from hamcrest import assert_that, greater_than, has_length, has_string, instance_of, is_, is_in, same_instance
 from more_itertools.more import first
 
 from renaissance import syntax_tree
@@ -89,7 +89,7 @@ class TestPythonNode:
             syntax_tree.ASTShower.store_node(temp_dir + "/py0.txt", ast)
 
         func_def = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.FUNCTION and n.name == "f")
-        assert_that(func_def, is_(PythonRstNode))
+        assert_that(func_def, is_(instance_of(PythonRstNode)))
         ast.translation_unit.lazy_create_refers(ast)
         refs = func_def.references
         assert_that(refs, has_length(2))
@@ -115,7 +115,7 @@ class TestPythonNode:
         with tempfile.TemporaryDirectory(delete=True) as temp_dir:
             syntax_tree.ASTShower.store_node(temp_dir + "/py1.txt", ast)
         type_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.NAME and n.name == "z")
-        assert_that(type_node, is_(PythonRstNode))
+        assert_that(type_node, is_(instance_of(PythonRstNode)))
         ast.translation_unit.lazy_create_refers(ast)
         refs = type_node.references
         assert_that(refs, has_length(1))
@@ -136,7 +136,7 @@ class TestPythonNode:
 
         class_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.CLASS and n.name == "A")
 
-        assert_that(class_node, is_(PythonRstNode))
+        assert_that(class_node, is_(instance_of(PythonRstNode)))
         ast.translation_unit.lazy_create_refers(ast)
         refs = class_node.references
         assert_that(refs, has_length(1))
@@ -156,7 +156,7 @@ class TestPythonNode:
 
         param_node = [n for n in traverse(ast) if n.name == "bruno" and n.parser_kind == "arg"]
 
-        assert_that(param_node[0], is_(PythonRstNode))
+        assert_that(param_node[0], is_(instance_of(PythonRstNode)))
         ast.translation_unit.lazy_create_refers(ast)
         refs = param_node[0].references
         assert_that(refs, has_length(1))
@@ -174,7 +174,7 @@ class TestPythonNode:
         with tempfile.TemporaryDirectory(delete=True) as temp_dir:
             syntax_tree.ASTShower.store_node(temp_dir + "/py4.txt", ast)
         call_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.CALL and n.name == "bruno.is_near()")
-        assert_that(call_node, is_(PythonRstNode))
+        assert_that(call_node, is_(instance_of(PythonRstNode)))
         ast.translation_unit.lazy_create_refers(ast)
         refs = call_node.references
         ref = refs[0]

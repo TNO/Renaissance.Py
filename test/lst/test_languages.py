@@ -9,7 +9,7 @@
 import pytest
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
-from hamcrest import assert_that, greater_than, has_length, is_
+from hamcrest import assert_that, greater_than, has_length, instance_of, is_
 lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
@@ -92,6 +92,6 @@ class TestLanguages:
         adapter = TreeSitterAdapter(lang)
         tree = adapter.parse_code(code)
         lst = adapter.to_lst(code, tree)
-        assert_that(lst, is_(LST))
+        assert_that(lst, is_(instance_of(LST)))
         nodes = list(traverse(lst.root))
         assert_that(nodes, has_length(greater_than(0)))
