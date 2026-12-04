@@ -48,23 +48,22 @@ class TestPythonMatcher:
         if_then_elif_statement = self.pattern_factory.create_statement(code_if_then_elif_statement)
         if_then_else_if_statement = self.pattern_factory.create_statement(code_if_then_else_if_statement)
 
-        assert_that(if_then_statement, is_(if_then_statement))
+        assert_that(is_match(if_then_statement, if_then_statement), is_(True))
         assert_that(is_match(if_then_statement, if_then_else_statement), is_(False))
         assert_that(is_match(if_then_statement, if_then_elif_statement), is_(False))
         assert_that(is_match(if_then_statement, if_then_else_if_statement), is_(False))
 
-        assert_that(if_then_else_statement, is_not(if_then_statement))
+        assert_that(is_match(if_then_else_statement, if_then_statement), is_(False))
         assert_that(is_match(if_then_else_statement, if_then_else_statement), is_(True))
         assert_that(is_match(if_then_else_statement, if_then_elif_statement), is_(False))
         assert_that(is_match(if_then_else_statement, if_then_else_if_statement), is_(False))
 
-        assert_that(if_then_elif_statement, is_not(if_then_statement))
+        assert_that(is_match(if_then_elif_statement, if_then_statement), is_(False))
         assert_that(is_match(if_then_elif_statement, if_then_else_statement), is_(False))
         assert_that(is_match(if_then_elif_statement, if_then_elif_statement), is_(True))
         assert_that(is_match(if_then_elif_statement, if_then_else_if_statement), is_(True))
 
-        assert_that(if_then_else_if_statement, is_not(if_then_statement))
-        # assert_that(is_match(if_then_else_if_statement, if_then_statement), is_(False))
+        assert_that(is_match(if_then_else_if_statement, if_then_statement), is_(False))
         assert_that(is_match(if_then_else_if_statement, if_then_else_statement), is_(False))
         assert_that(is_match(if_then_else_if_statement, if_then_elif_statement), is_(True))
         assert_that(is_match(if_then_else_if_statement, if_then_else_if_statement), is_(True))
