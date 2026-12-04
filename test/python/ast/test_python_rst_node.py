@@ -166,7 +166,7 @@ class Parent:
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces no type_ignores."""
         atu = PythonRstNode.load(Path(targets.__file__).parent / "demo.py")
-        assert_that(atu.translation_unit.atu.type_ignores, is_(empty()))
+        assert_that(atu.translation_unit.atu.type_ignores, empty())
 
     @pytest.mark.parametrize(
         "source",

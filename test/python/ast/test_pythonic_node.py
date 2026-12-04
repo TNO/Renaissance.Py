@@ -19,7 +19,7 @@ class TestPythonicNode:
     def test_it_can_be_created(self) -> None:
         """AI: Verify a PythonRstNode can be created from a bare ast.Pass node."""
         it = PythonRstNode(ast.Pass())
-        assert_that(it, is_(not_none()))
+        assert_that(it, not_none())
 
     def test_it_has_elements(self) -> None:
         """AI: Verify indexing a PythonRstNode returns the same element as its children property."""

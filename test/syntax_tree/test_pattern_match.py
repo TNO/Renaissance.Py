@@ -46,7 +46,7 @@ class TestPatternMatch:
         assert_that(found, has_length(1))
         match = found[0]
         assert_that(match["$$empty"], is_(""))
-        assert_that(match.expansions["$$empty"], is_(empty()))
+        assert_that(match.expansions["$$empty"], empty())
         assert_that(match.offset_of("$$empty"), is_(5))
         assert_that(match.length_of("$$empty"), is_(0))
 

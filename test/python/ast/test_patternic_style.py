@@ -164,7 +164,7 @@ class TestPythonicStyle:
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         match_any = self.pattern_factory.create_statement("$stmt")
         result = [node for node in atu if node == match_any]
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
         result = [node for node in atu if is_match(node, match_any, {})]
         assert_that(result, has_length(4))
 

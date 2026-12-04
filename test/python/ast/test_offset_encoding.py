@@ -99,7 +99,7 @@ def test_trailing_statement_ends_after_it_starts(load: Callable[[str], PythonNod
     """AI: Assert the last top-level statement reports a usable span, independently of any encoding concern."""
     trailing = load(ASCII_SOURCE).children[-1]
 
-    assert_that(trailing.end_offset, is_(greater_than(trailing.offset)))
+    assert_that(trailing.end_offset, greater_than(trailing.offset))
 
 
 @pytest.mark.parametrize(

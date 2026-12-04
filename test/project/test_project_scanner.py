@@ -85,7 +85,7 @@ class TestCppScanner:
         scanner = CppScanner(str(compile_commands))
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_default_compile_commands_path(self) -> None:
         """AI: Assert CppScanner defaults compile_commands_path to "compile_commands.json"."""
@@ -134,7 +134,7 @@ class TestJavaScanner:
         scanner = JavaScanner(str(tmp_path))
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_default_root_dir(self) -> None:
         """AI: Assert JavaScanner defaults root_dir to "."."""
@@ -174,7 +174,7 @@ class TestPythonScanner:
         scanner = PythonScanner(str(tmp_path), package_dirs=["nonexistent"])
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_returns_sorted_results(self, tmp_path) -> None:
         """AI: Assert PythonScanner.find_sources returns results in sorted order."""
