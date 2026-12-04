@@ -15,7 +15,7 @@ from typing import cast
 lazy from collections.abc import Callable
 
 import pytest
-from hamcrest import assert_that, greater_than, is_
+from hamcrest import assert_that, equal_to, greater_than
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
@@ -58,7 +58,7 @@ def _assert_first_statement_is_addressable(root: PythonNode) -> None:
     statement = cast("Rewritable", root.children[0])
     expected = statement.text.encode(sys.getfilesystemencoding())
 
-    assert_that(_rewriter_slice(root, statement).strip(), is_(expected.strip()))
+    assert_that(_rewriter_slice(root, statement).strip(), equal_to(expected.strip()))
 
 
 @pytest.mark.parametrize(
@@ -99,7 +99,7 @@ def test_trailing_statement_ends_after_it_starts(load: Callable[[str], PythonNod
     """AI: Assert the last top-level statement reports a usable span, independently of any encoding concern."""
     trailing = load(ASCII_SOURCE).children[-1]
 
-    assert_that(trailing.end_offset, is_(greater_than(trailing.offset)))
+    assert_that(trailing.end_offset, greater_than(trailing.offset))
 
 
 @pytest.mark.parametrize(
@@ -116,4 +116,4 @@ def test_rewrite_preserves_non_ascii_text_outside_the_replaced_node(load: Callab
     rewriter = ASTRewriter(root)
     rewriter.replace("y = g(2)", root.children[-1])
 
-    assert_that(rewriter.apply_to_string(), is_('x = "\u00e9\u00e9\u00e9"\ny = g(2)\n'))
+    assert_that(rewriter.apply_to_string(), equal_to('x = "\u00e9\u00e9\u00e9"\ny = g(2)\n'))

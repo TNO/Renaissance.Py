@@ -9,7 +9,7 @@
 import textwrap
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -65,7 +65,7 @@ class TestRefactorWithRewrite:
         refactoring.commit()
         assert_that(
             refactoring.apply_to_string(),
-            is_("""
+            equal_to("""
         def test_functions(self):
                 # comments to keep
                 test_log_id = DDXA.Object('a')
@@ -86,7 +86,7 @@ class TestRefactorWithRewrite:
         for match in refactoring.find_match([function_call]):
             refactoring.replace("1", match.expansions["$$params"])
         refactoring.commit()
-        assert_that(refactoring.apply_to_string(), is_("def f(a):\n    f(1, 0)"))
+        assert_that(refactoring.apply_to_string(), equal_to("def f(a):\n    f(1, 0)"))
 
     @pytest.mark.skip("empty array can't be detected")
     def test_refactor_replace_multi_placeholder_empty(self, mocker: MockerFixture) -> None:
@@ -99,7 +99,7 @@ class TestRefactorWithRewrite:
         for match in refactoring.find_match([function_call]):
             refactoring.replace("1, ", match.expansions["$$params"])
         refactoring.commit()
-        assert_that(refactoring.apply_to_string(), is_("def f(a):\n    f(1, 0)"))
+        assert_that(refactoring.apply_to_string(), equal_to("def f(a):\n    f(1, 0)"))
 
     # TODO: make test case with a find and replacement pattern
     # find:  "f($$params, 0)"

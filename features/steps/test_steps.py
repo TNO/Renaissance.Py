@@ -9,7 +9,7 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, calling, contains_string, is_not, not_, raises
+from hamcrest import assert_that, calling, contains_string, not_, raises
 from pytest_bdd import given, parsers, then
 
 from renaissance.integrations.python.ast.factory import PythonFactory
@@ -57,7 +57,7 @@ def step_given_ast_no_errors(context) -> None:
     """AI: Assert diagnostics can be checked without raising an exception."""
     assert_that(
         calling(context.atu.translation_unit.check_diagnostics),
-        is_not(raises(Exception)),
+        not_(raises(Exception)),
     )
 
 

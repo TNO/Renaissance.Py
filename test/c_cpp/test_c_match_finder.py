@@ -7,7 +7,7 @@
 """Tests for matching C AST patterns via MatchFinder."""
 
 import pytest
-from hamcrest import assert_that, greater_than_or_equal_to, has_length, is_
+from hamcrest import assert_that, empty, equal_to, has_length, not_
 from more_itertools.more import last
 
 from c_cpp.factories import Factories
@@ -73,7 +73,7 @@ class TestCMatchFinder:
         for actual, expected_dict in zip(actual_matches, expected_dicts_per_match, strict=True):
             for k, v in actual.expansions.items():
                 for i, n in enumerate(v):
-                    assert_that(n.text, is_(expected_dict[k][i]))
+                    assert_that(n.text, equal_to(expected_dict[k][i]))
 
 
 class TestExpressions(TestCMatchFinder):
@@ -129,7 +129,7 @@ class TestExpressions(TestCMatchFinder):
         found_matches = self.do_test(factory, TestStatements.SIMPLE_CPP, [expr_node], recursive=True)
         assert_that(
             expected_full_matches,
-            is_([compress(match.nodes[0].text) for match in found_matches]),
+            equal_to([compress(match.nodes[0].text) for match in found_matches]),
         )
         self.assert_matches(expected_dicts_per_match, found_matches)
 
@@ -478,7 +478,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         func_body = atu.children[-1].children[2].children
         result = match_pattern(func_body, [statements], recursive=True)
         # should find multiple matches, at least the one in the pattern and the one in the function body
-        assert_that(result, has_length(greater_than_or_equal_to(1)))
+        assert_that(result, not_(empty()))
         # unreliable to check the exact number of matches due to the pattern also matching the pattern itself
         # text= result.filter(lambda match: match.patterns == names).map(lambda match: match.nodes[0])
         #             .filter(ASTNode.is_part_of_translation_unit).map(ASTNode.text).to_list()
@@ -493,7 +493,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         statement_pattern = pattern_factory.create_statement("x=3;", extra_declarations=["int x;"])
         assert_that(
             is_match(expression_pattern, statement_pattern, {}),
-            is_(False),
+            equal_to(False),
             "An expression doesn't match a statement",
         )
 
@@ -501,7 +501,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         statement_pattern = pattern_factory.create_statement("f();", extra_declarations=["int f();"])
         assert_that(
             is_match(expression_pattern, statement_pattern, {}),
-            is_(False),
+            equal_to(False),
             "An expression doesn't match a statement",
         )
 
@@ -531,18 +531,11 @@ class TestIndividualCases:
         variants = find_variants(atu.children[-1].children[-1].children, stmt_nodes)
 
         assert_that(variants, has_length(1))
-        assert_that(variants[0].end_index, is_(0))
-        assert_that(variants[0].exp["$$all"], is_([]))
-        assert_that(variants[0].exp["$a"][0].name, is_("a"))
+        assert_that(variants[0].end_index, equal_to(0))
+        assert_that(variants[0].exp["$$all"], equal_to([]))
+        assert_that(variants[0].exp["$a"][0].name, equal_to("a"))
         variants = find_in_list(atu.children[-1].children[-1].children, stmt_nodes, {}, 1)
-        assert_that(variants, 1)
+        assert_that(variants, equal_to(1))
 
-        variants = find_in_list(atu.children[-1].children[-1].children, stmt_nodes, {}, 1)
-
-        # TODO: out commented code can be removed?
-        # assert_that(variants[0].exp['$$all'], has_length(1))
-        # TODO: why are next two expressions there? They are not used!
-        ({"$f": ["two"], "$$all": ["a"], "$a": ["b"]},)
-        ({"$f": ["three"], "$$all": ["a", "b"], "$a": ["c"]},)
         found = match_pattern(atu.children[-1].children[-1].children, stmt_nodes)
         assert_that(found, has_length(3))

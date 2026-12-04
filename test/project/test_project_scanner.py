@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from hamcrest import assert_that, calling, contains_inanyorder, empty, equal_to, is_, raises
+from hamcrest import assert_that, calling, contains_inanyorder, empty, equal_to, none, raises
 lazy from pytest_mock import MockerFixture
 
 from renaissance.project.project_scanner import (
@@ -85,12 +85,12 @@ class TestCppScanner:
         scanner = CppScanner(str(compile_commands))
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_default_compile_commands_path(self) -> None:
         """AI: Assert CppScanner defaults compile_commands_path to "compile_commands.json"."""
         scanner = CppScanner()
-        assert_that(scanner.compile_commands_path, is_("compile_commands.json"))
+        assert_that(scanner.compile_commands_path, equal_to("compile_commands.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -134,12 +134,12 @@ class TestJavaScanner:
         scanner = JavaScanner(str(tmp_path))
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_default_root_dir(self) -> None:
         """AI: Assert JavaScanner defaults root_dir to "."."""
         scanner = JavaScanner()
-        assert_that(scanner.root_dir, is_("."))
+        assert_that(scanner.root_dir, equal_to("."))
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +174,7 @@ class TestPythonScanner:
         scanner = PythonScanner(str(tmp_path), package_dirs=["nonexistent"])
         result = scanner.find_sources()
 
-        assert_that(result, is_(empty()))
+        assert_that(result, empty())
 
     def test_returns_sorted_results(self, tmp_path) -> None:
         """AI: Assert PythonScanner.find_sources returns results in sorted order."""
@@ -209,12 +209,12 @@ class TestPythonScanner:
     def test_default_package_dirs(self) -> None:
         """Assert PythonScanner defaults package_dirs to None."""
         scanner = PythonScanner()
-        assert_that(scanner.package_dirs, is_(None))
+        assert_that(scanner.package_dirs, none())
 
     def test_default_root_dir(self) -> None:
         """AI: Assert PythonScanner defaults root_dir to "."."""
         scanner = PythonScanner()
-        assert_that(scanner.root_dir, is_("."))
+        assert_that(scanner.root_dir, equal_to("."))
 
     def test_raises_when_root_dir_does_not_exist(self, tmp_path) -> None:
         """Assert PythonScanner.find_sources raises FileNotFoundError when root_dir doesn't exist."""
@@ -317,7 +317,7 @@ class TestBearCppScanner:
         with pytest.raises(FileNotFoundError):
             scanner.find_sources()
 
-        assert_that(mock_bear.call_count, is_(1))
+        assert_that(mock_bear.call_count, equal_to(1))
 
     def test_find_sources_does_not_call_run_bear_when_compile_commands_exists(self, tmp_path, mocker: MockerFixture) -> None:
         """AI: Assert BearCppScanner.find_sources skips running Bear when the compile database already exists."""
@@ -354,4 +354,4 @@ class TestBearCppScanner:
     def test_default_build_dir(self) -> None:
         """AI: Assert BearCppScanner defaults build_dir to "."."""
         scanner = BearCppScanner()
-        assert_that(scanner.build_dir, is_("."))
+        assert_that(scanner.build_dir, equal_to("."))

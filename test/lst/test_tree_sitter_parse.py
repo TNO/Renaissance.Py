@@ -8,7 +8,7 @@
 
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to
 lazy import tree_sitter_python as tspython
 lazy from tree_sitter import Language, Parser
 
@@ -35,12 +35,12 @@ class TestTreeSitterParse:
 
     def test_parse_py_code(self) -> None:
         """AI: Verify raw tree-sitter parsing of Python source round-trips through root_node.text."""
-        assert_that(py_code, is_(py_parser.parse(py_code).root_node.text))
+        assert_that(py_code, equal_to(py_parser.parse(py_code).root_node.text))
 
     def test_parse_cpp_code(self) -> None:
         """AI: Verify raw tree-sitter parsing of C++ source round-trips through root_node.text."""
-        assert_that(cpp_code, is_(cpp_parser.parse(cpp_code).root_node.text))
+        assert_that(cpp_code, equal_to(cpp_parser.parse(cpp_code).root_node.text))
 
     def test_parse_java_code(self) -> None:
         """AI: Verify raw tree-sitter parsing of Java source round-trips through root_node.text."""
-        assert_that(java_code, is_(java_parser.parse(java_code).root_node.text))
+        assert_that(java_code, equal_to(java_parser.parse(java_code).root_node.text))

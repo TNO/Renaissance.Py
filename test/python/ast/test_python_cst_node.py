@@ -13,11 +13,12 @@ import pytest
 from hamcrest import (
     assert_that,
     contains_string,
+    equal_to,
     has_length,
     has_properties,
     has_property,
-    is_,
-    is_not,
+    instance_of,
+    not_none,
 )
 from libcst import ParserSyntaxError
 
@@ -44,11 +45,11 @@ class TestPythonCstNode:
         """AI: Verify a subscript slice expression's children expose the expected CST parser kinds in order."""
         it = self.pattern_factory.create_expression("items[1:2:3]")
 
-        assert_that(it.children[0].parser_kind, is_("Name"))
-        assert_that(it.children[1].parser_kind, is_("SimpleWhitespace"))
-        assert_that(it.children[2].parser_kind, is_("LeftSquareBracket"))
-        assert_that(it.children[3].parser_kind, is_("SubscriptElement"))
-        assert_that(it.children[4].parser_kind, is_("RightSquareBracket"))
+        assert_that(it.children[0].parser_kind, equal_to("Name"))
+        assert_that(it.children[1].parser_kind, equal_to("SimpleWhitespace"))
+        assert_that(it.children[2].parser_kind, equal_to("LeftSquareBracket"))
+        assert_that(it.children[3].parser_kind, equal_to("SubscriptElement"))
+        assert_that(it.children[4].parser_kind, equal_to("RightSquareBracket"))
 
     @CST_PATTERNS_UNSUPPORTED
     def test_attribute_signature_has_at(self) -> None:
@@ -56,7 +57,7 @@ class TestPythonCstNode:
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
         ASTShower.show_node(src)
         attr = src.children[0]
-        assert_that(attr.signature, is_("@TUAT\n"))
+        assert_that(attr.signature, equal_to("@TUAT\n"))
 
     def test_node_family(self) -> None:
         """AI: Verify a method node exposes its name, sibling methods, parent class, and children count."""
@@ -94,12 +95,12 @@ class TestPythonCstNode:
     def test_load_file_with_ignored_types(self) -> None:
         """AI: Verify loading source with a '# type: ignore' comment still produces a valid translation unit."""
         atu = PythonCstNode.load_from_text("x = 1 # type: ignore", "bogus.py")
-        assert_that(atu.translation_unit, is_not(None))
+        assert_that(atu.translation_unit, not_none())
 
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces a valid node."""
         atu = PythonCstNode.load(Path(targets.__file__).parent / "demo.py")
-        assert_that(atu, is_not(None))
+        assert_that(atu, not_none())
 
     @pytest.mark.parametrize(
         "source",
@@ -116,7 +117,7 @@ class TestPythonCstNode:
 
         atu = PythonCstNode.load(path)
 
-        assert_that(atu.signature, is_(source))
+        assert_that(atu.signature, equal_to(source))
 
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises a ParserSyntaxError."""
@@ -135,7 +136,7 @@ class TestPythonCstNode:
         self.assert_matches( expected_dicts_per_match,matches)
         """)
         it = PythonCstNode.load_from_text(ann_fun, "fun.py").children[-1]
-        assert_that(it.offset, is_(1))
+        assert_that(it.offset, equal_to(1))
         assert_that(it.signature, contains_string("@parameterized.expand"))
 
     def test_ann_fun_to_str(self) -> None:
@@ -175,5 +176,5 @@ def test_load_builds_every_node_from_the_subclass(source: str, tmp_path: Path) -
         node = pending.pop()
         for related in (node, node.root, node.parent, node.next_sibling, node.preceding_sibling):
             if related is not None:
-                assert_that(related, is_(_SubclassNode))
+                assert_that(related, instance_of(_SubclassNode))
         pending.extend(node.children)

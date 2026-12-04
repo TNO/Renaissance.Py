@@ -134,11 +134,43 @@ pytest-bdd is chosen over Behave and Robot Framework (see [Alternatives consider
 - All pytest configuration lives in `pyproject.toml`, as the `ini_options.*` keys of the `[tool.pytest]` table.
 - Performance baselines are stored in `.benchmarks/` (git-ignored by default).
 
+### Assertion style with PyHamcrest
+
+Every assertion states which comparison it makes, so a reader knows what is tested and a failure shows the
+value under test. Therefore PyHamcrest's `is_` is never used: it only hides which comparison is made.
+`is_(x)` returns a matcher `x` unchanged, turns a class into `instance_of(x)` and anything else into
+`equal_to(x)`.
+
+| Instead of                     | Write                     | Why                                                             |
+| ------------------------------ | ------------------------- | --------------------------------------------------------------- |
+| `is_(<matcher>)`               | `<matcher>`               | `is_` only forwards; the failure message is identical           |
+| `is_(<value>)`, e.g. `is_(42)` | `equal_to(<value>)`       | `is_(value)` silently means `equal_to(value)`                   |
+| `is_(<class>)`                 | `instance_of(<class>)`    | `is_(cls)` silently means `instance_of(cls)`                    |
+| `is_(None)`                    | `none()`                  | `is_(None)` compares with `==`; `none()` checks identity        |
+| `is_not(<value>)`              | `not_(equal_to(<value>))` | a negation only wraps a matcher                                 |
+| `is_not(None)`                 | `not_none()`              | `is_not(None)` compares with `!=`; `not_none()` checks identity |
+| `is_not(<matcher>)`            | `not_(<matcher>)`         | same behaviour; `is_not` has incomplete type hints              |
+
+Some assertions look valid but test less than they seem:
+
+- `assert_that(x, not <matcher>)` applies Python's `not` to the matcher, which makes the second argument the
+  constant `False`, so only the truthiness of `x` is checked. Negate with `not_(<matcher>)`.
+- A second argument that is not a matcher is the failure message. `assert_that(x, expected)` and
+  `assert_that(x, 1)` only check that `x` is truthy; write `assert_that(x, equal_to(expected))`.
+- `has_length(greater_than(0))` and `has_length(greater_than_or_equal_to(1))` state "not empty"
+  indirectly; write `not_(empty())`. This is only equivalent for a sized value: `empty()` treats `None`
+  as not empty.
+- An assertion that cannot fail tests nothing, such as `has_length(greater_than_or_equal_to(0))`, or
+  comparing an expression with itself in `equal_to(x)` or `same_instance(x)`.
+
+CI enforces these rules with `tools/check_hamcrest.py`. A justified exception is suppressed with a
+`# check_hamcrest: ignore[<rule>]` comment on one of the lines of the reported code.
+
 ## Example
 
 ```python
 import pytest
-from hamcrest import assert_that, is_, contains_inanyorder
+from hamcrest import assert_that, contains_inanyorder, empty, equal_to, not_
 
 
 @pytest.fixture
@@ -150,7 +182,7 @@ class TestMatcherPlaceholder:
     def test_placeholder_matches_highest_ast_node(self, sut):
         pattern = pattern_factory("$x;", SyntacticKind.STATEMENT)
         result = sut.find(parse("a = f(1, 2+3);"), pattern)
-        assert_that(result, is_(non_empty()))
+        assert_that(result, not_(empty()))
 
     @pytest.mark.parametrize(
         "source,expected",
@@ -161,7 +193,7 @@ class TestMatcherPlaceholder:
         ],
     )
     def test_equivalent_literals(self, sut, source, expected):
-        assert_that(sut.are_equivalent(source, expected), is_(True))
+        assert_that(sut.are_equivalent(source, expected), equal_to(True))
 ```
 
 ```gherkin

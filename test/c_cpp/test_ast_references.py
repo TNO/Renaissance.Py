@@ -9,7 +9,18 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, contains_exactly, contains_string, greater_than, has_length, is_, is_in
+from hamcrest import (
+    assert_that,
+    contains_exactly,
+    contains_string,
+    empty,
+    equal_to,
+    has_length,
+    instance_of,
+    is_in,
+    not_,
+    same_instance,
+)
 from more_itertools.more import first
 
 from renaissance.integrations.clang import ClangASTNode
@@ -46,37 +57,37 @@ class TestASTReference:
                 lambda node: node.semantic_kind is SemanticKind.CALL or node.parser_kind in {"CXXConstructExpr", "CXX_CONSTRUCT_EXPR"},
             ),
         )
-        assert_that(isinstance(call, ASTNode), is_(True))
+        assert_that(call, instance_of(ASTNode))
         refs = call.references
-        assert_that(refs, has_length(greater_than(0)))
+        assert_that(refs, not_(empty()))
         refs = [r for r in refs if r.node.semantic_kind is SemanticKind.FUNCTION]
 
-        assert_that(refs, has_length(greater_than(0)))
+        assert_that(refs, not_(empty()))
         for ref in refs:
             ref_node = ref.node
-            assert_that(ref_node.name.lower(), is_("a"))
+            assert_that(ref_node.name.lower(), equal_to("a"))
             referenced_by = ref_node.referenced_by
-            assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
+            assert_that(referenced_by, not_(empty()))  # clang python return 2 references, clang json 1
             # clang python has a crosse reference to call clang json to the DeclRefExpr child of the call
             assert_that(call.name in [r.node.name for r in referenced_by] or call.children[0].name in [r.node.name for r in referenced_by])
         declarations = list(n for n in find_nodes(ast, lambda node: node.semantic_kind is SemanticKind.FUNCTION) if n.name != "f")
-        assert_that(declarations, has_length(greater_than(0)))
+        assert_that(declarations, not_(empty()))
 
     @pytest.mark.parametrize(("_", "factory"), Factories.factories)
     def test_call_reference(self, _, factory) -> None:
         """AI: Verify a function call reference resolves to its declared function and back via referenced_by."""
         ast = factory.create_from_text("void f(){} void f1(){ f();}", "test.c")
         call = first(find_nodes(ast, is_clang_declaration_reference))
-        assert_that(isinstance(call, ASTNode), is_(True))
+        assert_that(call, instance_of(ASTNode))
         refs = call.references
-        assert_that(refs, has_length(is_(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind is SemanticKind.FUNCTION, is_(True))
-        assert_that(ref_node.name, is_("f"))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.FUNCTION))
+        assert_that(ref_node.name, equal_to("f"))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
-        assert_that(referenced_by[0].node.children[0].name, is_(call.name))
+        assert_that(referenced_by, not_(empty()))  # clang python return 2 references, clang json 1
+        assert_that(referenced_by[0].node.children[0].name, equal_to(call.name))
 
     # self.assertTrue(call in [r.node for r in referenced_by])
 
@@ -95,15 +106,15 @@ class TestASTReference:
         """AI: Verify a variable-use reference resolves to its declaration/parameter and back via referenced_by."""
         ast = factory.create_from_text(code, "test.c")
         using = first(find_nodes(ast, is_clang_declaration_reference))
-        assert_that(isinstance(using, ASTNode), is_(True))
+        assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(is_(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind in {SemanticKind.PARAMETER, SemanticKind.DECLARATION}, is_(True))
+        assert_that(ref_node.semantic_kind, is_in({SemanticKind.PARAMETER, SemanticKind.DECLARATION}))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
-        assert_that(using.text in [r.node.text for r in referenced_by])
+        assert_that(referenced_by, not_(empty()))  # clang python return 2 references, clang json 1
+        assert_that(using.text, is_in([r.node.text for r in referenced_by]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "code", "language"),
@@ -131,15 +142,15 @@ class TestASTReference:
                 for n in find_nodes(ast, lambda node: node.semantic_kind in {SemanticKind.PARAMETER, SemanticKind.DECLARATION})
                 if len(n.references) > 0
             )
-        assert_that(isinstance(using, ASTNode), is_(True))
+        assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(is_(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind in {SemanticKind.CLASS, SemanticKind.DECLARATION}, is_(True))
+        assert_that(ref_node.semantic_kind, is_in({SemanticKind.CLASS, SemanticKind.DECLARATION}))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))  # clang python returns 2 references, clang json 1
-        assert_that(using.text in [r.node.text for r in referenced_by])
+        assert_that(referenced_by, not_(empty()))  # clang python returns 2 references, clang json 1
+        assert_that(using.text, is_in([r.node.text for r in referenced_by]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "code", "language"),
@@ -163,19 +174,19 @@ class TestASTReference:
         using = first(find_nodes(ast, is_clang_type_reference), None)
         if not using:
             using = first(n for n in find_nodes(ast, lambda node: node.semantic_kind is SemanticKind.CLASS) if n.name == "B")
-        assert_that(isinstance(using, ASTNode), is_(True))
+        assert_that(using, instance_of(ASTNode))
         refs = using.references
-        assert_that(refs, has_length(is_(1)))
+        assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ref.node
-        assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.CLASS))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))  # clang python return 2 references, clang json 1
+        assert_that(referenced_by, not_(empty()))  # clang python return 2 references, clang json 1
         name = referenced_by[0].node.children[0].name if len(referenced_by[0].node.children) else referenced_by[0].node.name
         if isinstance(using, ClangASTNode):
             assert_that(name, is_in(using.name))
             for r in referenced_by:
                 assert_that(r.node.signature, contains_string(using.signature))
         else:
-            assert_that(name, is_(using.name))
+            assert_that(name, equal_to(using.name))
             assert_that([r.node for r in referenced_by], contains_exactly(using))
