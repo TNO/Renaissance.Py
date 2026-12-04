@@ -17,7 +17,6 @@ from hamcrest import (
     equal_to,
     has_length,
     instance_of,
-    is_,
     is_in,
     not_,
     same_instance,
@@ -88,7 +87,7 @@ class TestASTReference:
         assert_that(ref_node.name, equal_to("f"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, not_(empty()))  # clang python return 2 references, clang json 1
-        assert_that(referenced_by[0].node.children[0].name, is_(call.name))
+        assert_that(referenced_by[0].node.children[0].name, equal_to(call.name))
 
     # self.assertTrue(call in [r.node for r in referenced_by])
 
@@ -189,5 +188,5 @@ class TestASTReference:
             for r in referenced_by:
                 assert_that(r.node.signature, contains_string(using.signature))
         else:
-            assert_that(name, is_(using.name))
+            assert_that(name, equal_to(using.name))
             assert_that([r.node for r in referenced_by], contains_exactly(using))

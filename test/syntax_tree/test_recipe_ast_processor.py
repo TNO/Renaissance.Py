@@ -9,7 +9,7 @@
 lazy from collections.abc import Callable, Iterator
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, instance_of, is_
+from hamcrest import assert_that, equal_to, has_length, instance_of
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
@@ -77,7 +77,7 @@ class TestRecipeASTProcessor:
 
         decorator = annotate_decorator(foreign, "test_decorator")
         # the returned decorator keeps the foreign decorator's __name__
-        assert_that(decorator.__name__, is_(foreign.__name__))
+        assert_that(decorator.__name__, equal_to(foreign.__name__))
 
         # when applied to a function, the decorator attaches the recipe_action name
         @decorator

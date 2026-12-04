@@ -10,7 +10,7 @@ import ast
 import textwrap
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, greater_than, has_length, is_, is_not, not_none
+from hamcrest import assert_that, empty, equal_to, greater_than, has_length, is_not, not_none
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -107,7 +107,7 @@ class TestPythonMatcher:
         """AI: Verify return statements with 0, 1, or multiple values match bare/single/multi-placeholder patterns."""
         stmt = self.pattern_factory.create_statement(stmt_txt)
         pattern = self.pattern_factory.create_statement(pattern_txt)
-        assert_that(is_match(stmt, pattern, {}), is_(expected))
+        assert_that(is_match(stmt, pattern, {}), equal_to(expected))
 
     def test_generic_is_match_any_stmt(self) -> None:
         """AI: Verify a call statement matches a single-placeholder-callee pattern."""
@@ -122,7 +122,7 @@ class TestPythonMatcher:
         """AI: Verify an assignment statement matches a single MATCH_ONE placeholder pattern."""
         atu = self.factory.create_from_text("na=55", "test.py")
         simple = self.pattern_factory.create_statement("$pa")
-        assert_that(simple.pattern_kind, is_(PatternKind.MATCH_ONE))
+        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
         assert_that(is_match(atu.children[0], simple, {}), equal_to(True))
 
     def test_match_multiple_single_stmt(self) -> None:
@@ -305,9 +305,12 @@ class TestPythonMatcher:
     def test_equal_nodes(self) -> None:
         """AI: Verify an exact statement pattern equals the identical statement node in the parsed module."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
-
+        first = atu.children[0]
         simple = self.pattern_factory.create_statement("pa(55)")
-        assert_that(simple, is_(atu.children[0]))
+        # TODO(pjljvandelaar): equality is not symmetric: simple == first holds, but first == simple does not,
+        #  because PythonRstNode.__eq__ also compares the file. Investigate; possibly solved by #12.
+        #  https://github.com/TNO/Renaissance.Py/issues/12
+        assert_that(simple, equal_to(first))
 
     def test_equal_nodes_different_args(self) -> None:
         """AI: Verify a statement pattern with a different argument is not equal to the parsed module's statement."""

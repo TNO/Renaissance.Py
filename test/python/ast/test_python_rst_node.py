@@ -20,7 +20,6 @@ from hamcrest import (
     has_length,
     has_properties,
     has_property,
-    is_,
     is_not,
     same_instance,
 )
@@ -120,7 +119,7 @@ class TestPythonRstNode:
         assert_that(second_stmt.offset, equal_to(7))
         assert_that(second_stmt.length, equal_to(7))
         assert_that(second_stmt.filename, equal_to("apple.py"))
-        assert_that(atu.translation_unit, is_(second_stmt.translation_unit))
+        assert_that(atu.translation_unit, same_instance(second_stmt.translation_unit))
 
     def test_attribute_signature_has_at(self) -> None:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
@@ -186,7 +185,7 @@ class Parent:
 
         atu = PythonRstNode.load(path)
 
-        assert_that(atu.signature, is_(source))
+        assert_that(atu.signature, equal_to(source))
 
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises an IndentationError."""
@@ -222,7 +221,7 @@ class Parent:
             """)
         it = PythonRstNode.load_from_text(ann_fun).body[-1]
 
-        assert_that("\n" + it.signature + "\n", is_(ann_fun))
+        assert_that("\n" + it.signature + "\n", equal_to(ann_fun))
 
     @pytest.mark.hypothesisslow
     @given(code=hypothesmith.from_node(libcst.BaseStatement))
@@ -251,7 +250,7 @@ class Parent:
     def test_type_alias_statement_is_classified(self, code: str) -> None:
         """Verify a PEP 695 type alias statement is classified as a statement rather than an unclassified node."""
         node = PythonRstNode.load_from_text(code)
-        assert_that(node[0].semantic_kind, is_(SemanticKind.STATEMENT))
+        assert_that(node[0].semantic_kind, equal_to(SemanticKind.STATEMENT))
 
     @pytest.mark.parametrize(
         ("code", "expected_kind"),

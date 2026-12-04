@@ -9,7 +9,7 @@
 from ast import AST
 
 import pytest
-from hamcrest import assert_that, equal_to, is_
+from hamcrest import assert_that, equal_to
 
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -199,7 +199,7 @@ def outer():
         elif isinstance(stmt.node, LSTNode):
             case_kind = stmt.children[3].children[0].children[1].parser_kind
             return
-        assert_that(case_kind, is_("MatchList" if kind == "MatchSequence" and isinstance(stmt.node, PythonCstNode) else kind))
+        assert_that(case_kind, equal_to("MatchList" if kind == "MatchSequence" and isinstance(stmt.node, PythonCstNode) else kind))
 
     @pytest.mark.parametrize(
         ("_", "factory", "raw", "kind"),

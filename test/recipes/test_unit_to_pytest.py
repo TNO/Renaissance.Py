@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 import pytest
-from hamcrest import assert_that, contains_string, ends_with, equal_to, is_, not_
+from hamcrest import assert_that, contains_string, ends_with, equal_to, not_
 lazy from pytest_mock import MockerFixture
 
 import targets
@@ -86,7 +86,7 @@ class TestUnitToPytest:
         """,
         )
         subject.convert_plain_assert_same_length()
-        assert_that(subject.apply_to_string(), is_(expected))
+        assert_that(subject.apply_to_string(), equal_to(expected))
 
     def test_convert_plain_assert_same_length_with_variable_on_left(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_plain_assert_same_length also rewrites 'assert count == 1' into assert_that/has_length."""
@@ -106,7 +106,7 @@ class TestUnitToPytest:
         """,
         )
         subject.convert_plain_assert_same_length()
-        assert_that(subject.apply_to_string(), is_(expected))
+        assert_that(subject.apply_to_string(), equal_to(expected))
 
     def test_restructure_module_injects_methods_when_class_exists(self, mocker) -> None:
         """AI: Verify restructure_module moves a module-level function into the existing test class as a method."""

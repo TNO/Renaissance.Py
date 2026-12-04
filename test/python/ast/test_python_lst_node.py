@@ -12,7 +12,7 @@ import hypothesis
 import hypothesmith
 import libcst
 import pytest
-from hamcrest import assert_that, is_, is_in, is_not, same_instance
+from hamcrest import assert_that, equal_to, is_in, is_not, not_, same_instance
 from hypothesis import HealthCheck, given, settings
 lazy import tree_sitter
 lazy import tree_sitter_python
@@ -50,7 +50,8 @@ class TestPythonLstNode:
         """AI: Verify two equivalent statements differing only in whitespace produce equal LST nodes."""
         src = self.factory.create_from_text("x =1")
         target = self.factory.create_from_text("x   =  1")
-        assert_that(src, is_(target))
+        assert_that(src, not_(same_instance(target)))
+        assert_that(src, equal_to(target))
 
     @pytest.mark.hypothesisslow
     @given(code=hypothesmith.from_node(libcst.BaseStatement))

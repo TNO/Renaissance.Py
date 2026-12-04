@@ -16,7 +16,6 @@ from hamcrest import (
     empty,
     equal_to,
     has_length,
-    is_,
     is_not,
     less_than,
     raises,
@@ -240,7 +239,7 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("0\n1\n2\n3\n4\n5\n61\n2\n3\n4\n5\n7\n8\n9")
         pattern = self.pattern_factory.create_statements("0\n1\n2\n3\n4\n5\n$$seq")
 
-        assert_that(find_in_list(src, pattern, {}), is_(len(src) - 1))
+        assert_that(find_in_list(src, pattern, {}), equal_to(len(src) - 1))
 
     def test_find_function_with_any_param_python(self) -> None:
         """AI: Verify find_in_list locates a Python call statement against a variadic-argument pattern."""

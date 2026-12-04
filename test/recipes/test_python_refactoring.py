@@ -13,7 +13,7 @@ from typing import cast
 from unittest.mock import patch
 
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, is_, same_instance
+from hamcrest import assert_that, contains_string, equal_to, same_instance
 from hypothesis import given, settings
 from hypothesis import strategies as st
 lazy from pytest_mock import MockerFixture
@@ -210,8 +210,8 @@ class TestPythonRefactoring:
 
         positional, keyword_result = subject.extract_call_arguments(call_node)
 
-        assert_that(positional, is_(positional_args))
-        assert_that(keyword_result, is_(keyword_args))
+        assert_that(positional, equal_to(positional_args))
+        assert_that(keyword_result, equal_to(keyword_args))
 
     # ------------------------------------------------------------------
     # class_declares_base() / class_base_arguments()

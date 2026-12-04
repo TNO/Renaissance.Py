@@ -7,7 +7,7 @@
 """Tests for matching C AST patterns via MatchFinder."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, is_, not_
+from hamcrest import assert_that, empty, equal_to, has_length, not_
 from more_itertools.more import last
 
 from c_cpp.factories import Factories
@@ -73,7 +73,7 @@ class TestCMatchFinder:
         for actual, expected_dict in zip(actual_matches, expected_dicts_per_match, strict=True):
             for k, v in actual.expansions.items():
                 for i, n in enumerate(v):
-                    assert_that(n.text, is_(expected_dict[k][i]))
+                    assert_that(n.text, equal_to(expected_dict[k][i]))
 
 
 class TestExpressions(TestCMatchFinder):
@@ -129,7 +129,7 @@ class TestExpressions(TestCMatchFinder):
         found_matches = self.do_test(factory, TestStatements.SIMPLE_CPP, [expr_node], recursive=True)
         assert_that(
             expected_full_matches,
-            is_([compress(match.nodes[0].text) for match in found_matches]),
+            equal_to([compress(match.nodes[0].text) for match in found_matches]),
         )
         self.assert_matches(expected_dicts_per_match, found_matches)
 

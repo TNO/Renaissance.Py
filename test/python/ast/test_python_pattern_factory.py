@@ -7,7 +7,7 @@
 """Tests for building Python AST patterns via PythonPatternFactory."""
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, is_, is_in
+from hamcrest import assert_that, equal_to, has_length, is_in
 
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -32,7 +32,7 @@ class TestPythonFactory:
         """Test the creation of a statement in Python."""
         node = PythonRstNode.load_from_text(statement).body[-1]
         assert_that(node.is_statement, equal_to(True))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     @pytest.mark.parametrize(
         "statement",
@@ -47,7 +47,7 @@ class TestPythonFactory:
         """AI: Verify if/elif/else statement variants parse with kind 'If' and preserve their signature."""
         node = PythonRstNode.load_from_text(statement).body[-1]
         assert_that(node.parser_kind, equal_to("If"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     def test_import(self) -> None:
         """AI: Verify a from-import statement parses with kind 'ImportFrom' and exposes its module property."""
@@ -55,7 +55,7 @@ class TestPythonFactory:
 
         node = PythonRstNode.load_from_text(statement).body[-1]
         assert_that(node.parser_kind, equal_to("ImportFrom"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
         assert_that(node.properties["module"], equal_to("module"))
 
     @pytest.mark.parametrize(
@@ -73,7 +73,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
         assert_that(node.parser_kind, equal_to("Try"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     @pytest.mark.parametrize(
         "statement",
@@ -88,7 +88,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
         assert_that(node.parser_kind, equal_to("For"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     @pytest.mark.parametrize(
         "statement",
@@ -102,7 +102,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
         assert_that(node.parser_kind, equal_to("While"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     @pytest.mark.parametrize(
         "statement",
@@ -116,7 +116,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(statement)
         assert_that(node.parser_kind, equal_to("With"))
-        assert_that(node.signature, is_(statement))
+        assert_that(node.signature, equal_to(statement))
 
     @pytest.mark.parametrize(
         "code",
@@ -131,7 +131,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("FunctionDef"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
         "code",
@@ -146,7 +146,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("ClassDef"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
         "code",
@@ -161,7 +161,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Return"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
         "code",
@@ -179,7 +179,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Assert"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
         "code",
@@ -193,7 +193,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Delete"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     def test_pass(self) -> None:
         """AI: Verify a pass statement pattern parses with kind 'Pass' and preserves its signature."""
@@ -201,7 +201,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Pass"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     def test_break_statement(self) -> None:
         """AI: Verify a break statement pattern parses with kind 'Break' and preserves its signature."""
@@ -209,7 +209,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Break"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     def test_cont_statement(self) -> None:
         """AI: Verify a continue statement pattern parses with kind 'Continue' and preserves its signature."""
@@ -217,7 +217,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Continue"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     ### Expressions patterns
     @pytest.mark.parametrize(
@@ -232,7 +232,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Expr"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
         "code",
@@ -256,7 +256,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Expr"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
     def test_comments(self, code) -> None:
@@ -264,7 +264,7 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Expr"))
-        assert_that(node.signature, is_(code))
+        assert_that(node.signature, equal_to(code))
 
     def test_decorators(self) -> None:
         """AI: Verify creating a decorator pattern produces an ImplicitNode named 'decorator_list'."""
@@ -288,8 +288,12 @@ class TestPythonFactory:
         """AI: Verify creating keyword-argument patterns matches the corresponding keywords of a real call."""
         pattern = self.pattern_factory.create_statement("fun($c=0, $d=2312)")
         kwargs = [PythonRstNode(kwarg) for kwarg in pattern.node.node.value.keywords]
+        assert_that(kwargs, has_length(2))
+
         it = self.pattern_factory.create_kwargs("$c=0, $d=2312")
-        assert_that(it[0], is_(kwargs[0]))
+        assert_that(it, has_length(2))
+        assert_that(it[0], equal_to(kwargs[0]))
+        assert_that(it[1], equal_to(kwargs[1]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "raw", "expected"),
@@ -309,10 +313,10 @@ class TestPythonFactory:
         """AI: Verify a call pattern mixing MATCH_ONE and MATCH_ALL placeholders assigns the expected pattern kinds to each child."""
         pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
         assert_that(pattern.parser_kind, equal_to("Call"))
-        assert_that(pattern.children[0].pattern_kind, is_(PatternKind.MATCH_ONE))
-        assert_that(pattern.children[1].children[0].pattern_kind, is_(PatternKind.MATCH_ALL))
-        assert_that(pattern.children[1].children[1].pattern_kind, is_(PatternKind.MATCH_ONE))
-        assert_that(pattern.children[1].children[2].pattern_kind, is_(PatternKind.MATCH_ALL))
+        assert_that(pattern.children[0].pattern_kind, equal_to(PatternKind.MATCH_ONE))
+        assert_that(pattern.children[1].children[0].pattern_kind, equal_to(PatternKind.MATCH_ALL))
+        assert_that(pattern.children[1].children[1].pattern_kind, equal_to(PatternKind.MATCH_ONE))
+        assert_that(pattern.children[1].children[2].pattern_kind, equal_to(PatternKind.MATCH_ALL))
 
 
 class _CstSubclass(PythonCstNode):

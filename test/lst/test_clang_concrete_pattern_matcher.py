@@ -7,7 +7,7 @@
 """Tests for concrete (LST-level) pattern matching against Clang-parsed C++ code."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, is_, is_not
+from hamcrest import assert_that, empty, equal_to, has_length, is_not, same_instance
 
 from renaissance.integrations.clang.clang_adapter import ClangAdapter
 from renaissance.integrations.tree_sitter.extractor import Extractor
@@ -76,7 +76,8 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         pattern = interface.create_statement("enum E2 { A };")
         code = adapter.load_from_text("enum E2 { A };", "snippets.c").root.children[0]
-        assert_that(code.properties["type"], is_(pattern.properties["type"]))
+        assert_that(code.properties["type"], equal_to(pattern.properties["type"]))
+        assert_that(code.properties["type"], same_instance(pattern.properties["type"]))
 
     @pytest.mark.parametrize(
         ("code", "pattern"),

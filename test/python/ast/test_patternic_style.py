@@ -7,7 +7,7 @@
 """Tests for the Pythonic-style (RST) AST pattern matching."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_, is_in, is_not, none
+from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_in, is_not, none, not_, same_instance
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -43,10 +43,10 @@ class TestPythonicStyle:
     def test_consistent_name_stmt(self, raw, kind, op, name, expr, body_length) -> None:
         """AI: Verify compound statements (try, class, def, for, while, if, match, async) expose consistent kind/operator/name/body."""
         it = PythonRstNode.load_from_text(raw).body[-1]
-        assert_that(it.parser_kind, is_(kind))
-        assert_that(it.operator, is_(op))
+        assert_that(it.parser_kind, equal_to(kind))
+        assert_that(it.operator, equal_to(op))
         if isinstance(it.name, str):
-            assert_that(it.name, is_(name))
+            assert_that(it.name, equal_to(name))
         # assert_that(it.expr.name, is_(expr))
         assert_that(it.body, has_length(body_length))
 
@@ -66,11 +66,11 @@ class TestPythonicStyle:
     def test_stmt(self, raw, kind, typ, name, op, value) -> None:
         """AI: Verify simple statements (AnnAssign, Assign, break, assert, etc.) expose consistent kind/name/operator/type/value."""
         it = PythonRstNode.load_from_text(raw).body[-1]
-        assert_that(it.parser_kind, is_(kind))
-        assert_that(it.name, is_(name))
+        assert_that(it.parser_kind, equal_to(kind))
+        assert_that(it.name, equal_to(name))
         assert_that(it.operator, equal_to(op))
-        assert_that(it.type, is_(typ))
-        assert_that(it.value, is_(value))
+        assert_that(it.type, equal_to(typ))
+        assert_that(it.value, equal_to(value))
 
     @pytest.mark.parametrize(
         ("raw", "kind", "expr"),
@@ -84,7 +84,7 @@ class TestPythonicStyle:
     def test_expr(self, raw, kind, expr) -> None:
         """AI: Verify expression statements (call, return, raise) expose the expected kind and inner expression name."""
         it = PythonRstNode.load_from_text(raw).body[-1]
-        assert_that(it.parser_kind, is_(kind))
+        assert_that(it.parser_kind, equal_to(kind))
         assert_that(it.expr, has_property("name", expr))
 
     def test_ann_assign_node(self) -> None:
@@ -126,12 +126,12 @@ class TestPythonicStyle:
         """AI: Verify a '$$pa' statement pattern has MATCH_ALL pattern kind."""
         PythonPatternFactory(PythonFactory(PythonRstNode))
         simple = self.pattern_factory.create_statement("$$pa")
-        assert_that(simple.pattern_kind, is_(PatternKind.MATCH_ALL))
+        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ALL))
 
     def test_kind_is_match_one(self) -> None:
         """AI: Verify a '$pa' statement pattern has MATCH_ONE pattern kind."""
         simple = self.pattern_factory.create_statement("$pa")
-        assert_that(simple.pattern_kind, is_(PatternKind.MATCH_ONE))
+        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
 
     def test_match_one_is_not_equal(self) -> None:
         """AI: Verify a MATCH_ONE placeholder pattern is not equal to a concrete node it wasn't matched against."""
@@ -149,8 +149,10 @@ class TestPythonicStyle:
     def test_is_exact_match(self) -> None:
         """AI: Verify the first statement in the module equals an independently parsed identical statement."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
+        first = atu.children[0]
         stmt = PythonRstNode.load_from_text("ba(55)")[0]
-        assert_that(atu.children[0], is_(stmt))
+        assert_that(first, not_(same_instance(stmt)))
+        assert_that(first, equal_to(stmt))
 
     def test_match_exact_pattern(self) -> None:
         """AI: Verify exactly one node in the module equals an exact (non-placeholder) statement pattern."""

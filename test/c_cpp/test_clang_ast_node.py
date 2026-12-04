@@ -7,7 +7,7 @@
 """Tests for the Clang-backed ASTNode implementation."""
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, has_string, is_
+from hamcrest import assert_that, equal_to, has_length, has_string, not_, same_instance
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
@@ -21,14 +21,14 @@ class TestClangAstNode:
         """AI: Verify two occurrences of an identical pattern statement resolve to the same node."""
         factory = ASTFactory(ClangASTNode, [])
         src = CPatternFactory(factory).create_statements("a == 3;a == 3;")
-        CPatternFactory(factory).create_statement("a == 3;")
-        assert_that(src[0], is_(src[1]))
+        assert_that(src[0], equal_to(src[1]))
+        assert_that(src[0], not_(same_instance(src[1])))
 
     def test_find_all_in_clang_list_with_expansion(self) -> None:
         """AI: Verify a declaration reference node's name property is populated within a Clang AST list."""
         factory = ASTFactory(ClangASTNode, [])
         src = CPatternFactory(factory).create_statement("a == 3;")
-        assert_that("a", is_(src.children[0].children[0].properties["name"]))
+        assert_that("a", equal_to(src.children[0].children[0].properties["name"]))
 
     def test_marco_also_include_define(self) -> None:
         """AI: Verify a #define macro is parsed as a single child node."""
@@ -38,7 +38,7 @@ class TestClangAstNode:
     def test_marco_also_include_define_signature(self) -> None:
         """AI: Verify a #define macro's signature text matches the original source."""
         src = ClangASTNode.load_from_text('#define x "xxx"', "test.c")
-        assert_that('#define x "xxx"', is_(src.children[-1].signature))
+        assert_that('#define x "xxx"', equal_to(src.children[-1].signature))
 
     def test_var_decl_includesemi_column(self) -> None:
         """AI: Verify a variable declaration's signature includes its trailing semicolon."""
@@ -87,8 +87,9 @@ class TestClangAstNode:
     @pytest.mark.skip("last semicolon is cut off from struct")
     def test_struct_include_semicolon_and_space(self) -> None:
         """AI: Verify a struct definition's signature includes trailing whitespace and semicolon."""
-        src = ClangASTNode.load_from_text("struct s{int x; int y;} ;", "test.c")
-        assert_that("struct s{int x; int y;} ;", is_(src.children[-1].signature))
+        content = "struct s{int x; int y;} ;"
+        src = ClangASTNode.load_from_text(content, "test.c")
+        assert_that(content, equal_to(src.children[-1].signature))
 
     def test_mix_of_macro_and_decl(self) -> None:
         """AI: Verify a mix of macro defines and declarations parse correctly together."""

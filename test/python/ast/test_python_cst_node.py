@@ -18,7 +18,6 @@ from hamcrest import (
     has_properties,
     has_property,
     instance_of,
-    is_,
     not_none,
 )
 from libcst import ParserSyntaxError
@@ -118,7 +117,7 @@ class TestPythonCstNode:
 
         atu = PythonCstNode.load(path)
 
-        assert_that(atu.signature, is_(source))
+        assert_that(atu.signature, equal_to(source))
 
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises a ParserSyntaxError."""

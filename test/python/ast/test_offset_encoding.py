@@ -15,7 +15,7 @@ from typing import cast
 lazy from collections.abc import Callable
 
 import pytest
-from hamcrest import assert_that, equal_to, greater_than, is_
+from hamcrest import assert_that, equal_to, greater_than
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
@@ -58,7 +58,7 @@ def _assert_first_statement_is_addressable(root: PythonNode) -> None:
     statement = cast("Rewritable", root.children[0])
     expected = statement.text.encode(sys.getfilesystemencoding())
 
-    assert_that(_rewriter_slice(root, statement).strip(), is_(expected.strip()))
+    assert_that(_rewriter_slice(root, statement).strip(), equal_to(expected.strip()))
 
 
 @pytest.mark.parametrize(
