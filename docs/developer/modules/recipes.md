@@ -37,15 +37,16 @@ pages describe what they change and refuse; this page says where it is decided.
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
   class.
-- `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
-  `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
-  the names each project file imports from the others.
+- `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
+  `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, the re-anchoring of a
+  relative import on another file, and `ProjectImportGraph`, the names each project file imports from the others.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
   trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
   `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
-- `src/rejuvenation/migration_type_recipes.py`: the CLI. It sets the recipe attributes, orders and repeats the files
-  with `ProjectImportGraph`, runs the `ruff` step and writes the report.
+- `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
+  sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
+  rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
 
 ## Public entry points
 
@@ -62,15 +63,16 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `type_param_kinds` maps each type parameter name the phases see to `"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`.
 
-- The CLI sets these attributes before `check()`:
+- The CLI does not call `check()`. `process_file` runs the phases of the selected rules with `run_steps`: `pep695`
+  runs `cross_file` and `converted`, and `orphans` runs `orphaned`. It first sets these attributes:
 
     | Attribute                     | Value                                                                       |
     | ----------------------------- | --------------------------------------------------------------------------- |
     | `min_python`                  | `--py`                                                                      |
     | `project_root`                | `<path>`, or the file's folder for a single file                            |
     | `project_wide_imported_names` | `ProjectImportGraph.imported_names` of the file                             |
-    | `ignore_localize_origins`     | the absolute paths of the `--ignore` files                                  |
-    | `localize_imports`            | `False` with `--no-localization`                                            |
+    | `ignore_localize_origins`     | the absolute paths of the files under the `--exclude` paths                 |
+    | `localize_imports`            | `False` without the `localize` rule                                         |
 
     `ignored_names` then holds the names this file imports from those files, or from any project file when
     `localize_imports` is `False`.
@@ -81,10 +83,12 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `PrivateTypeParameterCheck.check()` (and `run()`) renames each private type parameter and returns
   `{old name: "fixed" | "unsafe"}`. A name refused in any declaration is `"unsafe"`. `unsafe_reasons` holds the reason
-  of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it after `TypeParameterCheck`, as
-  step `renamed`.
+  of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it for `private-names`, after the
+  phases of `TypeParameterCheck`, as step `renamed`.
 
-- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. It is run with `cli.py refactor`.
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
+  statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
+  is at least `PEP_810_MINIMUM`.
 
 ## Internal structure
 
@@ -151,8 +155,9 @@ Conversion skips orphaned names too.
 - `NAME_NOT_AT_MODULE_LEVEL` is returned when the origin binds a name the arguments use (`declaration_argument_names`)
   only inside a block, or this file binds it to something else (`from_import_sources`).
 - A name the origin imports, such as the constructor, is imported here from the same module, with its alias
-  (`from_import_binding`). `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the
-  origin defines itself, or one whose module this file cannot name, is imported from the origin.
+  (`from_import_binding`). A lazy import of a name the arguments use stays lazy; the constructor is always imported
+  eagerly. `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the origin defines
+  itself, or one whose module this file cannot name, is imported from the origin.
 - The import a localization replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
   `DECLARED_TYPEVAR_EXPORTED` can refuse there, since the planner gets no `project_wide_imported_names`.
 - An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its trailing
@@ -160,15 +165,18 @@ Conversion skips orphaned names too.
   ends up below code (E402). If every import is dropped, they replace the last dropped import line (`_anchor_index`).
   They go where the replaced import was when it is dropped from a line with other statements, or when a statement
   between it and the last import reads one of its names. Merging, sorting and removing unused imports is left to the
-  CLI's `ruff` step.
+  CLI's `ruff-imports` rule.
 
 ### Processing order
 
-The CLI reads the imports of every file, `--ignore` files included, into a `ProjectImportGraph`. It processes origins
+The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It processes origins
 before the files importing from them (`processing_order`); the files of an import cycle form one group. After each
 file, the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project
 imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
 that file.
+
+`TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
+imports as the project wrote them. Files that errored and excluded files are skipped.
 
 ### Private type parameters
 
@@ -185,7 +193,9 @@ is neither a name nor a single string.
 `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body, matched against the module's statements without
 recursion. A pattern without `else` does not match an `if` with one. `_can_be_lazy` checks the `ast` node of each
 statement captured by `$$includes`, since a pattern cannot restrict the statements a `$$` placeholder captures. It
-accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted.
+accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted
+(`_lazy_import_count`) and none of them imports a name that is already bound. `_names_bound_before` takes those names
+from the `builtins` module and from a `symtable` of the module's statements before the block.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
 
@@ -217,7 +227,7 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
 - A new refusal rule: add an `UnsafeReason` member, a check function, a `RefusalRule` entry in the stage's tuple and
   an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
-  `PEP_696_MINIMUM` does.
+  `PEP_696_MINIMUM` and `PEP_810_MINIMUM` do.
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.
@@ -229,20 +239,21 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 - Every file is parsed and analysed, with no caching. An origin is parsed once per importing statement, and a file is
   processed again while the names imported from it change.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
-- Renamed imports (`from shapes import T as U`) and imports inside blocks are not localized (`_Planner.run` reads only
-  top-level `from` imports).
+- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localized
+  (`_Planner.run` reads only eager top-level `from` imports).
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
 - Only declarations in the file can block a function. A legacy type parameter that stays imported, such as
   `typing.AnyStr`, does not, so the function mixes both syntaxes.
 - `__all__.extend(...)` and `__all__.append(...)` are not read by `_is_exported`.
 - Only `__all__` marks a declaration as public. One that nothing in the project uses is removed, even if other
-  projects import it; `--ignore` keeps such a file.
+  projects import it; `--exclude` keeps such a file.
 - A name used only in the string value of a `TypeAlias` is not a use for `uses_of`, so its declaration is removed.
 - `Unpack[Ts]` → `*Ts` is left to `ruff`'s `UP044`, see [Rejected recipes](rejected-recipes.md).
 - A statement on the same line as a removed declaration or a replaced import (`T = TypeVar("T"); x = 1`) is written
   back wrongly, a syntax error. `ruff`'s `E702` flags such lines.
-- Without the `ruff` step (`--no-ruff`, or the recipe used as a library), the added imports are not merged or sorted.
+- Without the `ruff-imports` rule (`--ignore ruff-imports`, or the recipe used as a library), the added imports are
+  not merged or sorted.
 - A decorator or a parameter default that reads `T` is evaluated outside the new type parameter's scope, but libcst
   places it inside, so the declaration looks unused and is removed.
 - Declarations that break the naming rule of [PEP 484](https://peps.python.org/pep-0484/) (`T = U = TypeVar("T")`,
@@ -271,7 +282,7 @@ fixed or accepted as a non-goal.
   refused. `def ok[_T]` then keeps its underscore because another function's `_T` is refused, unless another name in
   the file is renamed: `run_steps` commits every planned edit, and `ok` is renamed while the report lists `_T` only for
   review.
-- The `ruff` step runs in the CLI's working directory and hides its output (`ruff_utils.py`). A project without a
+- The ruff rules run in the CLI's working directory and hide their output (`ruff_utils.py`). A project without a
   `ruff` configuration gets the one of that directory, and a missing or failing `ruff` gives no message.
 - `_report_generic_class_leftovers` adds `USED_IN_GENERIC_CLASS` to a name that was converted in a standalone function,
   so the message "only used inside a class that is generic over it" is wrong there.
