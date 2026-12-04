@@ -6,19 +6,20 @@
 
 """CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 syntax and typing-only imports to PEP 810.
 
-Runs TypeParameterCheck and then PrivateTypeParameterCheck on a file or directory, followed by TypeCheckingToLazy from
-Python 3.15 on, and reports which files were modified and which need manual review.
+Runs the rules chosen with --select and --ignore, all of them by default, on a file or directory: TypeParameterCheck,
+PrivateTypeParameterCheck, TypeCheckingToLazy from Python 3.15 on, and ruff. Reports which files were modified and
+which need manual review.
 
 Example:
-    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --ignore folder/types.py
+    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py
 
 """
 
 import argparse
 import logging
-import textwrap
 from collections import Counter
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path
 lazy from collections.abc import Sequence
 
@@ -43,6 +44,31 @@ _FIXED_DESCRIPTIONS = {
     "renamed": "leading underscore removed",
 }
 _MAX_LISTED_NAMES = 10
+_ALL = "ALL"
+
+
+class Rule(StrEnum):
+    """A step of the migration, chosen by name with --select and --ignore; listed in the order the steps run."""
+
+    LOCALIZE = "localize"
+    PEP695 = "pep695"
+    ORPHANS = "orphans"
+    PRIVATE_NAMES = "private-names"
+    LAZY_IMPORTS = "lazy-imports"
+    RUFF_IMPORTS = "ruff-imports"
+    RUFF_FORMAT = "ruff-format"
+
+
+_ALL_RULES = frozenset(Rule)
+_RULE_DESCRIPTIONS = {
+    Rule.LOCALIZE: "copy the declarations of imported project type parameters into the importing file (needs pep695)",
+    Rule.PEP695: "convert TypeVar, ParamSpec and TypeVarTuple usage in functions to PEP 695 syntax",
+    Rule.ORPHANS: "remove type parameter declarations that nothing uses",
+    Rule.PRIVATE_NAMES: "drop the leading underscore of PEP 695 type parameters",
+    Rule.LAZY_IMPORTS: "make the imports of TYPE_CHECKING blocks lazy (needs --py 3.15)",
+    Rule.RUFF_IMPORTS: "remove unused imports and sort the imports of modified files (ruff F401, I001)",
+    Rule.RUFF_FORMAT: "format modified files (ruff format)",
+}
 
 
 @dataclass
@@ -69,14 +95,14 @@ class KindCount:
 
 
 @dataclass(frozen=True)
-class LocalizationSettings:
-    """Whether imported type parameters are copied into the importing file, and the files they are never copied from."""
+class Selection:
+    """The rules to run, and the files left untouched, whose type parameters are never copied into their importers."""
 
-    enabled: bool = True
-    ignored_files: frozenset[Path] = frozenset()
+    rules: frozenset[Rule] = _ALL_RULES
+    excluded_files: frozenset[Path] = frozenset()
 
 
-_DEFAULT_LOCALIZATION = LocalizationSettings()
+_DEFAULT_SELECTION = Selection()
 
 
 def resolve_target_files(target: Path) -> list[Path]:
@@ -109,6 +135,27 @@ def _parse_py_version(text: str) -> tuple[int, int]:
     return version
 
 
+def _parse_rules(text: str) -> list[str]:
+    """Split a comma-separated list of rule names for argparse's type=; ALL stands for every rule.
+
+    Raises:
+        argparse.ArgumentTypeError: If a name is neither ALL nor a Rule.
+
+    """
+    valid = [_ALL, *Rule]
+    names = text.split(",")
+    for name in names:
+        if name not in valid:
+            message = f"unknown rule {name!r}, expected one of: {', '.join(valid)}"
+            raise argparse.ArgumentTypeError(message)
+    return names
+
+
+def _parse_paths(text: str) -> list[Path]:
+    """Split a comma-separated list of paths for argparse's type=."""
+    return [Path(part) for part in text.split(",")]
+
+
 def has_fixed(report: FileReport) -> bool:
     """Return True if any phase of report.result fixed at least one name, or an import was made lazy."""
     if report.result is None:
@@ -134,28 +181,41 @@ def process_file(
     min_python: tuple[int, int],
     project_root: Path,
     project_wide_imported_names: frozenset[str],
-    localization: LocalizationSettings = _DEFAULT_LOCALIZATION,
+    selection: Selection = _DEFAULT_SELECTION,
 ) -> FileReport:
-    """Run TypeParameterCheck's three phases and then PrivateTypeParameterCheck on one file; return its FileReport.
+    """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
-    Any exception is caught, logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
+    pep695 runs TypeParameterCheck's cross_file and converted phases, orphans its orphaned phase, and private-names
+    PrivateTypeParameterCheck as the renamed phase. The FileReport holds only the phases that ran. Any exception is
+    caught, logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
     """
     try:
         recipe = TypeParameterCheck(path)
         recipe.min_python = min_python
         recipe.project_root = project_root
         recipe.project_wide_imported_names = project_wide_imported_names
-        recipe.ignore_localize_origins = localization.ignored_files
-        recipe.localize_imports = localization.enabled
-        result = recipe.check()
-        private = PrivateTypeParameterCheck(path)
-        result["renamed"] = run_steps([Step("renamed", private, private.check)])["renamed"]
-        reasons = {
-            "cross_file": recipe.cross_file_unsafe_reasons,
-            "converted": recipe.converted_unsafe_reasons,
-            "orphaned": recipe.orphaned_unsafe_reasons,
-            "renamed": private.unsafe_reasons,
-        }
+        recipe.ignore_localize_origins = selection.excluded_files
+        recipe.localize_imports = Rule.LOCALIZE in selection.rules
+        result: dict[str, dict[str, str]] = {}
+        reasons: dict[str, dict[str, UnsafeReason]] = {}
+        if Rule.PEP695 in selection.rules:
+            result |= run_steps(
+                [
+                    Step("cross_file", recipe, recipe.localize_imported_typevars),
+                    Step("converted", recipe, recipe.convert_declared_typevars),
+                ],
+            )
+            reasons |= {"cross_file": recipe.cross_file_unsafe_reasons, "converted": recipe.converted_unsafe_reasons}
+        if Rule.ORPHANS in selection.rules:
+            result |= run_steps([Step("orphaned", recipe, recipe.remove_orphaned_declarations)])
+            reasons["orphaned"] = recipe.orphaned_unsafe_reasons
+        kinds = dict(recipe.type_param_kinds)
+        if Rule.PRIVATE_NAMES in selection.rules:
+            # Created only now, so it reads the file as the phases above left it.
+            private = PrivateTypeParameterCheck(path)
+            result |= run_steps([Step("renamed", private, private.check)])
+            reasons["renamed"] = private.unsafe_reasons
+            kinds |= private.type_param_kinds
     except Exception as exc:
         _LOGGER.debug("%s failed", path, exc_info=True)
         return FileReport(path=path, result=None, error=f"{type(exc).__name__}: {exc}")
@@ -164,7 +224,7 @@ def process_file(
         result=result,
         error=None,
         reasons=reasons,
-        kinds={**recipe.type_param_kinds, **private.type_param_kinds},
+        kinds=kinds,
         ignored=frozenset(recipe.ignored_names),
     )
 
@@ -198,9 +258,9 @@ def _process_files(
     *,
     min_python: tuple[int, int],
     project_root: Path,
-    localization: LocalizationSettings,
+    selection: Selection,
 ) -> dict[Path, FileReport]:
-    """Process files in order, each with the names graph says the project imports from it, again while those names change.
+    """Process files in order with selection, each with the names graph says the project imports from it, again while those names change.
 
     graph re-reads each file's imports after it is processed. A file processed more than once gets one merged report.
     """
@@ -218,7 +278,7 @@ def _process_files(
                 min_python=min_python,
                 project_root=project_root,
                 project_wide_imported_names=imported_names,
-                localization=localization,
+                selection=selection,
             )
             graph.refresh(path)
             if path in reports:
@@ -281,7 +341,8 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
     """Build the copy-pasteable commit message: what was done to which names, and what is left for manual review.
 
     Names are grouped by action with the number of files they were fixed in, followed by the number of imports made
-    lazy. The manual review line is left out when no file needs review.
+    lazy. The subject names PEP 695 when a function was converted and no import was made lazy, and is "Modernize N
+    files" otherwise. The manual review line is left out when no file needs review.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -291,10 +352,13 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
                 names_by_action[action][name] += 1
     version = ".".join(map(str, min_python))
     changes = [f"- {action}: {_format_names(file_counts)}" for action, file_counts in names_by_action.items() if file_counts]
-    subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
     lazy_imports = sum(report.lazy_imports for report in reports)
     if lazy_imports:
         changes.append(f"- TYPE_CHECKING imports made lazy: {lazy_imports}")
+    converted = names_by_action[_FIXED_DESCRIPTIONS["converted"]]
+    if converted and not lazy_imports:
+        subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
+    else:
         subject = f"Modernize {_files(len(modified))}"
     lines = [f"{subject} (Python {version}+).", "", *changes]
     review_line = _format_manual_review_line(reports)
@@ -464,7 +528,7 @@ def _format_report(
     reports: list[FileReport],
     *,
     project_root: Path,
-    localization: LocalizationSettings,
+    selection: Selection,
     commit_summary: str | None,
 ) -> str:
     """Build the full report as Markdown: MODIFIED / NEEDS MANUAL REVIEW / ERRORS sections.
@@ -472,8 +536,8 @@ def _format_report(
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
     its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
     files (nothing to change or review) are only counted, not listed, so the report shows what needs
-    attention. The IGNORED FILES section is only included when localization.ignored_files is not empty,
-    and the Ignored column when it is not empty or localization is disabled. The COMMIT MESSAGE section,
+    attention. The EXCLUDED FILES section is only included when selection.excluded_files is not empty,
+    and the Ignored column when it is not empty or the localize rule is not selected. The COMMIT MESSAGE section,
     with commit_summary in a code block, is only included when commit_summary is not None.
     """
     modified = [report for report in reports if has_fixed(report)]
@@ -488,10 +552,11 @@ def _format_report(
             f"manual review, {clean_count} clean, {len(errors)} errors"
         ),
     ]
-    if localization.ignored_files:
-        lines.extend(["", _heading(f"IGNORED FILES ({len(localization.ignored_files)})")])
-        lines.extend(f"  {_code(ignored.relative_to(project_root))}" for ignored in sorted(localization.ignored_files))
-    lines.extend(_summary_tables(reports, show_ignored=bool(localization.ignored_files) or not localization.enabled))
+    if selection.excluded_files:
+        lines.extend(["", _heading(f"EXCLUDED FILES ({len(selection.excluded_files)})")])
+        lines.extend(f"  {_code(excluded.relative_to(project_root))}" for excluded in sorted(selection.excluded_files))
+    show_ignored = bool(selection.excluded_files) or Rule.LOCALIZE not in selection.rules
+    lines.extend(_summary_tables(reports, show_ignored=show_ignored))
     lines.extend(["", _heading(f"MODIFIED ({len(modified)})")])
     lines.extend(_join_with_blank_lines([_modified_entry(report, project_root) for report in modified]))
 
@@ -514,10 +579,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="migration_type_recipes.py",
         usage="%(prog)s [OPTIONS] --py MAJOR.MINOR path",
-        epilog=textwrap.dedent("""\
-            Examples:
-                python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --ignore folder/types.py
-            """),
+        epilog="\n".join(
+            [
+                "Rules, in the order they run:",
+                *(f"    {rule:<15} {_RULE_DESCRIPTIONS[rule]}" for rule in Rule),
+                "",
+                "Examples:",
+                "    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py",
+                "    python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --select pep695,orphans",
+            ],
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("path", type=Path, help="A .py file or a directory to scan.")
@@ -529,54 +600,82 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=("Minimum Python version the target project supports is 3.12."),
     )
     parser.add_argument("--report", type=Path, metavar="PATH", help="Write the full Markdown report to this file.")
-    parser.add_argument(
-        "--no-ruff",
-        action="store_true",
-        help=(
-            "Skip the final `ruff check --fix --select F401,I001` and `ruff format` pass that drops imports made"
-            " unused, sorts the rest and formats the files."
-        ),
+    rule_selection = parser.add_argument_group("rule selection")
+    rule_selection.add_argument(
+        "--select",
+        action="extend",
+        type=_parse_rules,
+        metavar="RULE",
+        help=f"Comma-separated list of rules to run, or {_ALL} (the default).",
     )
-    parser.add_argument(
+    rule_selection.add_argument(
         "--ignore",
         action="extend",
-        nargs="+",
-        type=Path,
+        type=_parse_rules,
+        default=[],
+        metavar="RULE",
+        help="Comma-separated list of rules not to run.",
+    )
+    file_selection = parser.add_argument_group("file selection")
+    file_selection.add_argument(
+        "--exclude",
+        action="extend",
+        type=_parse_paths,
         default=[],
         metavar="FILE",
         help=(
-            "Files, relative to the scanned directory, that are left untouched; their type parameters are not copied "
-            "into the files importing them, which keep those imports. Give the path argument first, since this option "
-            "takes every value after it."
-        ),
-    )
-    parser.add_argument(
-        "--no-localization",
-        action="store_true",
-        help=(
-            "Keep the imports of project type parameters instead of copying their declarations into the importing file; "
-            "the functions using them are not converted."
+            "Comma-separated list of files, relative to the scanned directory, that are left untouched; their type "
+            "parameters are not copied into the files importing them, which keep those imports."
         ),
     )
     return parser
 
 
-def _localization_settings(parser: argparse.ArgumentParser, args: argparse.Namespace, project_root: Path) -> LocalizationSettings:
-    """Build the LocalizationSettings from --no-localization and --ignore, the latter resolved against project_root.
+def _selected_rules(parser: argparse.ArgumentParser, args: argparse.Namespace) -> frozenset[Rule]:
+    """Return the rules of --select, every rule without it, minus the rules of --ignore.
 
-    Calls parser.error, which exits with code 2, if an --ignore file does not exist.
+    Calls parser.error, which exits with code 2, for a rule named in --select that cannot run as selected: localize
+    without pep695, or lazy-imports with --py below PEP_810_MINIMUM.
     """
-    for ignored in args.ignore:
-        if not (project_root / ignored).is_file():
-            parser.error(f"--ignore: file does not exist: {ignored}")
-    return LocalizationSettings(
-        enabled=not args.no_localization,
-        ignored_files=frozenset((project_root / ignored).resolve() for ignored in args.ignore),
+    named = set(args.select or [_ALL])
+    ignored = set(args.ignore)
+    selected = _ALL_RULES if _ALL in named else frozenset(map(Rule, named))
+    rules = frozenset[Rule]() if _ALL in ignored else selected - frozenset(map(Rule, ignored))
+    if Rule.LOCALIZE in named and Rule.LOCALIZE in rules and Rule.PEP695 not in rules:
+        parser.error(f"{Rule.LOCALIZE} requires {Rule.PEP695}")
+    if Rule.LAZY_IMPORTS in named and Rule.LAZY_IMPORTS in rules and args.py < PEP_810_MINIMUM:
+        minimum = ".".join(map(str, PEP_810_MINIMUM))
+        parser.error(f"{Rule.LAZY_IMPORTS} requires --py {minimum} or higher")
+    return rules
+
+
+def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, project_root: Path, rules: frozenset[Rule]) -> Selection:
+    """Build the Selection from rules and --exclude, the latter resolved against project_root.
+
+    Calls parser.error, which exits with code 2, if an --exclude file does not exist.
+    """
+    for excluded in args.exclude:
+        if not (project_root / excluded).is_file():
+            parser.error(f"--exclude: file does not exist: {excluded}")
+    return Selection(
+        rules=rules,
+        excluded_files=frozenset((project_root / excluded).resolve() for excluded in args.exclude),
     )
 
 
+def _check_paths(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Call parser.error, which exits with code 2, if the path argument or the --report directory cannot be used."""
+    target: Path = args.path
+    if not target.exists():
+        parser.error(f"path does not exist: {target}")
+    if target.is_file() and target.suffix != ".py":
+        parser.error(f"not a Python file: {target}")
+    if args.report is not None and not args.report.parent.is_dir():
+        parser.error(f"--report: directory does not exist: {args.report.parent}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse arguments, run the recipes across the target, print progress and the commit message, return an exit code.
+    """Parse arguments, run the selected rules across the target, print progress and the commit message, return an exit code.
 
     Each file that raised an exception is printed with its error after the progress lines. Without a modified file,
     the manual review line is printed instead of the commit message. The report is written only if --report is given.
@@ -586,35 +685,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = build_arg_parser()
     args = parser.parse_args(argv)
-
-    target: Path = args.path
-    if not target.exists():
-        parser.error(f"path does not exist: {target}")
-    if target.is_file() and target.suffix != ".py":
-        parser.error(f"not a Python file: {target}")
-    if args.report is not None and not args.report.parent.is_dir():
-        parser.error(f"--report: directory does not exist: {args.report.parent}")
+    _check_paths(parser, args)
+    rules = _selected_rules(parser, args)
 
     # Absolute and normalized, so file paths match the paths ProjectImportGraph resolves imports to.
-    target = target.resolve()
+    target: Path = args.path.resolve()
     files = resolve_target_files(target)
     project_root = target if target.is_dir() else target.parent
     graph = ProjectImportGraph(files, project_root)
 
-    localization = _localization_settings(parser, args, project_root)
+    selection = _selection(parser, args, project_root, rules)
 
-    processed = [path for group in graph.processing_order() for path in group if path not in localization.ignored_files]
-    reports_by_path = _process_files(processed, graph, min_python=args.py, project_root=project_root, localization=localization)
-    # Only once every type parameter phase is done, so those phases see the imports as the project wrote them.
-    reports = [_make_imports_lazy(reports_by_path[path], args.py) for path in files if path in reports_by_path]
+    processed = [path for group in graph.processing_order() for path in group if path not in selection.excluded_files]
+    reports_by_path = _process_files(processed, graph, min_python=args.py, project_root=project_root, selection=selection)
+    reports = [reports_by_path[path] for path in files if path in reports_by_path]
+    if Rule.LAZY_IMPORTS in rules:
+        # Only once every type parameter phase is done, so those phases see the imports as the project wrote them.
+        reports = [_make_imports_lazy(report, args.py) for report in reports]
     for report in reports:
         if report.error is not None:
             cprint(f"File {report.path} failed: {report.error}", "red")
 
     modified_paths = [report.path for report in reports if has_fixed(report)]
-    ruff_ran = bool(modified_paths) and not args.no_ruff
-    if ruff_ran:
+    if Rule.RUFF_IMPORTS in rules:
         run_ruff_import_cleanup(modified_paths)
+    if Rule.RUFF_FORMAT in rules:
         run_ruff_format(modified_paths)
 
     commit_summary = _format_commit_summary(reports, args.py) if modified_paths else None
@@ -630,7 +725,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         report_text = _format_report(
             reports,
             project_root=project_root,
-            localization=localization,
+            selection=selection,
             commit_summary=commit_summary,
         )
         args.report.write_text(report_text)

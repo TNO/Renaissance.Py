@@ -36,25 +36,26 @@ def first(items: list[T]) -> T: ...
 On xarray, the tool converted type parameters in 8 files
 ([pydata/xarray#11768](https://github.com/pydata/xarray/pull/11768/commits/bb6033218eee48be64aba921265e3dd4e5aea106)).
 
-The tool runs four phases on each file:
+The tool runs four phases on each file. Each phase is a rule, named in brackets, that `--select` and `--ignore` choose
+(see *Rules*):
 
-1. **Localize.** An import of a type parameter from another project file (`from shapes import T`) is replaced by a copy
-   of its declaration.
-2. **Convert.** Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
+1. **Localize** (`localize`). An import of a type parameter from another project file (`from shapes import T`) is
+   replaced by a copy of its declaration. It runs only together with `pep695`.
+2. **Convert** (`pep695`). Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
    constraints and `default=` (`def f[T: str = str](...)`). `covariant=` and `contravariant=` (on `TypeVar` and
    `ParamSpec`) are dropped. A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do
    methods of a class generic over `T` (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
-3. **Remove.** A module-level declaration that nothing uses any more is deleted, including one left behind by `ruff`'s
-   `UP046` or `UP047`.
-4. **Drop the underscore.** `def f[_T](x: _T)` becomes `def f[T](x: T)`. `ruff`'s `UP049` does this too, but
-   together with `UP047` it can leave the uses as `_T`
+3. **Remove** (`orphans`). A module-level declaration that nothing uses any more is deleted, including one left
+   behind by `ruff`'s `UP046` or `UP047`.
+4. **Drop the underscore** (`private-names`). `def f[_T](x: _T)` becomes `def f[T](x: T)`. `ruff`'s `UP049` does this
+   too, but together with `UP047` it can leave the uses as `_T`
    ([astral-sh/ruff#21004](https://github.com/astral-sh/ruff/issues/21004)).
 
 Files are processed origins first, and again while the names other files import from them change. A declaration left
 unused by localization is therefore removed in the same run.
 
 With `--py 3.15` or higher, the tool then turns the imports of `if TYPE_CHECKING:` blocks into
-[lazy imports](type-checking-to-lazy-imports.md).
+[lazy imports](type-checking-to-lazy-imports.md) (`lazy-imports`).
 
 ## Inputs
 
@@ -69,31 +70,29 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`). Only a 
 - a renamed import (`from shapes import T as U`);
 - a re-export through an `__init__.py` that keeps its own import, for example because its `__all__` lists `T`.
 
-### Shared declaration files { #feature-type-parameter-modernization-ignore }
+### Shared declaration files { #feature-type-parameter-modernization-exclude }
 
 The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
-lists it. To keep a shared file such as `types.py`, name it with `--ignore FILE...`, relative to `<path>`. The file is
-not processed, and files importing from it keep that import, so their functions using it are not converted.
+lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. The file is not
+processed, and files importing from it keep that import, so their functions using it are not converted.
 
 ```shell
-python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --ignore pkg/types.py pkg/aliases.py
+python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py
 ```
 
-Put `<path>` before `--ignore`, which takes every value after it.
-
-### Disabling localization { #feature-type-parameter-modernization-no-localization }
+### Disabling localization { #feature-type-parameter-modernization-ignore-localize }
 
 A localized `T` is a copy, a different object from the original, so code that compares type parameters with `is`
-sees two objects. `--no-localization` keeps every project import of a type parameter, so the functions using it are not
-converted. Unlike `--ignore`, every file is still processed.
+sees two objects. `--ignore localize` keeps every project import of a type parameter, so the functions using it are not
+converted. Unlike `--exclude`, every file is still processed.
 
 ```shell
-python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --no-localization
+python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --ignore localize
 ```
 
 ## Outputs / effects
 
-- Files are changed in place, then cleaned up by the `ruff` step (see *The `ruff` step*).
+- Files are changed in place, then cleaned up by the ruff rules (see *The ruff rules*).
 - With `--report`, each refused change is listed with its reason (see *Constraints*). Without it, only the number of
   files left for manual review and their reasons are printed.
 - A file under `ERRORS` may be partly changed, since each phase is saved before the next one runs. A file that is not
@@ -133,7 +132,7 @@ The report does not explain these cases, so check the result with `git diff`. Th
 | An existing type parameter bracket split over lines                                       | Rebuilt on one line, without its comments                                                                                                    |
 | A localized declaration whose constructor this file already imports from another module   | A second import of the constructor shadows the first                                                                                         |
 | `_T` refused in one function of a file                                                    | Kept in the file's other functions too, or renamed there while the report lists `_T` only for review                                         |
-| `--no-ruff`                                                                               | Added imports are not merged or sorted; unused imports and extra blank lines stay                                                            |
+| `--ignore ruff-imports,ruff-format`                                                       | Added imports are not merged or sorted; unused imports and extra blank lines stay                                                            |
 | CRLF line endings                                                                         | A changed file is written back with LF                                                                                                       |
 
 ## Constraints
@@ -364,32 +363,55 @@ The type parameter keeps its leading underscore.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py <path> --py MAJOR.MINOR \
-    [--report PATH] [--no-ruff] [--ignore FILE...] [--no-localization]
+    [--report PATH] [--select RULE,...] [--ignore RULE,...] [--exclude FILE,...]
 ```
 
-| Argument            | Effect                                                                       |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `<path>`            | A `.py` file, or a directory scanned recursively                             |
-| `--py MAJOR.MINOR`  | Required. The oldest Python version the project supports, 3.12 or higher     |
-| `--report PATH`     | Write the Markdown report to `PATH`. Without it, no report is written        |
-| `--no-ruff`         | Skip the `ruff` step                                                         |
-| `--ignore FILE...`  | Leave these files untouched (see *Shared declaration files*)                 |
-| `--no-localization` | Keep every project import of a type parameter (see *Disabling localization*) |
+| Argument             | Effect                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `<path>`             | A `.py` file, or a directory scanned recursively                                        |
+| `--py MAJOR.MINOR`   | Required. The oldest Python version the project supports, 3.12 or higher                |
+| `--report PATH`      | Write the Markdown report to `PATH`. Without it, no report is written                   |
+| `--select RULE,...`  | Run only these rules (see *Rules*). `ALL`, the default, runs every rule                 |
+| `--ignore RULE,...`  | Do not run these rules                                                                  |
+| `--exclude FILE,...` | Leave these files untouched, relative to `<path>` (see *Shared declaration files*)      |
 
 A directory scan skips names starting with `.`, and `__pycache__` and `venv` directories. Files are changed in place,
 so run the tool on a clean git checkout.
 
-### The `ruff` step
+### Rules { #feature-type-parameter-modernization-rules }
 
-Unless `--no-ruff` is given, the CLI runs two commands on the modified files:
+The rules run in this order:
 
-1. `ruff check --fix --select F401,I001` removes unused imports, such as `TYPE_CHECKING`, and sorts the imports.
-2. `ruff format` formats the files.
+| Rule            | Effect                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `localize`      | Replace imports of project type parameters by a copy of their declaration (phase 1)             |
+| `pep695`        | Convert the functions to PEP 695 syntax (phase 2)                                               |
+| `orphans`       | Remove declarations that nothing uses (phase 3)                                                 |
+| `private-names` | Drop the leading underscore of PEP 695 type parameters (phase 4)                                |
+| `lazy-imports`  | Make the imports of `TYPE_CHECKING` blocks lazy, with `--py 3.15` or higher                     |
+| `ruff-imports`  | Remove unused imports and sort the imports of the modified files (see *The ruff rules*)         |
+| `ruff-format`   | Format the modified files (see *The ruff rules*)                                                |
+
+`--select` and `--ignore` take a comma-separated list and can be repeated. A rule named in `--select` that cannot run
+is a usage error: `localize` without `pep695`, or `lazy-imports` below `--py 3.15`. With `ALL`, `lazy-imports` is
+skipped below 3.15.
+
+```shell
+python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --select pep695,orphans
+```
+
+### The ruff rules
+
+The CLI runs two commands on the modified files:
+
+1. `ruff-imports`: `ruff check --fix --select F401,I001` removes unused imports, such as `TYPE_CHECKING`, and sorts
+   the imports.
+2. `ruff-format`: `ruff format` formats the files.
 
 - Both change whole files, including imports and lines the tool did not touch.
-- `--select` replaces the project's `select` and `ignore`; its other settings, such as `per-file-ignores` and
+- `ruff`'s `--select` replaces the project's `select` and `ignore`; its other settings, such as `per-file-ignores` and
   `line-length`, still apply. A project without a `ruff` configuration gets the one of the directory the CLI runs from.
-- Without `ruff` in the environment that runs the CLI, the step is silently skipped.
+- Without `ruff` in the environment that runs the CLI, the ruff rules are silently skipped.
 
 ### Output
 
@@ -451,21 +473,22 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 - `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
   declaration removed, and leading underscore removed. A file with lazy imports also gets a line such as
   `2 imports made lazy`.
-- `IGNORED FILES` lists the `--ignore` files, which are not counted as processed. With `--ignore` or
-  `--no-localization`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
+- `EXCLUDED FILES` lists the `--exclude` files, which are not counted as processed. With `--exclude` or
+  `--ignore localize`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
   of a syntax error, follow in a code block.
-- `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action. With lazy
-  imports, it starts with `Modernize N files` and gives their number.
+- `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
+  of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files` when a function was converted
+  and no import was made lazy, and with `Modernize N files` otherwise.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                                    |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The run completed, also when names need manual review                                                                                                      |
-| 1    | The run stopped on an uncaught exception                                                                                                                   |
-| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, or a missing `--ignore` file or `--report` directory |
-| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                       |
+| Code | Meaning                                                                                                                                                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The run completed, also when names need manual review                                                                                                                                                    |
+| 1    | The run stopped on an uncaught exception                                                                                                                                                                 |
+| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), or a missing `--exclude` file or `--report` directory |
+| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                     |
 
 ## Change considerations
 
