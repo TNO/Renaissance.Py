@@ -107,7 +107,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int main() { return 0; }")
         p = interface.create_statement("int main() { return $body; }")
-        assert_that(is_match(c.children[-1], p.children[-1], {}), is_(False))
+        assert_that(is_match(c.children[-1], p.children[-1], {}), equal_to(False))
 
     def test_is_match_clang_patterns_with_decl(self) -> None:
         """AI: Verify a return statement matches a placeholder pattern when the placeholder is declared."""
@@ -115,7 +115,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int $body=0; int main() { return 0; }")
         p = interface.create_statement("int $body=0; int main() { return $body; }")
-        assert_that(is_match(c.children[-1], p.children[-1], {}), is_(True))
+        assert_that(is_match(c.children[-1], p.children[-1], {}), equal_to(True))
 
     def test_is_match_clang_tree(self) -> None:
         """AI: Verify is_match_tree confirms a matching statement tree against its pattern."""
@@ -123,7 +123,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int $body=0; int main() { return 0; }")
         p = interface.create_statement("int $body=0; int main() { return $body; }")
-        assert_that(is_match_tree([c.children[-1]], [p.children[-1]], {}), is_(True))
+        assert_that(is_match_tree([c.children[-1]], [p.children[-1]], {}), equal_to(True))
 
     def test_is_match_clang_patterns(self) -> None:
         """AI: Verify MatchFinder.match_pattern finds one match for a statement against its pattern."""

@@ -7,7 +7,7 @@
 """Tests for matching C AST patterns via MatchFinder."""
 
 import pytest
-from hamcrest import assert_that, greater_than_or_equal_to, has_length, is_
+from hamcrest import assert_that, equal_to, greater_than_or_equal_to, has_length, is_
 from more_itertools.more import last
 
 from c_cpp.factories import Factories
@@ -493,7 +493,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         statement_pattern = pattern_factory.create_statement("x=3;", extra_declarations=["int x;"])
         assert_that(
             is_match(expression_pattern, statement_pattern, {}),
-            is_(False),
+            equal_to(False),
             "An expression doesn't match a statement",
         )
 
@@ -501,7 +501,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         statement_pattern = pattern_factory.create_statement("f();", extra_declarations=["int f();"])
         assert_that(
             is_match(expression_pattern, statement_pattern, {}),
-            is_(False),
+            equal_to(False),
             "An expression doesn't match a statement",
         )
 

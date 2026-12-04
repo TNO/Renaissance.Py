@@ -9,7 +9,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from hamcrest import assert_that, has_item, instance_of, is_, not_
+from hamcrest import assert_that, equal_to, has_item, instance_of, is_, not_
 lazy import networkx as nx
 lazy import tree_sitter_python
 lazy from pytest_mock import MockerFixture
@@ -131,7 +131,7 @@ class TestPythonCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/project/src/foo.py", lst)
 
-        assert_that(extractor.graph.has_edge("/project/src", "/project/src/foo.py"), is_(True))
+        assert_that(extractor.graph.has_edge("/project/src", "/project/src/foo.py"), equal_to(True))
         assert_that(extractor.graph.edges["/project/src", "/project/src/foo.py"]["type"], is_("contains"))
 
     def test_adds_function_node_for_function_definition(self) -> None:
@@ -153,7 +153,7 @@ class TestPythonCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/foo.py", lst)
 
-        assert_that(extractor.graph.has_edge("/src/foo.py", "my_func"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/foo.py", "my_func"), equal_to(True))
         assert_that(extractor.graph.edges["/src/foo.py", "my_func"]["type"], is_("defines"))
 
     def test_adds_call_node_for_call(self) -> None:
@@ -175,7 +175,7 @@ class TestPythonCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/foo.py", lst)
 
-        assert_that(extractor.graph.has_edge("/src/foo.py", "some_func"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/foo.py", "some_func"), equal_to(True))
         assert_that(extractor.graph.edges["/src/foo.py", "some_func"]["type"], is_("calls"))
 
     def test_ignores_unrelated_node_kinds(self) -> None:
@@ -256,7 +256,7 @@ class TestJavaCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/Main.java", lst)
 
-        assert_that(extractor.graph.has_edge("/src/Main.java", "doSomething"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/Main.java", "doSomething"), equal_to(True))
         assert_that(extractor.graph.edges["/src/Main.java", "doSomething"]["type"], is_("defines"))
 
     def test_adds_method_invocation_node(self) -> None:
@@ -278,7 +278,7 @@ class TestJavaCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/Main.java", lst)
 
-        assert_that(extractor.graph.has_edge("/src/Main.java", "obj.doSomething"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/Main.java", "obj.doSomething"), equal_to(True))
         assert_that(extractor.graph.edges["/src/Main.java", "obj.doSomething"]["type"], is_("calls"))
 
 
@@ -335,7 +335,7 @@ class TestCppCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/main.cpp", lst)
 
-        assert_that(extractor.graph.has_edge("/src/main.cpp", "main"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/main.cpp", "main"), equal_to(True))
         assert_that(extractor.graph.edges["/src/main.cpp", "main"]["type"], is_("defines"))
 
     def test_adds_call_expression_node(self) -> None:
@@ -357,7 +357,7 @@ class TestCppCodeGraphExtractor(TestBaseCodeGraphExtractor):
 
         extractor._process_file("/src/main.cpp", lst)
 
-        assert_that(extractor.graph.has_edge("/src/main.cpp", "printf"), is_(True))
+        assert_that(extractor.graph.has_edge("/src/main.cpp", "printf"), equal_to(True))
         assert_that(extractor.graph.edges["/src/main.cpp", "printf"]["type"], is_("calls"))
 
     def test_ignores_unrelated_node_kinds(self) -> None:

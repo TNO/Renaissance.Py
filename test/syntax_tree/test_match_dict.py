@@ -6,7 +6,7 @@
 
 """Tests for the is_match_dict dictionary matching helper."""
 
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to
 
 from renaissance.syntax_tree.match_finder import is_match_dict
 
@@ -24,13 +24,13 @@ class TestIsMatchDict:
         """AI: Verify dicts with a differing key do not match."""
         src = {"a": "asd", "b": "zxc"}
         cmp = {"a": "asd", "c": "zxc"}
-        assert_that(is_match_dict(src, cmp), is_(False))
+        assert_that(is_match_dict(src, cmp), equal_to(False))
 
     def test_is_same_dict_extra_key(self) -> None:
         """AI: Verify src having an extra key not present in cmp causes a mismatch."""
         src = {"a": "asd", "b": "zxc", "extra": "zxc"}
         cmp = {"a": "asd", "b": "zxc"}
-        assert_that(is_match_dict(src, cmp), is_(False))
+        assert_that(is_match_dict(src, cmp), equal_to(False))
 
     def test_is_same_dict_missing_key(self) -> None:
         """AI: Verify src missing a key present in cmp causes a mismatch."""
@@ -41,7 +41,7 @@ class TestIsMatchDict:
                 src,
                 cmp,
             ),
-            is_(False),
+            equal_to(False),
         )
 
     def test_is_same_dict_extra_irelevent_key(self) -> None:
@@ -51,7 +51,7 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "zxc",
         }
-        assert_that(is_match_dict(src, cmp, {}), is_(True))
+        assert_that(is_match_dict(src, cmp, {}), equal_to(True))
 
     def test_is_same_dict_key_in_expansion(self) -> None:
         """AI: Verify a placeholder value in cmp matches when it's bound to the corresponding value in the expansion map."""
@@ -63,7 +63,7 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "$var",
         }
-        assert_that(is_match_dict(src, cmp, {"$var": ["zxc"]}), is_(True))
+        assert_that(is_match_dict(src, cmp, {"$var": ["zxc"]}), equal_to(True))
 
     def test_is_same_dict_key_no_expansion(self) -> None:
         """AI: Verify a placeholder value in cmp matches src when no expansion map is provided."""
@@ -75,7 +75,7 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "$var",
         }
-        assert_that(is_match_dict(src, cmp), is_(True))
+        assert_that(is_match_dict(src, cmp), equal_to(True))
 
     def test_is_same_dict_key_in_expansion_with_different_value(self) -> None:
         """AI: Verify a placeholder value in cmp mismatches when the expansion map binds a different value."""
@@ -87,7 +87,7 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "$var",
         }
-        assert_that(is_match_dict(src, cmp, {"$var": "_xc"}), is_(False))
+        assert_that(is_match_dict(src, cmp, {"$var": "_xc"}), equal_to(False))
 
     def test_is_same_dict_key_in_expansion_in_src_should_not_happen(self) -> None:
         """AI: Verify a placeholder value appearing in src (not cmp) does not match a literal value in cmp."""
@@ -99,4 +99,4 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "zxc",
         }
-        assert_that(is_match_dict(src, cmp), is_(False))
+        assert_that(is_match_dict(src, cmp), equal_to(False))

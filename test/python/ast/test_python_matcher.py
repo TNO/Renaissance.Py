@@ -48,25 +48,25 @@ class TestPythonMatcher:
         if_then_elif_statement = self.pattern_factory.create_statement(code_if_then_elif_statement)
         if_then_else_if_statement = self.pattern_factory.create_statement(code_if_then_else_if_statement)
 
-        assert_that(is_match(if_then_statement, if_then_statement), is_(True))
-        assert_that(is_match(if_then_statement, if_then_else_statement), is_(False))
-        assert_that(is_match(if_then_statement, if_then_elif_statement), is_(False))
-        assert_that(is_match(if_then_statement, if_then_else_if_statement), is_(False))
+        assert_that(is_match(if_then_statement, if_then_statement), equal_to(True))
+        assert_that(is_match(if_then_statement, if_then_else_statement), equal_to(False))
+        assert_that(is_match(if_then_statement, if_then_elif_statement), equal_to(False))
+        assert_that(is_match(if_then_statement, if_then_else_if_statement), equal_to(False))
 
-        assert_that(is_match(if_then_else_statement, if_then_statement), is_(False))
-        assert_that(is_match(if_then_else_statement, if_then_else_statement), is_(True))
-        assert_that(is_match(if_then_else_statement, if_then_elif_statement), is_(False))
-        assert_that(is_match(if_then_else_statement, if_then_else_if_statement), is_(False))
+        assert_that(is_match(if_then_else_statement, if_then_statement), equal_to(False))
+        assert_that(is_match(if_then_else_statement, if_then_else_statement), equal_to(True))
+        assert_that(is_match(if_then_else_statement, if_then_elif_statement), equal_to(False))
+        assert_that(is_match(if_then_else_statement, if_then_else_if_statement), equal_to(False))
 
-        assert_that(is_match(if_then_elif_statement, if_then_statement), is_(False))
-        assert_that(is_match(if_then_elif_statement, if_then_else_statement), is_(False))
-        assert_that(is_match(if_then_elif_statement, if_then_elif_statement), is_(True))
-        assert_that(is_match(if_then_elif_statement, if_then_else_if_statement), is_(True))
+        assert_that(is_match(if_then_elif_statement, if_then_statement), equal_to(False))
+        assert_that(is_match(if_then_elif_statement, if_then_else_statement), equal_to(False))
+        assert_that(is_match(if_then_elif_statement, if_then_elif_statement), equal_to(True))
+        assert_that(is_match(if_then_elif_statement, if_then_else_if_statement), equal_to(True))
 
-        assert_that(is_match(if_then_else_if_statement, if_then_statement), is_(False))
-        assert_that(is_match(if_then_else_if_statement, if_then_else_statement), is_(False))
-        assert_that(is_match(if_then_else_if_statement, if_then_elif_statement), is_(True))
-        assert_that(is_match(if_then_else_if_statement, if_then_else_if_statement), is_(True))
+        assert_that(is_match(if_then_else_if_statement, if_then_statement), equal_to(False))
+        assert_that(is_match(if_then_else_if_statement, if_then_else_statement), equal_to(False))
+        assert_that(is_match(if_then_else_if_statement, if_then_elif_statement), equal_to(True))
+        assert_that(is_match(if_then_else_if_statement, if_then_else_if_statement), equal_to(True))
 
     def test_is_match_if_statements(self) -> None:
         """AI: Verify variant_in_match_stmt finds no variants matching a bare if against an if/else-if statement's else branch."""
@@ -116,14 +116,14 @@ class TestPythonMatcher:
         simple = self.pattern_factory.create_statement("$pa(55)")
 
         assert_that(simple.parser_kind, is_("Expr"))
-        assert_that(is_match(atu.children[0], simple, {}), is_(True))
+        assert_that(is_match(atu.children[0], simple, {}), equal_to(True))
 
     def test_generic_is_match_any_assignment(self) -> None:
         """AI: Verify an assignment statement matches a single MATCH_ONE placeholder pattern."""
         atu = self.factory.create_from_text("na=55", "test.py")
         simple = self.pattern_factory.create_statement("$pa")
         assert_that(simple.pattern_kind, is_(PatternKind.MATCH_ONE))
-        assert_that(is_match(atu.children[0], simple, {}), is_(True))
+        assert_that(is_match(atu.children[0], simple, {}), equal_to(True))
 
     def test_match_multiple_single_stmt(self) -> None:
         """AI: Verify a single-placeholder pattern matches all four statements in the module."""
@@ -145,10 +145,10 @@ class TestPythonMatcher:
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
 
         simple = self.pattern_factory.create_statement("$pa(55)")
-        assert_that(is_match(atu.children[0], simple), is_(True))
-        assert_that(is_match(atu.children[1], simple), is_(False))
-        assert_that(is_match(atu.children[2], simple), is_(False))
-        assert_that(is_match(atu.children[3], simple), is_(False))
+        assert_that(is_match(atu.children[0], simple), equal_to(True))
+        assert_that(is_match(atu.children[1], simple), equal_to(False))
+        assert_that(is_match(atu.children[2], simple), equal_to(False))
+        assert_that(is_match(atu.children[3], simple), equal_to(False))
         result = MatchFinder.match_pattern(atu.children, [simple])
         assert_that(result, has_length(1))
 

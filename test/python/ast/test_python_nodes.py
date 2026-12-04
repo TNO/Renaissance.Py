@@ -9,7 +9,7 @@
 from ast import AST
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to, is_
 
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -103,7 +103,7 @@ def outer():
     def test_stmt_kind_in_context(self, _, factory, raw, kind) -> None:
         """AI: Verify context-dependent statement kinds (With, Await, BinOp, Nonlocal, etc.) are found somewhere in the parsed tree."""
         it = factory.create_from_text(raw, "context.py")
-        assert_that(any(has_parser_or_semantic_kind(node, kind) for node in traverse(it) if hasattr(node, "parser_kind")), is_(True))
+        assert_that(any(has_parser_or_semantic_kind(node, kind) for node in traverse(it) if hasattr(node, "parser_kind")), equal_to(True))
 
     @pytest.mark.parametrize(("_", "factory", "raw", "kind"), Factories.extend_for_patterns([("global x", "Global")]))
     def test_global_stmt(self, _, factory, raw, kind) -> None:

@@ -7,7 +7,7 @@
 """Tests for building Python AST patterns via PythonPatternFactory."""
 
 import pytest
-from hamcrest import assert_that, has_length, is_, is_in
+from hamcrest import assert_that, equal_to, has_length, is_, is_in
 
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -31,7 +31,7 @@ class TestPythonFactory:
     def test_statement(self, statement) -> None:
         """Test the creation of a statement in Python."""
         node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.is_statement, is_(True))
+        assert_that(node.is_statement, equal_to(True))
         assert_that(node.signature, is_(statement))
 
     @pytest.mark.parametrize(

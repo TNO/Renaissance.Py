@@ -243,8 +243,8 @@ class TestPythonRefactoring:
         subject = UnitToPytest("test_foo.py")
         class_node = subject.find_semantic_kind(SemanticKind.CLASS)[0]
 
-        assert_that(subject.class_declares_base(class_node, "Base"), is_(True))
-        assert_that(subject.class_declares_base(class_node, "Other"), is_(False))
+        assert_that(subject.class_declares_base(class_node, "Base"), equal_to(True))
+        assert_that(subject.class_declares_base(class_node, "Other"), equal_to(False))
 
     def test_class_declares_base_does_not_follow_transitive_inheritance(self, mocker: MockerFixture) -> None:
         """Verify class_declares_base checks only direct bases, not transitive ancestors."""
@@ -265,8 +265,8 @@ class TestPythonRefactoring:
         class_nodes = subject.find_semantic_kind(SemanticKind.CLASS)
         bottom_node = next(node for node in class_nodes if node.name == "Bottom")
 
-        assert_that(subject.class_declares_base(bottom_node, "Middle"), is_(True))
-        assert_that(subject.class_declares_base(bottom_node, "Top"), is_(False))
+        assert_that(subject.class_declares_base(bottom_node, "Middle"), equal_to(True))
+        assert_that(subject.class_declares_base(bottom_node, "Top"), equal_to(False))
 
     # ------------------------------------------------------------------
     # process() — skip branch

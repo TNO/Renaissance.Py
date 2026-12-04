@@ -40,7 +40,7 @@ class TestUnitToPytest:
          1
             """,
         )
-        assert_that(subject.has_changed(), is_(False))
+        assert_that(subject.has_changed(), equal_to(False))
 
     def test_convert_test_class_updates_only_testcase_bases(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_test_class rewrites only classes that extend TestCase, and normalizes their names."""

@@ -14,6 +14,7 @@ from hamcrest import (
     assert_that,
     calling,
     empty,
+    equal_to,
     has_length,
     is_,
     is_not,
@@ -59,21 +60,21 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("1")
         pattern = None
 
-        assert_that(is_match_tree(src, pattern), is_(False))
+        assert_that(is_match_tree(src, pattern), equal_to(False))
 
     def test_empty_lists_with_empty_pattern(self) -> None:
         """AI: Verify is_match_tree returns True for two empty lists."""
         src = []
         pattern = []
 
-        assert_that(is_match_tree(src, pattern), is_(True))
+        assert_that(is_match_tree(src, pattern), equal_to(True))
 
     def test_lists_with_empty_pattern(self) -> None:
         """AI: Verify is_match_tree returns False when the source is non-empty but the pattern is empty."""
         src = self.pattern_factory.create_statements("1")
         pattern = []
 
-        assert_that(is_match_tree(src, pattern), is_(False))
+        assert_that(is_match_tree(src, pattern), equal_to(False))
 
     # TODO(FrancescoPezzella): passes only after another test has run PythonFactory(ast.AST), which patches parser_kind onto
     #  every ast class.
@@ -89,42 +90,42 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("1")
         pattern = ast.Name("name")
 
-        assert_that(is_match_tree(src, [pattern]), is_(False))
+        assert_that(is_match_tree(src, [pattern]), equal_to(False))
 
     def test_empty_lists_with_pattern(self) -> None:
         """AI: Verify is_match_tree returns False when the source is empty but the pattern is non-empty."""
         src = []
         pattern = self.pattern_factory.create_statements("1")
 
-        assert_that(is_match_tree(src, pattern), is_(False))
+        assert_that(is_match_tree(src, pattern), equal_to(False))
 
     def test_lists_with_list(self) -> None:
         """AI: Verify is_match_tree matches when source and pattern are identical statement lists."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
 
-        assert_that(is_match_tree(src, pattern), is_(True))
+        assert_that(is_match_tree(src, pattern), equal_to(True))
 
     def test_lists_with_matcher(self) -> None:
         """AI: Verify is_match_tree matches any statement list against a bare multi-placeholder pattern."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$name")
 
-        assert_that(is_match_tree(src, pattern), is_(True))
+        assert_that(is_match_tree(src, pattern), equal_to(True))
 
     def test_lists_with_list_with_matcher_at_end(self) -> None:
         """AI: Verify is_match_tree matches when a multi-placeholder trails a fixed prefix."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("1\n2\n$$name")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_at_start(self) -> None:
         """AI: Verify is_match_tree matches when a multi-placeholder leads a fixed suffix."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$name\n5\n6")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_multi_single(self) -> None:
         """AI: Verify a multi-placeholder followed by a single-placeholder captures the expected split of statements."""
@@ -143,7 +144,7 @@ class TestMatchTree:
         pattern = self.pattern_factory.create_statements("1\n2\n$$name\n$name")
         exp = {}
 
-        assert_that(is_match_tree(src, pattern, exp), is_(True))
+        assert_that(is_match_tree(src, pattern, exp), equal_to(True))
 
         assert_that(exp["$$name"], has_length(3))
         assert_that(exp["$name"], has_length(1))
@@ -153,56 +154,56 @@ class TestMatchTree:
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("1\n$$name\n6")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_in_both_end(self) -> None:
         """AI: Verify is_match_tree matches when multi-placeholders bracket a fixed middle statement."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$start\n3\n$$end")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_in_both_end_empty_list_at_start(self) -> None:
         """AI: Verify is_match_tree matches when the leading multi-placeholder captures zero statements."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$start\n1\n$$end")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_in_both_end_empty_list_at_the_end(self) -> None:
         """AI: Verify is_match_tree matches when the trailing multi-placeholder captures zero statements."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$start\n6\n$$end")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_in_both_end__mismatch(self) -> None:
         """AI: Verify is_match_tree returns False when two same-named multi-placeholders can't reconcile a mismatched split."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n61\n2\n3\n4\n5\n6")
         pattern = self.pattern_factory.create_statements("$$seq\n61\n$$seq")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(False))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(False))
 
     def test_lists_with_list_with_matcher_in_both_end_same_pattern(self) -> None:
         """AI: Verify is_match_tree returns False when the source lacks the trailing statement required by the pattern."""
         src = self.pattern_factory.create_statements("1\n2\n3\n4\n5\n61\n2\n3\n4\n5")
         pattern = self.pattern_factory.create_statements("$$seq\n61\n$$seq")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(False))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(False))
 
     def test_lists_with_list_with_matcher_in_matcher_in_between(self) -> None:
         """AI: Verify is_match_tree matches a same-named multi-placeholder pair sandwiched between fixed statements."""
         src = self.pattern_factory.create_statements("2\n3\n4\n5\n61\n2\n3\n4\n5\n7\n8\n9")
         pattern = self.pattern_factory.create_statements("$$seq\n61\n$$seq\n7\n8\n9")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(True))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(True))
 
     def test_lists_with_list_with_matcher_in_matcher_in_between_but_has_leftover(self) -> None:
         """AI: Verify is_match_tree returns False when trailing source statements are left unmatched after the pattern."""
         src = self.pattern_factory.create_statements("2\n3\n4\n5\n61\n2\n3\n4\n5\n7\n8\n9")
         pattern = self.pattern_factory.create_statements("$$seq\n61\n$$seq")
 
-        assert_that(is_match_tree(src, pattern, {}), is_(False))
+        assert_that(is_match_tree(src, pattern, {}), equal_to(False))
 
     def test_find_in_list(self) -> None:
         """AI: Verify find_in_list returns the index of the first matching statement."""

@@ -7,7 +7,7 @@
 """Tests for the descendant AST pattern matching example helper."""
 
 import pytest
-from hamcrest import assert_that, has_length, is_
+from hamcrest import assert_that, equal_to, has_length
 
 from c_cpp.factories import Factories
 from rejuvenation.descendant_search import find_descendant_match
@@ -109,14 +109,14 @@ class TestBasic:
         expression1_pattern: NodeProtocol = pattern_factory.create_expression("x=3", ["int x;"])
         assert_that(
             is_match(expression1_pattern, expression1_pattern, {}),
-            is_(True),
+            equal_to(True),
             "An expression matches itself",
         )
 
         expression2_pattern = pattern_factory.create_expression("x=3", ["int x;"])
         assert_that(
             is_match(expression1_pattern, expression2_pattern, {}),
-            is_(True),
+            equal_to(True),
             "Identical expressions match",
         )
 
@@ -127,14 +127,14 @@ class TestBasic:
         expression1_pattern = pattern_factory.create_expression("f()", ["int f();"])
         assert_that(
             is_match(expression1_pattern, expression1_pattern, {}),
-            is_(True),
+            equal_to(True),
             "An expression matches itself",
         )
 
         expression2_pattern = pattern_factory.create_expression("f()", ["int f();"])
         assert_that(
             is_match(expression1_pattern, expression2_pattern, {}),
-            is_(True),
+            equal_to(True),
             "Identical expressions match",
         )
 
@@ -145,14 +145,14 @@ class TestBasic:
         statement1_pattern = pattern_factory.create_statement("f();", extra_declarations=["int f();"])
         assert_that(
             is_match(statement1_pattern, statement1_pattern, {}),
-            is_(True),
+            equal_to(True),
             "A statement matches itself",
         )
 
         statement2_pattern = pattern_factory.create_statement("f ( ) ;", extra_declarations=["int f();"])
         assert_that(
             is_match(statement1_pattern, statement2_pattern),
-            is_(True),
+            equal_to(True),
             "Identical statements match",
         )
 
@@ -160,6 +160,6 @@ class TestBasic:
         expression_pattern = pattern_factory.create_expression("f(3)", ["int f();"])
         assert_that(
             is_match(statement1_pattern, expression_pattern),
-            is_(False),
+            equal_to(False),
             "A statement doesn't match an expression",
         )
