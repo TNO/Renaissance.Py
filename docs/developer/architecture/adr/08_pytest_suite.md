@@ -163,6 +163,9 @@ Some assertions look valid but test less than they seem:
 - An assertion that cannot fail tests nothing, such as `has_length(greater_than_or_equal_to(0))`, or
   comparing an expression with itself in `equal_to(x)` or `same_instance(x)`.
 
+CI enforces these rules with `tools/check_hamcrest.py`. A justified exception is suppressed with a
+`# check_hamcrest: ignore[<rule>]` comment on one of the lines of the reported code.
+
 ## Example
 
 ```python
