@@ -7,7 +7,7 @@
 """Tests for matching C AST patterns via MatchFinder."""
 
 import pytest
-from hamcrest import assert_that, equal_to, greater_than_or_equal_to, has_length, is_
+from hamcrest import assert_that, empty, equal_to, has_length, is_, not_
 from more_itertools.more import last
 
 from c_cpp.factories import Factories
@@ -478,7 +478,7 @@ class TestUseAtuToCreatePattern(TestCMatchFinder):
         func_body = atu.children[-1].children[2].children
         result = match_pattern(func_body, [statements], recursive=True)
         # should find multiple matches, at least the one in the pattern and the one in the function body
-        assert_that(result, has_length(greater_than_or_equal_to(1)))
+        assert_that(result, not_(empty()))
         # unreliable to check the exact number of matches due to the pattern also matching the pattern itself
         # text= result.filter(lambda match: match.patterns == names).map(lambda match: match.nodes[0])
         #             .filter(ASTNode.is_part_of_translation_unit).map(ASTNode.text).to_list()
