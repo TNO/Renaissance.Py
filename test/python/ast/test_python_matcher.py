@@ -10,7 +10,7 @@ import ast
 import textwrap
 
 import pytest
-from hamcrest import assert_that, empty, greater_than, has_length, is_, is_not, not_none
+from hamcrest import assert_that, empty, equal_to, greater_than, has_length, is_, is_not, not_none
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -313,7 +313,7 @@ class TestPythonMatcher:
         """AI: Verify a statement pattern with a different argument is not equal to the parsed module's statement."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
         simple = self.pattern_factory.create_statement("pa(66)")
-        assert_that(simple, is_not(atu.children[0]))
+        assert_that(simple, is_not(equal_to(atu.children[0])))
 
     def test_replace_multiple_different_nodes(self) -> None:
         """AI: Verify a multi-statement module with imports and nested if/else branches parses successfully."""
