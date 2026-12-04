@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-from hamcrest import assert_that, empty, is_not, not_none
+from hamcrest import assert_that, empty, not_, not_none
 
 import targets
 from renaissance.integrations.python.ast.extractor import PythonExtractor
@@ -29,10 +29,10 @@ class TestPythonExtractor:
         extractor = PythonExtractor()
         extractor.process(Path(targets.__file__).parent / "demo.py")
 
-        assert_that(extractor.codebase, is_not(empty()))
+        assert_that(extractor.codebase, not_(empty()))
         assert_that(extractor.graph, not_none())
-        assert_that(extractor.graph.nodes, is_not(empty()))
-        assert_that(extractor.graph.edges, is_not(empty()))
+        assert_that(extractor.graph.nodes, not_(empty()))
+        assert_that(extractor.graph.edges, not_(empty()))
 
     def test_extract_python_file_and_save_graphml(self) -> None:
         """AI: Verify processing a Python file and saving its graph produces a readable graphml file."""
@@ -43,7 +43,7 @@ class TestPythonExtractor:
         try:
             with graphml.open() as f:
                 content = f.readlines()
-                assert_that(content, is_not(empty()), "demo.graphml")
+                assert_that(content, not_(empty()), "demo.graphml")
         finally:
             if graphml.exists():
                 graphml.unlink()

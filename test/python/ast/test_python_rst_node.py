@@ -20,7 +20,7 @@ from hamcrest import (
     has_length,
     has_properties,
     has_property,
-    is_not,
+    not_,
     same_instance,
 )
 from hypothesis import HealthCheck, given, settings
@@ -232,13 +232,13 @@ class Parent:
         factory = PythonFactory(PythonRstNode)
         node = factory.create_from_text(code)
         print(f"testing {code=} with PythonRstNode")
-        assert_that(node.children[0].semantic_kind, is_not(same_instance(SemanticKind.NODE)), f"{code=}")
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)), f"{code=}")
 
     def test_corner_case(self) -> None:
         """AI: Verify a class name made of exotic unicode characters yields a non-NODE-kind child."""
         factory = PythonFactory(PythonRstNode)
         node = factory.create_from_text("class ŻP𭻊鲖ÉØ_ąň𣑗: pass\n")
-        assert_that(node.children[0].semantic_kind, is_not(same_instance(SemanticKind.NODE)))
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)))
 
     @pytest.mark.parametrize(
         "code",

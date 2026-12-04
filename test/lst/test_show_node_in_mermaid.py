@@ -11,7 +11,7 @@ import textwrap
 import pytest
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
-from hamcrest import assert_that, empty, is_not
+from hamcrest import assert_that, empty, not_
 lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
@@ -43,4 +43,4 @@ class TestShowNodeInMermaid:
         result = self.process_code(module, raw)
         # with open(f"lst_output_{module.__name__}.mmd", "w") as f:
         #     f.write(mermaid)
-        assert_that(textwrap.dedent(result), is_not(empty()))
+        assert_that(textwrap.dedent(result), not_(empty()))

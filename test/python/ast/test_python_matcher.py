@@ -10,7 +10,7 @@ import ast
 import textwrap
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, greater_than, has_length, is_not, not_none
+from hamcrest import assert_that, empty, equal_to, greater_than, has_length, not_, not_none
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -316,7 +316,7 @@ class TestPythonMatcher:
         """AI: Verify a statement pattern with a different argument is not equal to the parsed module's statement."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
         simple = self.pattern_factory.create_statement("pa(66)")
-        assert_that(simple, is_not(equal_to(atu.children[0])))
+        assert_that(simple, not_(equal_to(atu.children[0])))
 
     def test_replace_multiple_different_nodes(self) -> None:
         """AI: Verify a multi-statement module with imports and nested if/else branches parses successfully."""
@@ -545,6 +545,6 @@ class TestPythonMatcher:
         atu = self.factory.create_from_text(example_code)
         pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)\n$f($$before, $b, $$after)")
         variants = find_variants(atu.children, pattern)
-        assert_that(variants, is_not(empty()))
-        assert_that(variants, is_not(empty()))
+        assert_that(variants, not_(empty()))
+        assert_that(variants, not_(empty()))
         assert_that(match_pattern(atu.children, pattern), has_length(1))

@@ -7,7 +7,7 @@
 """Tests for concrete (LST-level) pattern matching against tree-sitter-parsed Python code."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, is_not
+from hamcrest import assert_that, empty, equal_to, has_length, not_
 lazy import tree_sitter_python
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
@@ -79,7 +79,7 @@ class TestConcretePatternMatcher:
         c = interface.create_statement("if x:  print(x)")
         p = interface.create_statement("if x:  $body")
         assert_that(is_match(c, p), equal_to(True))
-        assert_that(match_pattern([c], [p]), is_not(empty()))
+        assert_that(match_pattern([c], [p]), not_(empty()))
 
     def test_is_match(self) -> None:
         """AI: Verify an identical function definition pattern matches itself."""

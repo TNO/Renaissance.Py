@@ -7,7 +7,7 @@
 """Tests for the Pythonic-style (RST) AST pattern matching."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_in, is_not, none, not_, same_instance
+from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_in, none, not_, same_instance
 
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -138,7 +138,7 @@ class TestPythonicStyle:
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         PythonPatternFactory(self.factory)
         match_one = self.pattern_factory.create("$pa")
-        assert_that(atu.children[0], is_not(equal_to(match_one)))
+        assert_that(atu.children[0], not_(equal_to(match_one)))
 
     def test_is_match_all_stmt(self) -> None:
         """AI: Verify a MATCH_ALL placeholder pattern's node is contained within the parsed module."""
@@ -181,10 +181,10 @@ class TestPythonicStyle:
         """AI: Verify an exact statement pattern equals only the matching node among the module's siblings."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         simple = self.pattern_factory.create_statement("ca(555)").node
-        assert_that(atu[0], is_not(equal_to(simple)))
+        assert_that(atu[0], not_(equal_to(simple)))
         assert_that(atu[1], equal_to(simple))
-        assert_that(atu[2], is_not(equal_to(simple)))
-        assert_that(atu[3], is_not(equal_to(simple)))
+        assert_that(atu[2], not_(equal_to(simple)))
+        assert_that(atu[3], not_(equal_to(simple)))
         result = [node for node in atu if node == simple]
         assert_that(result, has_length(1))
 

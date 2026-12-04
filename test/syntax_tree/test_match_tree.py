@@ -16,8 +16,8 @@ from hamcrest import (
     empty,
     equal_to,
     has_length,
-    is_not,
     less_than,
+    not_,
     raises,
 )
 
@@ -306,7 +306,7 @@ class TestMatchTree:
         pattern = self.pattern_factory.create_statements("assertEqual($$args)")
         matches = match_pattern(statement, pattern)
         assert_that(matches, has_length(1))
-        assert_that(matches[0].expansions["$$args"], is_not(empty()))
+        assert_that(matches[0].expansions["$$args"], not_(empty()))
 
     def test_find_all_in_python_arg_list_with_expansion2(self) -> None:
         """AI: Verify match_pattern finds a function def matched by a variadic-parameter pattern and captures a non-empty expansion."""
@@ -314,7 +314,7 @@ class TestMatchTree:
         pattern = self.pattern_factory.create_statements("def fun($$args): pass")
         matches = match_pattern(atu.children, pattern)
         assert_that(matches, has_length(1))
-        assert_that(matches[0].expansions["$$args"], is_not(empty()))
+        assert_that(matches[0].expansions["$$args"], not_(empty()))
 
     def test_find_all_in_clang_list_with_expansion(self) -> None:
         """AI: Verify match_pattern finds both matching C comparisons and captures a non-empty expansion for the first."""
@@ -323,7 +323,7 @@ class TestMatchTree:
         src = CPatternFactory(factory).create_statements("a == 3;a == 4; b == 5;")
         matches = match_pattern(src, pattern)
         assert_that(matches, has_length(2))
-        assert_that(matches[0].expansions["$x"], is_not(empty()))
+        assert_that(matches[0].expansions["$x"], not_(empty()))
 
     @pytest.mark.skip
     def test_match_one_and_all_params(self) -> None:

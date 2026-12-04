@@ -12,7 +12,7 @@ import hypothesis
 import hypothesmith
 import libcst
 import pytest
-from hamcrest import assert_that, equal_to, is_in, is_not, not_, same_instance
+from hamcrest import assert_that, equal_to, is_in, not_, same_instance
 from hypothesis import HealthCheck, given, settings
 lazy import tree_sitter
 lazy import tree_sitter_python
@@ -63,7 +63,7 @@ class TestPythonLstNode:
         factory = PythonFactory(LSTNode)
         node = factory.create_from_text(code)
         print(f"testing {code=} with LSTNode")
-        assert_that(node.children[0].semantic_kind, is_not(same_instance(SemanticKind.NODE)), f"{code=}")
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)), f"{code=}")
 
     @pytest.mark.xfail(
         reason="LSTNode.__hash__ is derived from self.children, which add_child() mutates after "
