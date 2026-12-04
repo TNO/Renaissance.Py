@@ -9,7 +9,7 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, equal_to, greater_than, has_length, has_string, instance_of, is_in, same_instance
+from hamcrest import assert_that, empty, equal_to, has_length, has_string, instance_of, is_in, not_, same_instance
 from more_itertools.more import first
 
 from renaissance import syntax_tree
@@ -124,7 +124,7 @@ class TestPythonNode:
         assert_that(ref_node.semantic_kind, same_instance(SemanticKind.NAME))
         assert_that(ref_node.name.lower(), equal_to("a"))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))
+        assert_that(referenced_by, not_(empty()))
         assert_that(type_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_class_reference(self) -> None:
