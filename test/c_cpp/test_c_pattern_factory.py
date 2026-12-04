@@ -7,7 +7,7 @@
 """Tests for building C AST patterns via CPatternFactory."""
 
 import pytest
-from hamcrest import assert_that, contains_string, greater_than_or_equal_to, is_, less_than_or_equal_to, not_, not_none
+from hamcrest import assert_that, contains_string, greater_than_or_equal_to, has_length, is_, less_than_or_equal_to, not_, not_none
 
 from c_cpp.factories import Factories
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
@@ -244,7 +244,7 @@ class TestStatements:
         count_refs = 0
         for decl in created_statements:
             count_refs += len(find_nodes(decl, lambda node: is_clang_declaration_reference(node) or node.pattern_kind is not None))
-        assert_that(expected_stmts, is_(len(created_statements)))
+        assert_that(created_statements, has_length(expected_stmts))
         assert_that(expected_refs, less_than_or_equal_to(count_refs))
         for stmt in created_statements:
             assert_that(stmt.is_statement)
