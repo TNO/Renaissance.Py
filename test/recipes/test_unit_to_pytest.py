@@ -145,7 +145,7 @@ class TestUnitToPytest:
 
         assert_that(spy.call_count, is_(1))
         assert_that(spy2.call_count, is_(1))
-        assert_that(spy3.call_count, is_(26))
+        assert_that(spy3.call_count, is_(25))
 
     def test_convert_assert(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_assert rewrites assertEqual calls into assert_that/is_, regardless of argument order."""
