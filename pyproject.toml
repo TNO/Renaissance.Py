@@ -20,7 +20,7 @@ license-files = [ "LICENSE" ]
 authors = [
   { name = "Pierre van de Laar", email = "pierre.vandelaar@tno.nl" },
   { name = "Jinmin Hu", email = "jinmin.hu@capgemini.com" },
-  { name = "Luna Li", email = "luna.li@capgemini.com" }
+  { name = "Luna Li", email = "luna.li@capgemini.com" },
 ]
 requires-python = ">=3.15.2,<3.16"
 dependencies = [
@@ -183,7 +183,7 @@ ini_options.norecursedirs = [
   "dist",
   "features/targets",
   "node_modules",
-  "venv"
+  "venv",
 ]
 ini_options.markers = [
   "xfail_append_ancestor_first: known-failing rewrite-semantics.feature Examples row (see features/steps/conftest.py)",
