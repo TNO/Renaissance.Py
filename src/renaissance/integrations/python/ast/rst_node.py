@@ -71,8 +71,8 @@ class ImportFromModule(ast.AST):
         self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
 
 
-def _import_from_module(statement: ast.ImportFrom, lines: Sequence[bytes]) -> ImportFromModule:
-    """Return the module of statement, positioned on the tokens between `from` and `import` in lines.
+def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
+    """Return the position of the tokens between `from` and `import` of statement in lines.
 
     Lines are the UTF-8 encoded source lines, and columns count bytes, as in `ast`.
     """
@@ -89,7 +89,7 @@ def _import_from_module(statement: ast.ImportFrom, lines: Sequence[bytes]) -> Im
 
     start = (first_line + first.start[0], byte_column(first.line, *first.start))
     end = (first_line + last.end[0], byte_column(last.line, *last.end))
-    return ImportFromModule(statement.module, statement.level, (*start, *end))
+    return (*start, *end)
 
 
 def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
@@ -373,9 +373,13 @@ class PythonRstNode:
             child.process(function)
 
     def _add_import_from_module(self) -> None:
-        """Add the ImportFromModule child of a `from` import, which holds its `module` and `level`."""
+        """Add the ImportFromModule child of a `from` import, which holds its `module` and `level`.
+
+        Without a translation unit, there is no source text, so the child's position is 0.
+        """
         if isinstance(self.node, ast.ImportFrom):
-            module = _import_from_module(self.node, self.translation_unit.lines)
+            position = _module_position(self.node, self.translation_unit.lines) if self.translation_unit else (0, 0, 0, 0)
+            module = ImportFromModule(self.node.module, self.node.level, position)
             self.children.append(PythonRstNode(module, self.translation_unit, self))
 
     def derive_position(self, node: ast.AST, translation_unit: PythonRstTranslationUnit, parent) -> None:

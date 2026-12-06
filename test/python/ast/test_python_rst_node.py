@@ -6,6 +6,7 @@
 
 """Tests for the RST-based Python AST node implementation."""
 
+import ast
 import textwrap
 from pathlib import Path
 
@@ -311,6 +312,22 @@ class Parent:
         assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
         assert_that(import_from.properties, not_(has_key("module")))
         assert_that(import_from.properties, not_(has_key("level")))
+
+    @pytest.mark.parametrize(
+        ("code", "expected_module", "expected_level"),
+        [
+            pytest.param("from a.b import c\n", "a.b", 0, id="absolute"),
+            pytest.param("from ..m import y\n", "m", 2, id="relative"),
+        ],
+    )
+    def test_import_from_module_without_translation_unit(self, code: str, expected_module: str, expected_level: int) -> None:
+        """Verify a `from` import in a tree built from an `ast` node alone keeps its ImportFromModule child."""
+        root = PythonRstNode(ast.parse(code))
+
+        assert_that([child.parser_kind for child in root.children], equal_to(["ImportFrom"]))
+        module = root.children[0].children[0]
+        assert_that(module.parser_kind, equal_to("ImportFromModule"))
+        assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
 
     @pytest.mark.xfail(
         reason="PythonRstNode does not inherit from ASTNode, so get_ancestor() is not available on it",
