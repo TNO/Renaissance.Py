@@ -69,6 +69,10 @@ Three cases
 - `$$names` in `import $$names` or `from $module import $$names` matches any number of imported names, with or
   without `as`, and captures each one as an AST node: `numpy as np`, or `b` and `c as d`.
 - An alias written in the pattern, as in `import $m as np`, matches only that alias.
+- `$module` in `from $module import $$names` matches the module with its leading dots, and captures it as an AST node:
+  `a.b`, `.`, `.m` or `..m`.
+- Dots written in the pattern match only that relative import: `from .$m import $n` matches `from .m import y`, and
+  `from . import $n` matches `from . import x`.
 
 ## Scenario: Placeholders for the parameters of a function
 

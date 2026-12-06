@@ -67,3 +67,35 @@ class TestPatternImports:
     def test_written_alias_must_be_the_same(self, code: str, expected_matches: int) -> None:
         """Verify an alias written in the pattern, as in `import $m as np`, matches only that alias."""
         assert_that(_find("import $m as np", code), has_length(expected_matches))
+
+    @pytest.mark.parametrize(
+        ("pattern", "code", "expected_module"),
+        [
+            pytest.param(FROM_IMPORT_PATTERN, "from a.b import c\n", "a.b", id="absolute"),
+            pytest.param(FROM_IMPORT_PATTERN, "from . import x\n", ".", id="dot_only"),
+            pytest.param(FROM_IMPORT_PATTERN, "from .m import y\n", ".m", id="one_dot"),
+            pytest.param(FROM_IMPORT_PATTERN, "from ..m import y\n", "..m", id="two_dots"),
+            pytest.param("lazy from $module import $$names", "lazy from ..m import y\n", "..m", id="lazy"),
+        ],
+    )
+    def test_module_placeholder_captures_the_whole_module(self, pattern: str, code: str, expected_module: str) -> None:
+        """Verify `$module` in `from $module import` matches the module with its leading dots, captured as an AST node."""
+        matches = _find(pattern, code)
+
+        assert_that(matches, has_length(1))
+        assert_that(matches[0].expansions["$module"][0].signature, equal_to(expected_module))
+
+    @pytest.mark.parametrize(
+        ("pattern", "code", "expected_matches"),
+        [
+            pytest.param("from .$m import $n", "from .m import y\n", 1, id="one_dot_and_name"),
+            pytest.param("from .$m import $n", "from m import y\n", 0, id="absolute_is_not_one_dot"),
+            pytest.param("from .$m import $n", "from ..m import y\n", 0, id="two_dots_are_not_one"),
+            pytest.param("from .$m import $n", "from . import x\n", 0, id="dot_without_name"),
+            pytest.param("from . import $n", "from . import x\n", 1, id="only_dot"),
+            pytest.param("from . import $n", "from .m import y\n", 0, id="only_dot_not_dot_and_name"),
+        ],
+    )
+    def test_written_dots_must_be_the_same(self, pattern: str, code: str, expected_matches: int) -> None:
+        """Verify leading dots written in the pattern, as in `from .$m import $n`, match only that relative import."""
+        assert_that(_find(pattern, code), has_length(expected_matches))
