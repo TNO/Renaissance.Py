@@ -92,6 +92,14 @@ def _import_from_module(statement: ast.ImportFrom, lines: Sequence[bytes]) -> Im
     return ImportFromModule(statement.module, statement.level, (*start, *end))
 
 
+def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
+    """Return the fields of node that become its children or properties.
+
+    The `module` and `level` of a `from` import are left out: they belong to its ImportFromModule child.
+    """
+    return ("names",) if isinstance(node, ast.ImportFrom) else node._fields
+
+
 class PythonRSTReference:
     """AI: Represent a reference from one Python RST AST node to another by id."""
 
@@ -271,7 +279,7 @@ class PythonRstNode:
         self.name = self._derive_name()
         self.show_props = False
         self.children: list[PythonRstNode] = []
-        self.properties = {}
+        self.properties: dict[str, object] = {}
         self.is_implicit = self.parser_kind not in IMPLICIT
         self.offset = 0
         self.length = 0
@@ -279,7 +287,8 @@ class PythonRstNode:
             self.filename = translation_unit.file_name
             self.derive_position(node, translation_unit, parent)
             self.add_node()
-        for name in node._fields:
+        self._add_import_from_module()
+        for name in _wrapped_fields(node):
             try:
                 child = getattr(node, name)
                 match child:
@@ -305,11 +314,6 @@ class PythonRstNode:
                             self.children.append(PythonRstNode(child, translation_unit, self))
                             if isinstance(child, ast.expr):
                                 self.expression = self.children[-1]
-                    case _ if isinstance(node, ast.ImportFrom) and name == "module":
-                        module = _import_from_module(node, translation_unit.lines)
-                        self.children.append(PythonRstNode(module, translation_unit, self))
-                    case _ if isinstance(node, ast.ImportFrom) and name == "level":
-                        pass  # a property of the ImportFromModule child
                     case _:
                         if name != "None":
                             self.properties[name] = child
@@ -368,6 +372,12 @@ class PythonRstNode:
         for child in self.children:
             child.process(function)
 
+    def _add_import_from_module(self) -> None:
+        """Add the ImportFromModule child of a `from` import, which holds its `module` and `level`."""
+        if isinstance(self.node, ast.ImportFrom):
+            module = _import_from_module(self.node, self.translation_unit.lines)
+            self.children.append(PythonRstNode(module, self.translation_unit, self))
+
     def derive_position(self, node: ast.AST, translation_unit: PythonRstTranslationUnit, parent) -> None:
         """AI: Compute and set this node's offset and length in the source text from its ast position attributes."""
         if node._attributes:
@@ -378,6 +388,9 @@ class PythonRstNode:
                 self.offset = convert(self.translation_unit.lines, node.lineno, node.col_offset) - 1  # type: ignore[attr-defined]
             else:
                 self.offset = convert(self.translation_unit.lines, node.lineno, node.col_offset)  # type: ignore[attr-defined]
+            # TODO(FrancescoPezzella): `content` is bytes, so `c == " "` is always False and the offset never moves, e.g.
+            #  `x = 1` in `def f():\n    x = 1` keeps its offset after the indentation.
+            #  https://github.com/TNO/Renaissance.Py/issues/450
             all_space = all(c == " " for c in self.translation_unit.content[self.offset - node.col_offset : self.offset])
             if all_space:
                 self.offset = max(self.offset - node.col_offset, 0)
