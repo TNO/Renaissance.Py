@@ -121,6 +121,11 @@ adapters. Use the lossless adapter when source-preserving rewriting is needed.
 RST adapter: on the CST adapter, the `create*` methods of `PythonPatternFactory`
 and `replace_stmt` raise `NotImplementedError`.
 
+The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a
+list field such as `body`, and an `ImportFromModule` for the module of a `from`
+import, leading dots included (`..m` in `from ..m import y`), with `module` and
+`level` as its properties.
+
 ## Classify nodes
 
 `parser_kind` preserves the exact spelling supplied by the parser. Map that

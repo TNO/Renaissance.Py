@@ -7,8 +7,11 @@
 """AI: ASTNode implementation backed by Python's built-in `ast` module (the "RST" representation)."""
 
 import ast
+import io
+import itertools
 import sys
 import textwrap
+import tokenize
 from pathlib import Path
 from typing import Any, Self
 lazy from collections.abc import Callable, Sequence
@@ -54,6 +57,41 @@ class ImplicitNode(ast.Name):
         self.end_col_offset = 0
 
 
+class ImportFromModule(ast.AST):
+    """The module of a `from` import with its leading dots, such as `..m` in `from ..m import y`."""
+
+    _fields = ("module", "level")
+    _attributes = ("lineno", "col_offset", "end_lineno", "end_col_offset")
+
+    def __init__(self, module: str | None, level: int, position: tuple[int, int, int, int]) -> None:
+        """Set the module and level, and the position as (lineno, col_offset, end_lineno, end_col_offset)."""
+        super().__init__()
+        self.module = module
+        self.level = level
+        self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
+
+
+def _import_from_module(statement: ast.ImportFrom, lines: Sequence[bytes]) -> ImportFromModule:
+    """Return the module of statement, positioned on the tokens between `from` and `import` in lines.
+
+    Lines are the UTF-8 encoded source lines, and columns count bytes, as in `ast`.
+    """
+    first_line = statement.lineno - 1
+    source = b"\n".join(lines[first_line : statement.end_lineno])[statement.col_offset :]
+    tokens = tokenize.tokenize(io.BytesIO(source).readline)
+    next(token for token in tokens if token.type == tokenize.NAME and token.string == "from")
+    module_tokens = list(itertools.takewhile(lambda token: token.string != "import", tokens))
+    first, last = module_tokens[0], module_tokens[-1]
+
+    def byte_column(token_line: str, row: int, column: int) -> int:
+        line_start = statement.col_offset if row == 1 else 0
+        return line_start + len(token_line[:column].encode())
+
+    start = (first_line + first.start[0], byte_column(first.line, *first.start))
+    end = (first_line + last.end[0], byte_column(last.line, *last.end))
+    return ImportFromModule(statement.module, statement.level, (*start, *end))
+
+
 class PythonRSTReference:
     """AI: Represent a reference from one Python RST AST node to another by id."""
 
@@ -81,7 +119,7 @@ class PythonRstTranslationUnit:
         self.file_name = file_name
         self.references_initialized = False
         PythonRstTranslationUnit.cache[file_name] = content
-        self.lines = self.content.splitlines()
+        self.lines: list[bytes] = self.content.splitlines()
 
         self._references: dict[str, list[PythonRSTReference]] = {}
         self._referenced_by: dict[str, list[PythonRSTReference]] = {}
@@ -267,6 +305,11 @@ class PythonRstNode:
                             self.children.append(PythonRstNode(child, translation_unit, self))
                             if isinstance(child, ast.expr):
                                 self.expression = self.children[-1]
+                    case _ if isinstance(node, ast.ImportFrom) and name == "module":
+                        module = _import_from_module(node, translation_unit.lines)
+                        self.children.append(PythonRstNode(module, translation_unit, self))
+                    case _ if isinstance(node, ast.ImportFrom) and name == "level":
+                        pass  # a property of the ImportFromModule child
                     case _:
                         if name != "None":
                             self.properties[name] = child
@@ -406,6 +449,8 @@ class PythonRstNode:
             isinstance(self.node, ast.ImportFrom) and len(self.node.names) == 1
         ):
             name = self.node.names[0].name
+        elif isinstance(self.node, ImportFromModule):
+            name = "." * self.node.level + (self.node.module or "")
         elif isinstance(self.node, (ast.Assert, ast.Break, ast.Pass, ast.Raise, ast.Continue)):
             name = ""
         elif isinstance(self.node, (ast.For, ast.AsyncFor)):

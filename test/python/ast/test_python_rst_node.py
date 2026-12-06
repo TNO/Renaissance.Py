@@ -17,6 +17,7 @@ from hamcrest import (
     contains_string,
     empty,
     equal_to,
+    has_key,
     has_length,
     has_properties,
     has_property,
@@ -281,6 +282,35 @@ class Parent:
 
         assert expected_kind in [c.parser_kind for c in traverse(root)]
         assert "has no attribute" not in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("code", "expected_signature", "expected_module", "expected_level"),
+        [
+            pytest.param("from a.b import c\n", "a.b", "a.b", 0, id="absolute"),
+            pytest.param("from . import x\n", ".", None, 1, id="dot_only"),
+            pytest.param("from ..m import y\n", "..m", "m", 2, id="two_dots"),
+            pytest.param("from ...a.b import c\n", "...a.b", "a.b", 3, id="ellipsis_token"),
+            pytest.param("lazy from ..m import y\n", "..m", "m", 2, id="lazy"),
+            pytest.param("def f():\n    from .m import (\n        y,\n    )\n", ".m", "m", 1, id="indented_multi_line"),
+            pytest.param("from .é import x\n", ".é", "é", 1, id="non_ascii"),
+        ],
+    )
+    def test_import_from_module_is_one_node(
+        self,
+        code: str,
+        expected_signature: str,
+        expected_module: str | None,
+        expected_level: int,
+    ) -> None:
+        """Verify the module of a `from` import, leading dots included, is the import's first child, with its own text."""
+        import_from = next(node for node in traverse(PythonRstNode.load_from_text(code)) if node.parser_kind == "ImportFrom")
+        module = import_from.children[0]
+
+        assert_that(module.parser_kind, equal_to("ImportFromModule"))
+        assert_that(module.signature, equal_to(expected_signature))
+        assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
+        assert_that(import_from.properties, not_(has_key("module")))
+        assert_that(import_from.properties, not_(has_key("level")))
 
     @pytest.mark.xfail(
         reason="PythonRstNode does not inherit from ASTNode, so get_ancestor() is not available on it",
