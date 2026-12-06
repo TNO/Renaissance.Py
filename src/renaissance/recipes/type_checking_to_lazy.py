@@ -37,8 +37,8 @@ class TypeCheckingToLazy(PythonRefactoring):
         self.commit()
 
 
-# TODO(FrancescoPezzella): patterns cannot check this yet, e.g. `import $$names` does not match `import numpy as np`.
-#  https://github.com/TNO/Renaissance.Py/issues/387
+# TODO(FrancescoPezzella): patterns cannot check this yet, e.g. `from $module import $$names` does not match `from . import x`.
+#  https://github.com/TNO/Renaissance.Py/issues/447
 def _can_be_lazy(statement: PythonRstNode) -> bool:
     """Return whether statement is an import that PEP 810 allows to be lazy: any import except star and `__future__`."""
     node = statement.node
