@@ -97,7 +97,8 @@ pages describe what they change and refuse; this page says where it is decided.
   `TypeParameterCheck`, as step `renamed`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
-  statements in those blocks. It is run with `cli.py refactor`.
+  statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
+  is at least `PEP_810_MINIMUM`.
 
 - `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
   `Class.method`. It is run with `cli.py refactor`.
