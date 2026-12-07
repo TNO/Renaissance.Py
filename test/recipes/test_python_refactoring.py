@@ -21,7 +21,6 @@ lazy from pytest_mock import MockerFixture
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring
-from renaissance.recipes.unit_to_pytest import UnitToPytest
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 lazy from renaissance.integrations.python.ast.factory import PythonFactory
 
@@ -63,16 +62,8 @@ class TestPythonRefactoring:
         )
 
     # ------------------------------------------------------------------
-    # __init__ / replace_stmt
+    # replace_stmt
     # ------------------------------------------------------------------
-
-    def test_init_sets_default_list_patterns(self, mocker: MockerFixture) -> None:
-        """AI: Verify a subclass's __init__ sets its black/white list patterns from subclass defaults."""
-        self._patch_factory(mocker)
-        subject = UnitToPytest("test_foo.py")
-        # base class defaults are overridden by subclass, but they are set in __init__
-        assert_that(subject.black_list_pattern, equal_to("utils_for_test"))
-        assert_that(subject.white_list_pattern, equal_to("test"))
 
     def test_replace_stmt_rewrites_matching_pattern(self, mocker: MockerFixture) -> None:
         """AI: Verify replace_stmt rewrites a statement matching an exact pattern."""
@@ -83,7 +74,7 @@ class TestPythonRefactoring:
             """,
             "test_foo.py",
         )
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         subject.in_memory = True
         subject.replace_stmt("import unittest", "import pytest\nfrom hamcrest import *")
         assert_that(subject.apply_to_string(), contains_string("import pytest"))
@@ -98,7 +89,7 @@ class TestPythonRefactoring:
             """,
             "test_foo.py",
         )
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         subject.in_memory = True
         subject.replace_stmt(
             "from unittest import TestCase,$$symbols",
@@ -123,7 +114,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_positional_only(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments returns only positional values for positional-only calls."""
         self._patch_factory(mocker, "fun(1, 'x')")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         call_node = subject.find_semantic_kind(SemanticKind.CALL)[0]
 
         positional, keyword = subject.extract_call_arguments(call_node)
@@ -134,7 +125,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_keyword_only(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments returns only keyword values for keyword-only calls."""
         self._patch_factory(mocker, "fun(a=1, b='x')")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         call_node = subject.find_semantic_kind(SemanticKind.CALL)[0]
 
         positional, keyword = subject.extract_call_arguments(call_node)
@@ -145,7 +136,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_mixed(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments splits mixed positional and keyword arguments correctly."""
         self._patch_factory(mocker, "fun(1, 2, b='x', c=other)")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         call_node = subject.find_semantic_kind(SemanticKind.CALL)[0]
 
         positional, keyword = subject.extract_call_arguments(call_node)
@@ -156,7 +147,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_accepts_node_inside_call(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments works when given a child node nested inside a call."""
         self._patch_factory(mocker, "fun(1, k='v')")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         call_node = subject.find_semantic_kind(SemanticKind.CALL)[0]
         node_inside_call = call_node.children[0]
 
@@ -168,7 +159,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_walks_parent_chain_to_first_call(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments climbs ancestors and uses the first enclosing call node."""
         self._patch_factory(mocker, "outer(inner(1), k=2)")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         call_nodes = subject.find_semantic_kind(SemanticKind.CALL)
         inner_call = next(call for call in call_nodes if call.signature.startswith("inner("))
 
@@ -182,7 +173,7 @@ class TestPythonRefactoring:
     def test_extract_call_arguments_returns_empty_for_non_call_node(self, mocker: MockerFixture) -> None:
         """Verify extract_call_arguments returns empty positional/keyword results for non-call nodes."""
         self._patch_factory(mocker, "x = 1")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         assign_node = subject.find_semantic_kind(SemanticKind.ASSIGNMENT)[0]
 
         positional, keyword = subject.extract_call_arguments(assign_node)
@@ -205,7 +196,7 @@ class TestPythonRefactoring:
             "renaissance.integrations.python.ast.factory.PythonFactory.create",
             return_value=PythonRstNode.load_from_text(code, "test_foo.py"),
         ):
-            subject = UnitToPytest("test_foo.py")
+            subject = PythonRefactoring(Path("test_foo.py"))
         call_node = subject.find_semantic_kind(SemanticKind.CALL)[0]
 
         positional, keyword_result = subject.extract_call_arguments(call_node)
@@ -220,7 +211,7 @@ class TestPythonRefactoring:
     def test_class_base_arguments_returns_declared_bases(self, mocker: MockerFixture) -> None:
         """Verify class_base_arguments returns all explicitly declared base classes."""
         self._patch_factory(mocker, "class Child(Base1, Base2):\n    pass")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         class_node = subject.find_semantic_kind(SemanticKind.CLASS)[0]
 
         bases = subject.class_base_arguments(class_node)
@@ -230,7 +221,7 @@ class TestPythonRefactoring:
     def test_class_base_arguments_returns_empty_without_bases(self, mocker: MockerFixture) -> None:
         """Verify class_base_arguments returns an empty list for classes without base classes."""
         self._patch_factory(mocker, "class Child:\n    pass")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         class_node = subject.find_semantic_kind(SemanticKind.CLASS)[0]
 
         bases = subject.class_base_arguments(class_node)
@@ -240,7 +231,7 @@ class TestPythonRefactoring:
     def test_class_declares_base_checks_base_membership(self, mocker: MockerFixture) -> None:
         """Verify class_declares_base reports whether a requested base class is present."""
         self._patch_factory(mocker, "class Child(Base):\n    pass")
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         class_node = subject.find_semantic_kind(SemanticKind.CLASS)[0]
 
         assert_that(subject.class_declares_base(class_node, "Base"), equal_to(True))
@@ -261,7 +252,7 @@ class TestPythonRefactoring:
                 pass
             """,
         )
-        subject = UnitToPytest("test_foo.py")
+        subject = PythonRefactoring(Path("test_foo.py"))
         class_nodes = subject.find_semantic_kind(SemanticKind.CLASS)
         bottom_node = next(node for node in class_nodes if node.name == "Bottom")
 
@@ -273,19 +264,10 @@ class TestPythonRefactoring:
     # ------------------------------------------------------------------
 
     def test_process_skips_file_matching_black_list(self, mocker: MockerFixture, capsys) -> None:
-        """AI: Verify process() skips and does not run the refactor when the filename matches the black list."""
-        self._patch_factory(mocker, "pass", "utils_for_test_foo.py")
-        run_spy = mocker.patch("renaissance.recipes.unit_to_pytest.UnitToPytest.run")
-        PythonRefactoring.process("UnitToPytest", "utils_for_test_foo.py")
-        captured = capsys.readouterr()
-        assert_that(captured.out, contains_string("skipping"))
-        assert_that(run_spy.call_count, equal_to(0))
-
-    def test_process_skips_file_not_matching_white_list(self, mocker: MockerFixture, capsys) -> None:
-        """AI: Verify process() skips and does not run the refactor when the filename doesn't match the white list."""
-        self._patch_factory(mocker, "pass", "my_module.py")
-        run_spy = mocker.patch("renaissance.recipes.unit_to_pytest.UnitToPytest.run")
-        PythonRefactoring.process("UnitToPytest", "my_module.py")
+        """Verify process() reports a file whose name contains the black list pattern as skipped and does not run the recipe."""
+        self._patch_factory(mocker, "pass", ".git/hooks/foo.py")
+        run_spy = mocker.patch("renaissance.recipes.type_checking_to_lazy.TypeCheckingToLazy.run")
+        PythonRefactoring.process("TypeCheckingToLazy", ".git/hooks/foo.py")
         captured = capsys.readouterr()
         assert_that(captured.out, contains_string("skipping"))
         assert_that(run_spy.call_count, equal_to(0))
@@ -295,10 +277,10 @@ class TestPythonRefactoring:
     # ------------------------------------------------------------------
 
     def test_process_runs_refactor_on_matching_file(self, mocker: MockerFixture, capsys) -> None:
-        """AI: Verify process() runs the refactor when the filename matches both white and black list patterns."""
-        self._patch_factory(mocker, "pass", "test_foo.py")
-        run_spy = mocker.patch("renaissance.recipes.unit_to_pytest.UnitToPytest.run")
-        PythonRefactoring.process("UnitToPytest", "test_foo.py")
+        """Verify process() runs the recipe once when the filename contains the white list pattern and not the black list pattern."""
+        self._patch_factory(mocker, "pass", "foo.py")
+        run_spy = mocker.patch("renaissance.recipes.type_checking_to_lazy.TypeCheckingToLazy.run")
+        PythonRefactoring.process("TypeCheckingToLazy", "foo.py")
         captured = capsys.readouterr()
         assert_that(captured.out, contains_string("refactor"))
         assert_that(run_spy.call_count, equal_to(1))
