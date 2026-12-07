@@ -42,8 +42,9 @@ The tool runs four phases on each file. Each phase is a rule, named in brackets,
 1. **Localize** (`localize`). An import of a type parameter from another project file (`from shapes import T`) is
    replaced by a copy of its declaration. It runs only together with `pep695`.
 2. **Convert** (`pep695`). Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
-   constraints and `default=` (`def f[T: str = str](...)`). `covariant=` and `contravariant=` (on `TypeVar` and
-   `ParamSpec`) are dropped. A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do
+   constraints and `default=` (`def f[T: str = str](...)`). Arguments that type checkers do not use are dropped:
+   `covariant=` and `contravariant=`, `bound=` on a `ParamSpec` or `TypeVarTuple`, an unknown keyword and a
+   `**mapping`. A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do
    methods of a class generic over `T` (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
 3. **Remove** (`orphans`). A module-level declaration that nothing uses any more is deleted, including one left
    behind by `ruff`'s `UP046` or `UP047`.
@@ -118,6 +119,7 @@ The report does not explain these cases, so check the result with `git diff`. Th
 | `V = TypeVar("W")`                                                                                      | `def f(x: V) -> V` becomes `def f[W](x: V) -> V`                                 |
 | `U = TypeVar("U", default=T)`, in a function that does not use `T`                                      | `def f[U = T]`, where `T` is still the module-level one                          |
 | `def f(a: AnyStr, b: T)`                                                                                | `def f[T](a: AnyStr, b: T)`, which type checkers reject for mixing both syntaxes |
+| `T = TypeVar("T", **options)`, with a `bound` in `options`                                              | `def f[T]`: pydantic, beartype and typeguard no longer check the bound           |
 | A file starting with a UTF-8 byte order mark ([#153](https://github.com/TNO/Renaissance.Py/issues/153)) | Code corrupted, file listed under `ERRORS`                                       |
 | `T = TypeVar("T"); x = 1` or `import os; from shapes import T`                                          | Invalid syntax written, file listed under `ERRORS`                               |
 
@@ -143,7 +145,6 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 | Report message                                                                           | Section                                  |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------- |
 | Declares a `default=` (PEP 696), …                                                       | *PEP 696 version gate*                   |
-| Declaration passes an argument with no PEP 695 equivalent, …                             | *No PEP 695 equivalent*                  |
 | Every function using it also uses a type variable that can't be converted                | *Shares a function with a refused one*   |
 | Exported via `__all__`                                                                   | *Exported via `__all__`*                 |
 | Only used inside a class that is generic over it                                         | *Only used inside a generic class*       |
@@ -176,20 +177,6 @@ With `--py 3.13` this becomes `def first[T = int](items: list[T]) -> T: ...`. Wi
 
 **What to do:** run again with `--py 3.13` if the project supports it. Otherwise keep the declaration.
 
-### No PEP 695 equivalent { #feature-type-parameter-modernization-no-pep695-equivalent }
-
-The `[...]` syntax cannot write a `bound=` on a `ParamSpec` or `TypeVarTuple`, `covariant=` or `contravariant=` on a
-`TypeVarTuple`, a `**mapping` of options, or a keyword added by a later Python version.
-
-```python
-P = ParamSpec("P", bound=int)
-
-
-def run(func: Callable[P, int]) -> Callable[P, int]: ...
-```
-
-**What to do:** keep the declaration.
-
 ### Shares a function with a refused one { #feature-type-parameter-modernization-shares-function-with-unconvertible }
 
 A function cannot mix `[...]` type parameters with legacy ones
@@ -197,14 +184,15 @@ A function cannot mix `[...]` type parameters with legacy ones
 refused declaration keeps all its type parameters legacy.
 
 ```python
-P = ParamSpec("P", bound=int)
+P = ParamSpec("P", default=[int])
 Ts = TypeVarTuple("Ts")
 
 
 def run(func: Callable[P, tuple[*Ts]]) -> Callable[P, tuple[*Ts]]: ...
 ```
 
-`P` is reported for its own reason, and `Ts` for this one. Functions that use `Ts` without `P` are still converted.
+With `--py 3.12`, `P` is reported for its own reason, and `Ts` for this one. Functions that use `Ts` without `P`
+are still converted.
 
 **What to do:** fix the refused declaration as its section describes, and run the tool again.
 

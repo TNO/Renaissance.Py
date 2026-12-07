@@ -466,7 +466,7 @@ class TestTypeParameterCheckConvert:
     ) -> None:
         """Verify a function that also uses an unconvertible TypeVar is left whole, while the others using U get [U]."""
         subject = create_type_parameter_check(
-            f'from typing import TypeVar\n\nBad = TypeVar("Bad", future_kw=1)\nU = TypeVar("U")\n\n{functions}'
+            f'from typing import TypeVar\n\nBad = TypeVar("Bad", default=int)\nU = TypeVar("U")\n\n{functions}'
         )
         result = subject.convert_declared_typevars()
 
@@ -529,7 +529,7 @@ def _source(declarations: str, signature: str) -> str:
 
 
 class TestTypeParameterCheckConvertArguments:
-    """Every constructor argument is carried over or refused with a reason, never lost silently."""
+    """Every constructor argument that PEP 695 syntax can write is carried over; the others are dropped."""
 
     @pytest.mark.parametrize(
         ("declaration", "signature", "expected_signature"),
@@ -566,6 +566,12 @@ class TestTypeParameterCheckConvertArguments:
                 id="paramspec-covariant",
             ),
             pytest.param(
+                'P = ParamSpec("P", bound=int)',
+                _PARAMSPEC_USE,
+                "def a[**P](f: Callable[P, int]) -> Callable[P, int]:",
+                id="paramspec-bound",
+            ),
+            pytest.param(
                 'P = ParamSpec("P")',
                 _PARAMSPEC_USE,
                 "def a[**P](f: Callable[P, int]) -> Callable[P, int]:",
@@ -584,6 +590,20 @@ class TestTypeParameterCheckConvertArguments:
                 "def a[*Ts = Unpack[tuple[int]]](*args: *Ts) -> tuple[*Ts]:",
                 id="typevartuple-default",
             ),
+            pytest.param(
+                'Ts = TypeVarTuple("Ts", bound=int)',
+                _TYPEVARTUPLE_USE,
+                "def a[*Ts](*args: *Ts) -> tuple[*Ts]:",
+                id="typevartuple-bound",
+            ),
+            pytest.param(
+                'Ts = TypeVarTuple("Ts", covariant=True)',
+                _TYPEVARTUPLE_USE,
+                "def a[*Ts](*args: *Ts) -> tuple[*Ts]:",
+                id="typevartuple-covariant",
+            ),
+            pytest.param('T = TypeVar("T", future_kw=1)', _TYPEVAR_USE, "def a[T](x: T) -> T:", id="unknown-keyword"),
+            pytest.param('T = TypeVar("T", **options)', _TYPEVAR_USE, "def a[T](x: T) -> T:", id="double-star-keywords"),
         ],
     )
     def test_converts_keeping_every_expressible_argument(
@@ -593,7 +613,7 @@ class TestTypeParameterCheckConvertArguments:
         signature: str,
         expected_signature: str,
     ) -> None:
-        """Verify bounds, constraints and defaults are carried over, and variance arguments are dropped."""
+        """Verify bounds and constraints of a TypeVar and defaults are carried over, and every other argument is dropped."""
         name = declaration.split(" = ", maxsplit=1)[0]
         subject = create_type_parameter_check(_source(declaration, signature))
         subject.min_python = PEP_696_MINIMUM
@@ -629,34 +649,6 @@ class TestTypeParameterCheckConvertArguments:
                 UnsafeReason.PEP696_VERSION_GATE,
                 id="typevartuple-default-3.12",
             ),
-            pytest.param(
-                'Ts = TypeVarTuple("Ts", bound=int)',
-                _TYPEVARTUPLE_USE,
-                PEP_696_MINIMUM,
-                UnsafeReason.NO_PEP695_EQUIVALENT,
-                id="typevartuple-bound",
-            ),
-            pytest.param(
-                'P = ParamSpec("P", bound=int)',
-                _PARAMSPEC_USE,
-                PEP_696_MINIMUM,
-                UnsafeReason.NO_PEP695_EQUIVALENT,
-                id="paramspec-bound",
-            ),
-            pytest.param(
-                'T = TypeVar("T", future_kw=1)',
-                _TYPEVAR_USE,
-                PEP_696_MINIMUM,
-                UnsafeReason.NO_PEP695_EQUIVALENT,
-                id="unknown-keyword",
-            ),
-            pytest.param(
-                'T = TypeVar("T", **options)',
-                _TYPEVAR_USE,
-                PEP_696_MINIMUM,
-                UnsafeReason.NO_PEP695_EQUIVALENT,
-                id="double-star-keywords",
-            ),
         ],
     )
     def test_refuses_argument_it_cannot_carry_over(
@@ -667,7 +659,7 @@ class TestTypeParameterCheckConvertArguments:
         min_python: tuple[int, int],
         expected_reason: UnsafeReason,
     ) -> None:
-        """Verify an argument the target can't express is reported unsafe with its reason and the file is left unchanged."""
+        """Verify an argument the target Python can't run is reported unsafe with its reason and the file is left unchanged."""
         name = declaration.split(" = ", maxsplit=1)[0]
         source = _source(declaration, signature)
         subject = create_type_parameter_check(source)
@@ -683,11 +675,11 @@ class TestTypeParameterCheckConvertArguments:
         ("declarations", "signature", "min_python", "expected_reasons"),
         [
             pytest.param(
-                'Bad = TypeVar("Bad", future_kw=1)\nTs = TypeVarTuple("Ts")',
-                "def a(func: Callable[[*Ts], Bad], *args: *Ts) -> Bad:",
-                PEP_696_MINIMUM,
-                {"Bad": UnsafeReason.NO_PEP695_EQUIVALENT, "Ts": UnsafeReason.SHARES_FUNCTION_WITH_UNCONVERTIBLE},
-                id="unconvertible-typevar-with-typevartuple",
+                'D = TypeVar("D", default=int)\nTs = TypeVarTuple("Ts")',
+                "def a(func: Callable[[*Ts], D], *args: *Ts) -> D:",
+                MIN_SUPPORTED_PYTHON,
+                {"D": UnsafeReason.PEP696_VERSION_GATE, "Ts": UnsafeReason.SHARES_FUNCTION_WITH_UNCONVERTIBLE},
+                id="version-gated-typevar-with-typevartuple",
             ),
             pytest.param(
                 'T = TypeVar("T")\nD = TypeVar("D", default=int)',
@@ -697,11 +689,11 @@ class TestTypeParameterCheckConvertArguments:
                 id="version-gated-default-declared-last",
             ),
             pytest.param(
-                'P = ParamSpec("P", bound=int)\nT = TypeVar("T")',
+                'P = ParamSpec("P", default=[int])\nT = TypeVar("T")',
                 "def a(f: Callable[P, T]) -> Callable[P, T]:",
-                PEP_696_MINIMUM,
-                {"P": UnsafeReason.NO_PEP695_EQUIVALENT, "T": UnsafeReason.SHARES_FUNCTION_WITH_UNCONVERTIBLE},
-                id="bound-paramspec-with-typevar",
+                MIN_SUPPORTED_PYTHON,
+                {"P": UnsafeReason.PEP696_VERSION_GATE, "T": UnsafeReason.SHARES_FUNCTION_WITH_UNCONVERTIBLE},
+                id="version-gated-paramspec-with-typevar",
             ),
         ],
     )

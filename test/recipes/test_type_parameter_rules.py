@@ -54,12 +54,13 @@ class TestIsSafeToRemove:
         [
             pytest.param('__all__ = ["T"]', frozenset[str](), UnsafeReason.DECLARED_TYPEVAR_EXPORTED, id="exported-via-dunder-all"),
             pytest.param("", frozenset({"T"}), UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-elsewhere"),
+            pytest.param('__all__ = ["T"]', frozenset({"T"}), UnsafeReason.DECLARED_TYPEVAR_EXPORTED, id="the-first-registered-rule-wins"),
         ],
     )
     def test_returns_the_specific_reason_when_unsafe(
         self, dunder_all: str, imported_elsewhere: frozenset[str], expected_reason: UnsafeReason
     ) -> None:
-        """Each unsafe condition is distinguishable, not collapsed into one generic reason."""
+        """Each unsafe condition is distinguishable, and when both apply the first registered reason wins."""
         tree = _parse(f"""
             from typing import TypeVar
 
@@ -141,22 +142,16 @@ class TestConversionRefusal:
             pytest.param('T = TypeVar("T")', (3, 12), None, id="plain-declaration"),
             pytest.param('T = TypeVar("T", default=int)', (3, 12), UnsafeReason.PEP696_VERSION_GATE, id="default-below-3.13"),
             pytest.param('T = TypeVar("T", default=int)', PEP_696_MINIMUM, None, id="default-from-3.13"),
-            pytest.param('P = ParamSpec("P", bound=int)', (3, 12), UnsafeReason.NO_PEP695_EQUIVALENT, id="bound-on-a-param-spec"),
-            pytest.param(
-                'T = TypeVar("T", default=int, **options)',
-                (3, 12),
-                UnsafeReason.NO_PEP695_EQUIVALENT,
-                id="the-first-registered-rule-wins",
-            ),
+            pytest.param('P = ParamSpec("P", bound=int)', (3, 12), None, id="bound-on-a-param-spec"),
         ],
     )
-    def test_returns_none_when_convertible_else_the_first_reason(
+    def test_returns_none_when_convertible_else_the_reason(
         self,
         declaration: str,
         min_python: tuple[int, int],
         expected: UnsafeReason | None,
     ) -> None:
-        """Verify a declaration is refused only for a reason that applies to it, and the first registered reason wins."""
+        """Verify a declaration is refused only for a reason that applies to it."""
         statement = cast("cst.SimpleStatementLine", cst.parse_statement(declaration))
 
         assert_that(conversion_refusal(cast("cst.Assign", statement.body[0]), min_python), equal_to(expected))

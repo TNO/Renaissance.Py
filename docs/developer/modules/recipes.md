@@ -107,7 +107,6 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 
 | Reason                                     | Decided by                                |
 | ------------------------------------------ | ----------------------------------------- |
-| `NO_PEP695_EQUIVALENT`                     | `CONVERSION_RULES`                        |
 | `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                        |
 | `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
 | `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
@@ -125,9 +124,10 @@ which the recipe can write code that fails or breaks the files that import the n
 
 - The CLI rejects `--py` below `MIN_SUPPORTED_PYTHON = (3, 12)`; the recipe itself does not check it.
   `conversion_refusal` compares `min_python` with `PEP_696_MINIMUM = (3, 13)` for a `default=`.
-- A keyword outside `_CONVERTIBLE_KEYWORDS` is refused (`NO_PEP695_EQUIVALENT`) instead of dropped. `covariant` and
-  `contravariant` (on `TypeVar` and `ParamSpec`) and `infer_variance` are dropped, because a function's type parameter
-  has no variance. Converting classes would have to refuse them.
+- `type_param_text` carries over the bound or constraints of a `TypeVar` and `default=`, and drops every other
+  argument. Variance is dropped because a function's type parameter has no variance; converting classes would have to
+  refuse it. pyright and mypy report `bound=` on a `ParamSpec` or `TypeVarTuple`, an unknown keyword and a
+  `TypeVar(name, **mapping)` as errors and ignore them.
 - A legacy type parameter belongs to the function whose signature uses it. `signature_function` finds the functions
   whose parameter or return annotations use the name, and `owning_function` gives each use to the outermost of them.
   A use outside every such signature, such as `y: list[T] = []` in a function whose signature does not use `T`, goes
@@ -221,10 +221,10 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
 - A new recipe is a `PythonRefactoring` subclass in a module named after the class in `snake_case`, in
   `src/renaissance/recipes/`. `cli.py refactor` finds it by name. A CST recipe subclasses
   `PythonRefactoring[PythonCstNode]` and reads the tree through `typed_root`.
-- A new declaring constructor: add it to `_CONSTRUCTORS` and `_CONVERTIBLE_KEYWORDS`, and write its syntax in
-  `type_param_text`, all in `type_parameter_declarations.py`.
-- A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: add it to
-  `_CONVERTIBLE_KEYWORDS` and carry it over in `type_param_text`.
+- A new declaring constructor: add it to `_CONSTRUCTORS` and write its syntax in `type_param_text`, both in
+  `type_parameter_declarations.py`.
+- A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: carry it over
+  in `type_param_text`. Until then it is dropped.
 - A new refusal rule: add an `UnsafeReason` member, a check function, a `RefusalRule` entry in the stage's tuple and
   an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
@@ -262,6 +262,8 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 - A constructor from `from typing import *` is not imported with the copy (`ctor_source is None`).
 - A `default=` that names another declaration is carried over as is, so `def f[U = T]` can still mean the module-level
   `T`.
+- `type_param_text` does not look inside a `**mapping`. A `bound` in it is dropped, which pydantic, beartype and
+  typeguard enforce at runtime, although type checkers do not.
 - A constructor written with its module (`typing.TypeVar`) is not recognised by `_is_type_param_call`.
 - Absolute imports are resolved from `<path>`, so in a `src/` layout run on the repository root, `from pkg.shapes import
   T` does not find `src/pkg/shapes.py`.

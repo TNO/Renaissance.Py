@@ -86,40 +86,17 @@ def declaration_argument_names(decl_stmt: cst.Assign) -> set[str]:
     return names - set(dir(builtins))
 
 
-# Variance needs no syntax of its own: a PEP 695 type parameter always infers it, and a function's has none.
-_CONVERTIBLE_KEYWORDS: dict[str, frozenset[str]] = {
-    "TypeVar": frozenset({"bound", "default", "infer_variance", "covariant", "contravariant"}),
-    "ParamSpec": frozenset({"default", "infer_variance", "covariant", "contravariant"}),
-    # (Py 3.15) TypeVarTuple now accepts bound, covariant, contravariant, and infer_variance keyword arguments,
-    # matching the interface of TypeVar and ParamSpec. bound semantics remain undefined in the specification.
-    "TypeVarTuple": frozenset({"default", "infer_variance"}),
-}
-
-
 def declared_default(decl_stmt: cst.Assign) -> cst.BaseExpression | None:
     """Return the value a legacy declaration passes as `default=` (PEP 696), or None if it passes none."""
     return _keyword_value(_call(decl_stmt), "default")
 
 
-def has_unconvertible_argument(decl_stmt: cst.Assign) -> bool:
-    """Return True if a legacy declaration passes a keyword type_param_text can't carry over.
-
-    That is any keyword outside the constructor's known set, e.g. `bound=` on a ParamSpec or TypeVarTuple,
-    a keyword added by a later Python version, or a `**mapping`.
-    """
-    convertible = _CONVERTIBLE_KEYWORDS[type_param_constructor_name(decl_stmt)]
-    return any(
-        argument.star == "**" or (argument.keyword is not None and argument.keyword.value not in convertible)
-        for argument in _call(decl_stmt).args
-    )
-
-
 def type_param_text(decl_stmt: cst.Assign, module: cst.Module) -> str:
     """Return the PEP 695 type parameter equivalent to a legacy declaration from `module`, in its original formatting.
 
-    E.g. `T = TypeVar("T", bound=int, default=int)` gives `T: int = int`. Bounds, constraints and
-    `default=` are carried over; `infer_variance=`, `covariant=` and `contravariant=` are dropped. Callers must
-    first reject declarations for which has_unconvertible_argument() is True.
+    E.g. `T = TypeVar("T", bound=int, default=int)` gives `T: int = int`. The bound or constraints of a TypeVar and
+    `default=` are carried over. Every other argument is dropped, such as variance, `bound=` on a ParamSpec or
+    TypeVarTuple, an unknown keyword or a `**mapping`.
     """
     call = _call(decl_stmt)
     constructor = type_param_constructor_name(decl_stmt)

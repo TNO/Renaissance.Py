@@ -17,7 +17,6 @@ lazy import libcst as cst
 from renaissance.recipes.type_parameter_declarations import (
     declared_default,
     find_type_param_declarations,
-    has_unconvertible_argument,
     type_param_constructor_name,
 )
 from renaissance.utils.import_resolution import imports_name_conditionally
@@ -33,7 +32,6 @@ class UnsafeReason(StrEnum):
     """
 
     PEP696_VERSION_GATE = "pep696_version_gate"
-    NO_PEP695_EQUIVALENT = "no_pep695_equivalent"
     DECLARED_TYPEVAR_EXPORTED = "declared_typevar_exported"
     USED_IN_GENERIC_CLASS = "used_in_generic_class"
     SHARES_FUNCTION_WITH_UNCONVERTIBLE = "shares_function_with_unconvertible"
@@ -54,9 +52,6 @@ class UnsafeRule:
 UNSAFE_RULES: dict[UnsafeReason, UnsafeRule] = {
     UnsafeReason.PEP696_VERSION_GATE: UnsafeRule(
         "declares a `default=` (PEP 696), which needs the target's minimum Python to be 3.13+",
-    ),
-    UnsafeReason.NO_PEP695_EQUIVALENT: UnsafeRule(
-        "declaration passes an argument with no PEP 695 equivalent, e.g. `bound=` on a `ParamSpec` or a `**mapping`",
     ),
     UnsafeReason.DECLARED_TYPEVAR_EXPORTED: UnsafeRule(
         "exported via `__all__`",
@@ -105,11 +100,6 @@ def _first_refusal[**P](rules: Iterable[RefusalRule[P]], *args: P.args, **kwargs
     return next((rule.reason for rule in rules if rule.refuses(*args, **kwargs)), None)
 
 
-def _has_no_pep695_equivalent(declaration: cst.Assign, _min_python: tuple[int, int]) -> bool:
-    """Return True if the declaration passes an argument that PEP 695 syntax can't carry over."""
-    return has_unconvertible_argument(declaration)
-
-
 def _needs_newer_python(declaration: cst.Assign, min_python: tuple[int, int]) -> bool:
     """Return True if the declaration has a `default=` (PEP 696) and min_python is below the 3.13 that introduced it."""
     return declared_default(declaration) is not None and min_python < PEP_696_MINIMUM
@@ -144,7 +134,6 @@ def _origin_imports_constructor_conditionally(origin: cst.Module, name: str) -> 
 # a rule switches it off; the rules a pipeline step enforces by its own structure are not listed here
 # (USED_IN_GENERIC_CLASS, SHARES_FUNCTION_WITH_UNCONVERTIBLE, NAME_NOT_AT_MODULE_LEVEL).
 CONVERSION_RULES: tuple[RefusalRule[[cst.Assign, tuple[int, int]]], ...] = (
-    RefusalRule(UnsafeReason.NO_PEP695_EQUIVALENT, _has_no_pep695_equivalent),
     RefusalRule(UnsafeReason.PEP696_VERSION_GATE, _needs_newer_python),
 )
 REMOVAL_RULES: tuple[RefusalRule[[cst.Module, str, frozenset[str]]], ...] = (
