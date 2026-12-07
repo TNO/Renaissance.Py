@@ -87,7 +87,8 @@ pages describe what they change and refuse; this page says where it is decided.
   phases of `TypeParameterCheck`, as step `renamed`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
-  statements in those blocks. It is run with `cli.py refactor`.
+  statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
+  is at least `PEP_810_MINIMUM`.
 
 ## Internal structure
 
