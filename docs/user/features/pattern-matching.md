@@ -64,6 +64,12 @@ Three cases
 - A single keyword argument written with placeholders, such as `$kw=$v`, matches exactly one named keyword argument,
   not an unpacked one such as `**options`.
 
+## Scenario: Placeholders for imported names
+
+- `$$names` in `import $$names` or `from $module import $$names` matches any number of imported names, with or
+  without `as`, and captures each one as an AST node: `numpy as np`, or `b` and `c as d`.
+- An alias written in the pattern, as in `import $m as np`, matches only that alias.
+
 ## Scenario: Placeholders for the parameters of a function
 
 - Python keeps each kind of parameter in its own list, so a pattern names one placeholder per kind:
