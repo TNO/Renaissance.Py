@@ -113,5 +113,6 @@ Without `FILE`, every Python source under the working directory is processed.
 ## Change considerations
 
 - `TYPE_CHECKING_BLOCKS` holds the patterns. A new form of the block is a new pattern there.
-- `_can_be_lazy` decides which imports PEP 810 allows to be lazy.
+- `IMPORTS`, `FROM_IMPORTS` and `STAR_IMPORT` hold the patterns of the imports that PEP 810 allows or forbids to be
+  lazy; `_can_be_lazy` matches them.
 - `_names_bound_before` decides which names an import may not replace.

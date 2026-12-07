@@ -10,10 +10,12 @@ import ast
 import builtins
 import itertools
 import symtable
+from typing import NamedTuple
 lazy from collections.abc import Sequence
 
 from renaissance.recipes.python_refactoring import PythonRefactoring
-from renaissance.syntax_tree.match_finder import match_pattern
+from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
+lazy from renaissance.integrations.python.ast.factory import PythonPattern
 lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
 
 PEP_810_MINIMUM = (3, 15)
@@ -24,6 +26,19 @@ TYPE_CHECKING_BLOCKS = (
     "if typing.TYPE_CHECKING:\n    $$includes",
     "if False:\n    $$includes",
 )
+
+# PEP 810 allows every import to be lazy, except a star import and a `__future__` import.
+IMPORTS = ("import $$names", "lazy import $$names")
+FROM_IMPORTS = ("from $module import $$names", "lazy from $module import $$names")
+STAR_IMPORT = "from $module import *"
+
+
+class _ImportPatterns(NamedTuple):
+    """The patterns of IMPORTS, FROM_IMPORTS and STAR_IMPORT."""
+
+    imports: Sequence[Sequence[PythonPattern]]
+    from_imports: Sequence[Sequence[PythonPattern]]
+    star_import: Sequence[PythonPattern]
 
 
 class TypeCheckingToLazy(PythonRefactoring):
@@ -43,22 +58,31 @@ class TypeCheckingToLazy(PythonRefactoring):
     def run(self) -> None:
         """Rewrite every eligible block, then commit the result."""
         self.lazy_imports = 0
+        create = self.pattern_factory.create_statements
+        import_patterns = _ImportPatterns(
+            imports=[create(text) for text in IMPORTS],
+            from_imports=[create(text) for text in FROM_IMPORTS],
+            star_import=create(STAR_IMPORT),
+        )
         for block in TYPE_CHECKING_BLOCKS:
-            pattern = self.pattern_factory.create_statements(block)
-            for match in match_pattern(self.body, pattern, recursive=False):
-                import_count = _lazy_import_count(match.expansions["$$includes"], self.body)
+            for match in match_pattern(self.body, create(block), recursive=False):
+                import_count = _lazy_import_count(match.expansions["$$includes"], self.body, import_patterns)
                 if import_count:
                     self.replace("$$includes", match, include_comments=False, transforms={"$$includes": _make_lazy})
                     self.lazy_imports += import_count
         self.commit()
 
 
-def _lazy_import_count(statements: Sequence[PythonRstNode], module_body: Sequence[PythonRstNode]) -> int:
+def _lazy_import_count(
+    statements: Sequence[PythonRstNode],
+    module_body: Sequence[PythonRstNode],
+    import_patterns: _ImportPatterns,
+) -> int:
     """Return the number of statements, or 0 if one cannot be a lazy import or imports a name already bound.
 
     The statements are the content of one of the blocks in module_body.
     """
-    imports = [statement.node for statement in statements if _can_be_lazy(statement)]
+    imports = [statement.node for statement in statements if _can_be_lazy(statement, import_patterns)]
     if len(imports) != len(statements):
         return 0
     bound = _names_bound_before(imports[0], [statement.node for statement in module_body])
@@ -79,14 +103,17 @@ def _names_bound_before(node: ast.AST, module_body: Sequence[ast.AST]) -> set[st
     return {symbol.get_name() for symbol in symbols if symbol.is_assigned() or symbol.is_imported()} | set(dir(builtins))
 
 
-# TODO(FrancescoPezzella): patterns cannot check this yet, e.g. `import $$names` does not match `import numpy as np`.
-#  https://github.com/TNO/Renaissance.Py/issues/387
-def _can_be_lazy(statement: PythonRstNode) -> bool:
+def _can_be_lazy(statement: PythonRstNode, import_patterns: _ImportPatterns) -> bool:
     """Return whether statement is an import that PEP 810 allows to be lazy: any import except star and `__future__`."""
-    node = statement.node
-    if isinstance(node, ast.Import):
-        return True
-    return isinstance(node, ast.ImportFrom) and node.module != "__future__" and node.names[0].name != "*"
+
+    def matches(pattern: Sequence[PythonPattern]) -> Sequence[PatternMatch]:
+        """Return the matches of pattern on statement alone."""
+        return match_pattern([statement], pattern, recursive=False)
+
+    if matches(import_patterns.star_import):
+        return False
+    modules = [match["$module"] for pattern in import_patterns.from_imports for match in matches(pattern)]
+    return any(matches(pattern) for pattern in import_patterns.imports) or any(module != "__future__" for module in modules)
 
 
 def _make_lazy(statement: str) -> str:
