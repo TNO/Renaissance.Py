@@ -54,7 +54,6 @@ test = [
   "coverage>=7.17.3",
   "hypothesis>=6.170.15",
   "hypothesmith>=0.3.3",
-  "parameterized>=0.9",
   "pyhamcrest>=2.1",
   "pytest>=9.2",
   "pytest-bdd>=9.0.1",
