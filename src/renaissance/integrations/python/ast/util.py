@@ -20,13 +20,3 @@ def to_str(node) -> str:
     if hasattr(node, "signature"):
         return node.signature
     return str(node)
-
-
-def convert_function(fun):
-    """AI: Return the function's signature rewritten to take a leading 'self' parameter."""
-    signature: str = fun.signature + "\n\n\n"
-    if len(fun.node.args.args) == 0:
-        signature = signature.replace(f"{fun.name}()", f"{fun.name}(self)", 1)
-    else:
-        signature = signature.replace(f"{fun.name}(", f"{fun.name}(self,", 1)
-    return signature
