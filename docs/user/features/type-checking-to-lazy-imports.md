@@ -52,9 +52,8 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
 
 - The comment on the `if` line and the comments between the `if` and its first import are lost. A comment above the
   `if`, a comment after an import and a comment between two imports are kept.
-- A comment after the last import keeps its indentation. `ruff format` dedents it.
-- When a block holds one import that spans several lines, the lines inside its parentheses keep their indentation. The
-  code stays valid. `ruff format` dedents them.
+- A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep
+  their indentation. The code stays valid, and `ruff format` dedents them.
 - A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
   ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
@@ -112,7 +111,4 @@ Without `FILE`, every Python source under the working directory is processed.
 
 ## Change considerations
 
-- `TYPE_CHECKING_BLOCKS` holds the patterns. A new form of the block is a new pattern there.
-- `IMPORTS`, `FROM_IMPORTS` and `STAR_IMPORT` hold the patterns of the imports that PEP 810 allows or forbids to be
-  lazy; `_can_be_lazy` matches them.
-- `_names_bound_before` decides which names an import may not replace.
+See `TypeCheckingToLazy` in [Refactoring recipes](../../developer/modules/recipes.md).
