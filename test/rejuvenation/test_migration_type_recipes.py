@@ -392,12 +392,12 @@ class TestSummaryTables:
         (tmp_path / "fixed.py").write_text(LEGACY_TYPEVAR_SOURCE)
         (tmp_path / "exported_1.py").write_text(UNSAFE_TYPEVAR_SOURCE)
         (tmp_path / "exported_2.py").write_text(UNSAFE_TYPEVAR_SOURCE)
-        (tmp_path / "bound_paramspec.py").write_text(
+        (tmp_path / "default_paramspec.py").write_text(
             textwrap.dedent("""\
                 from collections.abc import Callable
-                from typing import ParamSpec
+                from typing_extensions import ParamSpec
 
-                P = ParamSpec("P", bound=int)
+                P = ParamSpec("P", default=[int])
 
 
                 def wrap(f: Callable[P, int]) -> Callable[P, int]:
@@ -417,7 +417,7 @@ class TestSummaryTables:
             equal_to(
                 [
                     [UNSAFE_RULES[UnsafeReason.DECLARED_TYPEVAR_EXPORTED].message, "2"],
-                    [UNSAFE_RULES[UnsafeReason.NO_PEP695_EQUIVALENT].message, "1"],
+                    [UNSAFE_RULES[UnsafeReason.PEP696_VERSION_GATE].message, "1"],
                 ],
             ),
         )
