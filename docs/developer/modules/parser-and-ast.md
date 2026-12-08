@@ -124,8 +124,9 @@ and `replace_stmt` raise `NotImplementedError`.
 The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a
 list field such as `body`, and an `ImportFromModule` for the module of a `from`
 import, leading dots included (`..m` in `from ..m import y`), with `module` and
-`level` as its properties. The name of a `def`, `async def` or `class` is its
-first child, a `Name` node positioned on the name, instead of a `name` property.
+`level` as its properties. The name of a `def`, `async def`, `class` or
+parameter is its first child, a `Name` node positioned on the name, instead of a
+`name` or `arg` property.
 
 ## Classify nodes
 

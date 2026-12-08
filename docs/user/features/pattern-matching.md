@@ -87,6 +87,9 @@ Three cases
   matches every function, whatever kinds of parameters it has.
 - `$$args` alone, as in `def $f($$args):`, matches only positional-or-keyword parameters without a default value.
   What a lone `$$args` should match is open in [issue 22](https://github.com/TNO/Renaissance.Py/issues/22).
+- `$a` alone, as in `def $f($a):`, captures a whole parameter, with its annotation: `x: int`.
+- In `$a: int`, `$a` captures the parameter's name as an AST node, and the annotation must match: `def $f($a: int):`
+  matches `def f(x: int):`, not `def f(x: str):` or `def f(x):`.
 
 ## Scenario: Robustness for occurrence of implicit placeholders
 
