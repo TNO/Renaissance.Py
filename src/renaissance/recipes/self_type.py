@@ -63,7 +63,7 @@ class SelfType(PythonRefactoring):
             for match in match_pattern(self.body, create(text)):
                 name = _type_variable_name(match.expansions["$t"][0].node)
                 declaration = type_variables.get(name) if name else None
-                if name and isinstance(declaration, ast.Call) and _can_be_self(match.nodes[0], name, declaration):
+                if name and isinstance(declaration, ast.Call) and self._can_be_self(match.nodes[0], name, declaration):
                     self._convert(match, name, self_name.text)
                     converted = True
         if converted and self_name.import_target is not None:
@@ -98,6 +98,31 @@ class SelfType(PythonRefactoring):
         type_variable_imports = [match.nodes[0] for match in imports if _imports_type_variable(match.nodes[0].node)]
         return _SelfName("Self", type_variable_imports[0]) if type_variable_imports else None
 
+    def _can_be_self(self, method: PythonRstNode, name: str, declaration: ast.Call) -> bool:
+        """Return whether name, declared by declaration, can become Self in method.
+
+        The method must be directly in a class that is not a metaclass and not generic over name, the TypeVar must have no
+        constraints and a bound that is the class or one of its bases, and name must only be used in the signature, never
+        inside a string with more than name.
+        """
+        function = method.node
+        owner = method.parent.parent if method.parent else None
+        if owner is None or not isinstance(owner.node, ast.ClassDef) or not isinstance(function, ast.FunctionDef):
+            return False
+        cls = owner.node
+        bases = self.class_base_arguments(owner)
+        bound = next((keyword.value for keyword in declaration.keywords if keyword.arg == "bound"), None)
+        signature = [*ast.walk(function.args), *(ast.walk(function.returns) if function.returns else ())]
+        return (
+            len(declaration.args) == 1
+            and all(keyword.arg == "bound" for keyword in declaration.keywords)
+            and (bound is None or _type_variable_name(bound) in {cls.name, *bases})
+            and "type" not in bases
+            and not any(_refers_to(node, name) for base in [*cls.bases, *cls.keywords] for node in ast.walk(base))
+            and not any(_refers_to(node, name) for statement in function.body for node in ast.walk(statement))
+            and not any(_refers_to(node, name) and _type_variable_name(node) != name for node in signature)
+        )
+
     def _convert(self, match: PatternMatch, name: str, self_text: str) -> None:
         """Remove the annotation of `self` or `cls` of the method in match, and write self_text for each use of name."""
         parameter = match.expansions["$s"][0].parent
@@ -122,39 +147,6 @@ def _type_variable_name(node: ast.AST) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None
-
-
-def _can_be_self(method: PythonRstNode, name: str, declaration: ast.Call) -> bool:
-    """Return whether name, declared by declaration, can become Self in method.
-
-    The method must be directly in a class that is not a metaclass and not generic over name, the TypeVar must have no
-    constraints and a bound that is the class or one of its bases, and name must only be used in the signature, never
-    inside a string with more than name.
-    """
-    function = method.node
-    owner = method.parent.parent if method.parent else None
-    if owner is None or not isinstance(owner.node, ast.ClassDef) or not isinstance(function, ast.FunctionDef):
-        return False
-    cls = owner.node
-    base_names = {_base_name(base) for base in cls.bases}
-    bound = next((keyword.value for keyword in declaration.keywords if keyword.arg == "bound"), None)
-    signature = [*ast.walk(function.args), *(ast.walk(function.returns) if function.returns else ())]
-    return (
-        len(declaration.args) == 1
-        and all(keyword.arg == "bound" for keyword in declaration.keywords)
-        and (bound is None or _type_variable_name(bound) in {cls.name, *base_names})
-        and "type" not in base_names
-        and not any(_refers_to(node, name) for base in [*cls.bases, *cls.keywords] for node in ast.walk(base))
-        and not any(_refers_to(node, name) for statement in function.body for node in ast.walk(statement))
-        and not any(_refers_to(node, name) and _type_variable_name(node) != name for node in signature)
-    )
-
-
-def _base_name(base: ast.expr) -> str | None:
-    """Return the name of a base class: `B` for `B` and for `a.B`."""
-    if isinstance(base, ast.Name):
-        return base.id
-    return base.attr if isinstance(base, ast.Attribute) else None
 
 
 def _refers_to(node: ast.AST, name: str) -> bool:

@@ -204,8 +204,8 @@ stays, and with `_make_lazy` as the transform of `$$includes`.
 `SelfType` uses the RST backend. `METHODS` holds the patterns of a method, a class method and `__new__` whose first
 parameter's annotation `$t` is also the return type. A pattern without decorators does not match a decorated function,
 so a static method and a method with another decorator are not matched. `TYPE_VARIABLES` matches the module-level
-declarations, and `_can_be_self` checks the class, the declaration and the uses of the name, with `ast`.
-`_self_name` decides how `Self` is written: it matches `FROM_IMPORT` at module level and inside `TYPE_CHECKING_BLOCKS`,
+declarations. `_can_be_self` checks the bases of the class with `class_base_arguments`, and the declaration and the
+uses of the name with `ast`. `_self_name` decides how `Self` is written: it matches `FROM_IMPORT` at module level and inside `TYPE_CHECKING_BLOCKS`,
 which it shares with `TypeCheckingToLazy`, and refuses the module when another statement binds `Self`. `_convert`
 replaces the first parameter by its name and each use of the name in the rest of the signature by `Self`.
 
