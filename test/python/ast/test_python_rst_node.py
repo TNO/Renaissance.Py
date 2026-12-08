@@ -56,8 +56,8 @@ class TestPythonRstNode:
         """AI: Verify a function definition's nodes expose the expected parser and semantic kinds for function, parameter, and name."""
         root = self.factory.create_from_text("def f(value):\n    return value\n")
         function = root.children[0]
-        parameter = function.children[0].children[1].children[0]
-        returned_name = function.children[1].children[0].children[0]
+        parameter = function.children[1].children[1].children[0]
+        returned_name = function.children[2].children[0].children[0]
 
         assert function.parser_kind == "FunctionDef"
         assert function.semantic_kind is SemanticKind.FUNCTION
@@ -127,7 +127,7 @@ class TestPythonRstNode:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
         ASTShower.show_node(src)
-        attr = src.children[2].children[0]
+        attr = src.children[3].children[0]
         assert_that(attr.signature, equal_to("@TUAT"))
 
     def test_node_family(self) -> None:
@@ -149,7 +149,7 @@ class Parent:
     """),
         )
         #          module  class     body        fun memem
-        me = src.children[-1].children[2].children[1]
+        me = src.children[-1].children[3].children[1]
         assert_that(
             me,
             has_properties(
@@ -159,7 +159,7 @@ class Parent:
                 parent=has_property("parent", has_property("name", "Parent")),
             ),
         )
-        assert_that(me.children[1].children, has_length(4))
+        assert_that(me.children[2].children, has_length(4))
 
     @pytest.mark.skip("don't use ast comment parser")
     def test_load_file_with_ignored_types(self) -> None:

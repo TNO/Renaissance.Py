@@ -297,7 +297,7 @@ class TestMatchTree:
         is_match(atu.children[-1], pattern)
         matches = match_pattern([atu.children[-1]], [pattern])
         assert_that(matches, has_length(1))
-        assert_that(matches[0].expansions["$name"][0], equal_to("TestExample"))
+        assert_that(matches[0].expansions["$name"][0].signature, equal_to("TestExample"))
 
     def test_find_all_in_python_arg_list_with_expansion1(self) -> None:
         """AI: Verify match_pattern finds a call matched by a bare variadic-argument pattern and captures a non-empty expansion."""
