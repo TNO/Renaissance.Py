@@ -37,15 +37,16 @@ pages describe what they change and refuse; this page says where it is decided.
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
   class.
-- `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
-  `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
-  the names each project file imports from the others.
+- `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
+  `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, the re-anchoring of a
+  relative import on another file, and `ProjectImportGraph`, the names each project file imports from the others.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
   trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
   `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
-- `src/rejuvenation/migration_type_recipes.py`: the CLI. It sets the recipe attributes, orders and repeats the files
-  with `ProjectImportGraph`, runs the `ruff` step and writes the report.
+- `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
+  sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
+  rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
 
 ## Public entry points
 
@@ -62,15 +63,16 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `type_param_kinds` maps each type parameter name the phases see to `"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`.
 
-- The CLI sets these attributes before `check()`:
+- The CLI does not call `check()`. `process_file` runs the phases of the selected rules with `run_steps`: `pep695`
+  runs `cross_file` and `converted`, and `orphans` runs `orphaned`. It first sets these attributes:
 
     | Attribute                     | Value                                                                       |
     | ----------------------------- | --------------------------------------------------------------------------- |
     | `min_python`                  | `--py`                                                                      |
     | `project_root`                | `<path>`, or the file's folder for a single file                            |
     | `project_wide_imported_names` | `ProjectImportGraph.imported_names` of the file                             |
-    | `ignore_localize_origins`     | the absolute paths of the `--ignore` files                                  |
-    | `localize_imports`            | `False` with `--no-localization`                                            |
+    | `ignore_localize_origins`     | the absolute paths of the files under the `--exclude` paths                 |
+    | `localize_imports`            | `False` without the `localize` rule                                         |
 
     `ignored_names` then holds the names this file imports from those files, or from any project file when
     `localize_imports` is `False`.
@@ -81,11 +83,12 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `PrivateTypeParameterCheck.check()` (and `run()`) renames each private type parameter and returns
   `{old name: "fixed" | "unsafe"}`. A name refused in any declaration is `"unsafe"`. `unsafe_reasons` holds the reason
-  of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it after `TypeParameterCheck`, as
-  step `renamed`.
+  of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it for `private-names`, after the
+  phases of `TypeParameterCheck`, as step `renamed`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
-  statements in those blocks. It is run with `cli.py refactor`.
+  statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
+  is at least `PEP_810_MINIMUM`.
 
 ## Internal structure
 
@@ -105,7 +108,6 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 
 | Reason                                     | Decided by                                |
 | ------------------------------------------ | ----------------------------------------- |
-| `NO_PEP695_EQUIVALENT`                     | `CONVERSION_RULES`                        |
 | `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                        |
 | `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
 | `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
@@ -123,9 +125,10 @@ which the recipe can write code that fails or breaks the files that import the n
 
 - The CLI rejects `--py` below `MIN_SUPPORTED_PYTHON = (3, 12)`; the recipe itself does not check it.
   `conversion_refusal` compares `min_python` with `PEP_696_MINIMUM = (3, 13)` for a `default=`.
-- A keyword outside `_CONVERTIBLE_KEYWORDS` is refused (`NO_PEP695_EQUIVALENT`) instead of dropped. `covariant` and
-  `contravariant` (on `TypeVar` and `ParamSpec`) and `infer_variance` are dropped, because a function's type parameter
-  has no variance. Converting classes would have to refuse them.
+- `type_param_text` carries over the bound or constraints of a `TypeVar` and `default=`, and drops every other
+  argument. Variance is dropped because a function's type parameter has no variance; converting classes would have to
+  refuse it. pyright and mypy report `bound=` on a `ParamSpec` or `TypeVarTuple`, an unknown keyword and a
+  `TypeVar(name, **mapping)` as errors and ignore them.
 - A legacy type parameter belongs to the function whose signature uses it. `signature_function` finds the functions
   whose parameter or return annotations use the name, and `owning_function` gives each use to the outermost of them.
   A use outside every such signature, such as `y: list[T] = []` in a function whose signature does not use `T`, goes
@@ -152,8 +155,9 @@ Conversion skips orphaned names too.
 - `NAME_NOT_AT_MODULE_LEVEL` is returned when the origin binds a name the arguments use (`declaration_argument_names`)
   only inside a block, or this file binds it to something else (`from_import_sources`).
 - A name the origin imports, such as the constructor, is imported here from the same module, with its alias
-  (`from_import_binding`). `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the
-  origin defines itself, or one whose module this file cannot name, is imported from the origin.
+  (`from_import_binding`). A lazy import of a name the arguments use stays lazy; the constructor is always imported
+  eagerly. `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the origin defines
+  itself, or one whose module this file cannot name, is imported from the origin.
 - The import a localization replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
   `DECLARED_TYPEVAR_EXPORTED` can refuse there, since the planner gets no `project_wide_imported_names`.
 - An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its trailing
@@ -161,15 +165,18 @@ Conversion skips orphaned names too.
   ends up below code (E402). If every import is dropped, they replace the last dropped import line (`_anchor_index`).
   They go where the replaced import was when it is dropped from a line with other statements, or when a statement
   between it and the last import reads one of its names. Merging, sorting and removing unused imports is left to the
-  CLI's `ruff` step.
+  CLI's `ruff-imports` rule.
 
 ### Processing order
 
-The CLI reads the imports of every file, `--ignore` files included, into a `ProjectImportGraph`. It processes origins
+The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It processes origins
 before the files importing from them (`processing_order`); the files of an import cycle form one group. After each
 file, the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project
 imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
 that file.
+
+`TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
+imports as the project wrote them. Files that errored and excluded files are skipped.
 
 ### Private type parameters
 
@@ -215,14 +222,14 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
 - A new recipe is a `PythonRefactoring` subclass in a module named after the class in `snake_case`, in
   `src/renaissance/recipes/`. `cli.py refactor` finds it by name. A CST recipe subclasses
   `PythonRefactoring[PythonCstNode]` and reads the tree through `typed_root`.
-- A new declaring constructor: add it to `_CONSTRUCTORS` and `_CONVERTIBLE_KEYWORDS`, and write its syntax in
-  `type_param_text`, all in `type_parameter_declarations.py`.
-- A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: add it to
-  `_CONVERTIBLE_KEYWORDS` and carry it over in `type_param_text`.
+- A new declaring constructor: add it to `_CONSTRUCTORS` and write its syntax in `type_param_text`, both in
+  `type_parameter_declarations.py`.
+- A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: carry it over
+  in `type_param_text`. Until then it is dropped.
 - A new refusal rule: add an `UnsafeReason` member, a check function, a `RefusalRule` entry in the stage's tuple and
   an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
-  `PEP_696_MINIMUM` does.
+  `PEP_696_MINIMUM` and `PEP_810_MINIMUM` do.
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.
@@ -234,20 +241,21 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 - Every file is parsed and analysed, with no caching. An origin is parsed once per importing statement, and a file is
   processed again while the names imported from it change.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
-- Renamed imports (`from shapes import T as U`) and imports inside blocks are not localized (`_Planner.run` reads only
-  top-level `from` imports).
+- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localized
+  (`_Planner.run` reads only eager top-level `from` imports).
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
 - Only declarations in the file can block a function. A legacy type parameter that stays imported, such as
   `typing.AnyStr`, does not, so the function mixes both syntaxes.
 - `__all__.extend(...)` and `__all__.append(...)` are not read by `_is_exported`.
 - Only `__all__` marks a declaration as public. One that nothing in the project uses is removed, even if other
-  projects import it; `--ignore` keeps such a file.
+  projects import it; `--exclude` keeps such a file.
 - A name used only in the string value of a `TypeAlias` is not a use for `uses_of`, so its declaration is removed.
 - `Unpack[Ts]` → `*Ts` is left to `ruff`'s `UP044`, see [Rejected recipes](rejected-recipes.md).
 - A statement on the same line as a removed declaration or a replaced import (`T = TypeVar("T"); x = 1`) is written
   back wrongly, a syntax error. `ruff`'s `E702` flags such lines.
-- Without the `ruff` step (`--no-ruff`, or the recipe used as a library), the added imports are not merged or sorted.
+- Without the `ruff-imports` rule (`--ignore ruff-imports`, or the recipe used as a library), the added imports are
+  not merged or sorted.
 - A decorator or a parameter default that reads `T` is evaluated outside the new type parameter's scope, but libcst
   places it inside, so the declaration looks unused and is removed.
 - Declarations that break the naming rule of [PEP 484](https://peps.python.org/pep-0484/) (`T = U = TypeVar("T")`,
@@ -255,6 +263,8 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 - A constructor from `from typing import *` is not imported with the copy (`ctor_source is None`).
 - A `default=` that names another declaration is carried over as is, so `def f[U = T]` can still mean the module-level
   `T`.
+- `type_param_text` does not look inside a `**mapping`. A `bound` in it is dropped, which pydantic, beartype and
+  typeguard enforce at runtime, although type checkers do not.
 - A constructor written with its module (`typing.TypeVar`) is not recognised by `_is_type_param_call`.
 - Absolute imports are resolved from `<path>`, so in a `src/` layout run on the repository root, `from pkg.shapes import
   T` does not find `src/pkg/shapes.py`.
@@ -276,7 +286,7 @@ fixed or accepted as a non-goal.
   refused. `def ok[_T]` then keeps its underscore because another function's `_T` is refused, unless another name in
   the file is renamed: `run_steps` commits every planned edit, and `ok` is renamed while the report lists `_T` only for
   review.
-- The `ruff` step runs in the CLI's working directory and hides its output (`ruff_utils.py`). A project without a
+- The ruff rules run in the CLI's working directory and hide their output (`ruff_utils.py`). A project without a
   `ruff` configuration gets the one of that directory, and a missing or failing `ruff` gives no message.
 - `_report_generic_class_leftovers` adds `USED_IN_GENERIC_CLASS` to a name that was converted in a standalone function,
   so the message "only used inside a class that is generic over it" is wrong there.
