@@ -16,6 +16,9 @@ from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 FUNCTION_PATTERN = "def $f[$$tps]($$args) -> $r:\n    $$body"
 DECORATED_FUNCTION_PATTERN = "@$$decorators\ndef $f[$$tps]($$args) -> $r:\n    $$body"
 CLASS_PATTERN = "class $c[$$tps]($$bases):\n    $$body"
+SINGLE_PATTERN = "def $f[$t]($$args):\n    $$body"
+BOUND_PATTERN = "def $f[$t: $b]($$args):\n    $$body"
+SELF_TYPE_PATTERN = "def $f[$t]($s: $t) -> $t:\n    $$body"
 
 
 def _find(pattern: str, code: str) -> list[PatternMatch]:
@@ -51,14 +54,63 @@ class TestPatternTypeParameters:
         assert_that(matches, has_length(1))
         assert_that(matches[0].expansions["$$tps"], has_length(expected_count))
 
-    def test_single_placeholder_captures_a_node(self) -> None:
-        """Verify `[$t]` captures the type parameter as a node with its position, not as its name text."""
-        matches = _find("def $f[$t]($$args) -> $r:\n    $$body", "def f[_T](x: _T) -> _T:\n    return x\n")
+    @pytest.mark.parametrize(
+        ("pattern", "placeholder", "code", "expected_name", "expected_offset"),
+        [
+            pytest.param(SINGLE_PATTERN, "$t", "def f[T](x):\n    pass\n", "T", 6, id="type_var"),
+            pytest.param("class $c[$t]:\n    $$body", "$t", "class C[T]:\n    pass\n", "T", 8, id="class"),
+            pytest.param(BOUND_PATTERN, "$t", "def f[T: int](x):\n    pass\n", "T", 6, id="bound"),
+            pytest.param("def $f[**$p]($$args):\n    $$body", "$p", "def f[**P](x):\n    pass\n", "P", 8, id="param_spec"),
+            pytest.param("def $f[*$ts]($$args):\n    $$body", "$ts", "def f[*Ts](x):\n    pass\n", "Ts", 7, id="type_var_tuple"),
+            pytest.param(SINGLE_PATTERN, "$t", "x = 'é'\ndef f[ñ](x):\n    pass\n", "ñ", 15, id="non_ascii"),
+            pytest.param(SINGLE_PATTERN, "$t", "def f[ª](x):\n    pass\n", "ª", 6, id="normalized_by_python"),
+        ],
+    )
+    def test_placeholder_captures_the_name_as_a_node(
+        self, pattern: str, placeholder: str, code: str, expected_name: str, expected_offset: int
+    ) -> None:
+        """Verify a placeholder for a type parameter captures a node with the name's source text and byte offset."""
+        matches = _find(pattern, code)
 
         assert_that(matches, has_length(1))
-        captured = matches[0].expansions["$t"][0]
-        assert_that(type(captured), equal_to(PythonRstNode))
-        assert_that(captured.signature, equal_to("_T"))
+        name = matches[0].expansions[placeholder][0]
+        assert_that(name.signature, equal_to(expected_name))
+        assert_that(name.offset, equal_to(expected_offset))
+
+    @pytest.mark.parametrize(
+        ("code", "expected_count"),
+        [
+            pytest.param("def f[T](x):\n    pass\n", 1, id="type_var"),
+            pytest.param("def f[T: int](x):\n    pass\n", 0, id="bound"),
+            pytest.param("def f[T = int](x):\n    pass\n", 0, id="default"),
+            pytest.param("def f[**P](x):\n    pass\n", 0, id="param_spec"),
+            pytest.param("def f[*Ts](x):\n    pass\n", 0, id="type_var_tuple"),
+        ],
+    )
+    def test_single_placeholder_matches_a_type_var_without_bound_or_default(self, code: str, expected_count: int) -> None:
+        """Verify `[$t]` matches only a TypeVar without a bound or a default, as a written name such as `[T]` does."""
+        assert_that(_find(SINGLE_PATTERN, code), has_length(expected_count))
+
+    @pytest.mark.parametrize(
+        ("pattern", "code", "expected_count"),
+        [
+            pytest.param(SELF_TYPE_PATTERN, "def f[T](x: T) -> T:\n    return x\n", 1, id="same_name"),
+            pytest.param(SELF_TYPE_PATTERN, "def f[T](x: U) -> T:\n    return x\n", 0, id="other_name"),
+            pytest.param("class $c[$t]:\n    x: $t", "class C[T]:\n    x: T\n", 1, id="class_same_name"),
+            pytest.param("class $c[$t]:\n    x: $t", "class C[T]:\n    x: U\n", 0, id="class_other_name"),
+            pytest.param("def $f[$t: $b]($s: $t) -> $t:\n    $$body", "def f[T: int](x: T) -> T:\n    return x\n", 1, id="bound"),
+            pytest.param(
+                "def $f[**$p]($g: Callable[$p, int]):\n    $$body",
+                "def f[**P](g: Callable[P, int]):\n    pass\n",
+                1,
+                id="param_spec",
+            ),
+            pytest.param("def $f[*$ts]($x: tuple[*$ts]):\n    $$body", "def f[*Ts](x: tuple[*Ts]):\n    pass\n", 1, id="type_var_tuple"),
+        ],
+    )
+    def test_repeated_placeholder_compares_the_name_with_a_use(self, pattern: str, code: str, expected_count: int) -> None:
+        """Verify a placeholder repeated in a type parameter and an annotation matches only when both are the same name."""
+        assert_that(_find(pattern, code), has_length(expected_count))
 
     @pytest.mark.parametrize(
         ("code", "expected_count"),
