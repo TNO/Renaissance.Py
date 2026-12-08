@@ -190,7 +190,8 @@ class PythonPatternFactory:
 
     def create_decorators(self, param):
         """AI: Parse param as a decorator applied to a dummy test function and return the decorator pattern node."""
-        return self.create_statement(param + "\ndef test(): pass").children[2]
+        function = self.create_statement(param + "\ndef test(): pass")
+        return next(child for child in function.children if child.name == "decorator_list")
 
     @staticmethod
     def create_kwargs(kw_str) -> Sequence[PythonPattern]:
