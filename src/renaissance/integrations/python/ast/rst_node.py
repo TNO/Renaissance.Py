@@ -7,10 +7,13 @@
 """AI: ASTNode implementation backed by Python's built-in `ast` module (the "RST" representation)."""
 
 import ast
+import io
+import itertools
 import sys
 import textwrap
+import tokenize
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 lazy from collections.abc import Callable, Sequence
 
 from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP, PYTHON_OPERATOR_MAP
@@ -40,18 +43,61 @@ class ImplicitNode(ast.Name):
         "body",
     )
 
-    _field_types = {
+    _field_types: ClassVar[dict[str, type]] = {
         "id": str,
         "body": list,
     }
 
-    def __init__(self, name, children=None) -> None:
+    def __init__(self, name: str, children: list[ast.AST | str | None] | None = None) -> None:
         """AI: Represent a synthetic AST node inserted where the real source has none."""
         super().__init__(name, children or [])
         self.lineno = 0
         self.col_offset = 0
         self.end_lineno = 0
         self.end_col_offset = 0
+
+
+class ImportFromModule(ast.AST):
+    """The module of a `from` import with its leading dots, such as `..m` in `from ..m import y`."""
+
+    _fields = ("module", "level")
+    _attributes = ("lineno", "col_offset", "end_lineno", "end_col_offset")
+
+    def __init__(self, module: str | None, level: int, position: tuple[int, int, int, int]) -> None:
+        """Set the module and level, and the position as (lineno, col_offset, end_lineno, end_col_offset)."""
+        super().__init__()
+        self.module = module
+        self.level = level
+        self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
+
+
+def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
+    """Return the position of the tokens between `from` and `import` of statement in lines.
+
+    Lines are the UTF-8 encoded source lines, and columns count bytes, as in `ast`.
+    """
+    first_line = statement.lineno - 1
+    source = b"\n".join(lines[first_line : statement.end_lineno])[statement.col_offset :]
+    tokens = tokenize.tokenize(io.BytesIO(source).readline)
+    next(token for token in tokens if token.type == tokenize.NAME and token.string == "from")
+    module_tokens = list(itertools.takewhile(lambda token: token.string != "import", tokens))
+    first, last = module_tokens[0], module_tokens[-1]
+
+    def byte_column(token_line: str, row: int, column: int) -> int:
+        line_start = statement.col_offset if row == 1 else 0
+        return line_start + len(token_line[:column].encode())
+
+    start = (first_line + first.start[0], byte_column(first.line, *first.start))
+    end = (first_line + last.end[0], byte_column(last.line, *last.end))
+    return (*start, *end)
+
+
+def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
+    """Return the fields of node that become its children or properties.
+
+    The `module` and `level` of a `from` import are left out: they belong to its ImportFromModule child.
+    """
+    return ("names",) if isinstance(node, ast.ImportFrom) else node._fields
 
 
 class PythonRSTReference:
@@ -71,9 +117,9 @@ class PythonRSTReference:
 class PythonRstTranslationUnit:
     """AI: Parse Python source into a stdlib ast tree with lazily-built reference caches."""
 
-    cache = {}
+    cache: ClassVar[dict[str, str]] = {}
 
-    def __init__(self, content, file_name: str) -> None:
+    def __init__(self, content: str, file_name: str) -> None:
         """AI: Parse Python source into a stdlib ast tree with lazily-built reference caches."""
         # TODO: see docs/developer/architecture/position-consistency.md - PEP 263 declares the encoding, not the host.
         self.content = content.encode(sys.getfilesystemencoding())
@@ -81,13 +127,13 @@ class PythonRstTranslationUnit:
         self.file_name = file_name
         self.references_initialized = False
         PythonRstTranslationUnit.cache[file_name] = content
-        self.lines = self.content.splitlines()
+        self.lines: list[bytes] = self.content.splitlines()
 
         self._references: dict[str, list[PythonRSTReference]] = {}
         self._referenced_by: dict[str, list[PythonRSTReference]] = {}
         self._nodes: dict[str, PythonRstNode] = {}
 
-    def check_diagnostics(self, continue_with_warning=True) -> None:
+    def check_diagnostics(self, *, continue_with_warning: bool = True) -> None:
         """AI: Report ast type-ignore comments, raising an Exception unless continue_with_warning is True."""
         msg = None
         errors = ""
@@ -106,15 +152,15 @@ class PythonRstTranslationUnit:
             self.create_references(n)
         self.references_initialized = True
 
-    def add(self, node) -> None:
+    def add(self, node: PythonRstNode) -> None:
         """AI: Register node in the node-name lookup table, keyed by its parser-kind-specific name."""
         match node.parser_kind:
             case "Name":
-                if node.node.id not in self._nodes and node.node.id not in types:
-                    self._nodes[node.node.id] = node
+                if node.name not in self._nodes and node.name not in types:
+                    self._nodes[node.name] = node
             case "FunctionDef":
-                if node.node.name not in self._nodes:
-                    self._nodes[node.node.name] = node
+                if node.name not in self._nodes:
+                    self._nodes[node.name] = node
             case "Call":
                 if node.name not in self._nodes:
                     self._nodes[node.name] = node
@@ -125,9 +171,8 @@ class PythonRstTranslationUnit:
                 if node.name != "self" and node.name not in self._nodes:
                     self._nodes[node.name] = node
 
-    def create_references(self, ast_node) -> None:
+    def create_references(self, ast_node: PythonRstNode) -> None:
         """AI: Derive and record type, call, and inheritance references for ast_node based on its ast type."""
-        assert isinstance(ast_node, PythonRstNode), f"Expected PythonASTNode but got {type(ast_node)}"
         match type(ast_node.node):
             case ast.arg:
                 # TODO: is excluding self here intentional..?
@@ -206,12 +251,12 @@ class PythonRstTranslationUnit:
         else:
             self._referenced_by[ref_id] = [referenced_by]
 
-    def get_referenced_by(self, node_id):
+    def get_referenced_by(self, node_id: str) -> list[PythonRSTReference]:
         """AI: Return the references pointing to node_id, resolved to their referring nodes' names."""
         refs = self._referenced_by.get(node_id, [])
         return [PythonRSTReference(self._nodes[ref.node_id].name, ref.ref_kind, ref.properties) for ref in refs]
 
-    def get_references(self, node_id):
+    def get_references(self, node_id: str) -> list[PythonRSTReference]:
         """AI: Return the references that node_id points to, resolved to their target nodes' names."""
         refs = self._references.get(node_id, [])
         return [PythonRSTReference(self._nodes[ref.node_id].name, ref.ref_kind, ref.properties) for ref in refs]
@@ -220,28 +265,31 @@ class PythonRstTranslationUnit:
 class PythonRstNode:
     """AI: ASTNode implementation backed by the stdlib ast module."""
 
-    def __init__(self, node: ast.AST, translation_unit: PythonRstTranslationUnit = None, parent=None) -> None:
+    def __init__(
+        self, node: ast.AST, translation_unit: PythonRstTranslationUnit | None = None, parent: PythonRstNode | None = None
+    ) -> None:
         """AI: Wrap a stdlib ast node as an AST node within the given translation unit."""
         self.root = parent.root if parent and parent.root else self
         self.node = node
         self.parent = parent
-        self.translation_unit: PythonRstTranslationUnit = translation_unit
+        self.translation_unit = translation_unit
         self.parser_kind = type(node).__name__
         self.semantic_kind = PYTHON_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 
         self.indent = ""
-        self.name = self._derive_name()
+        self.name: str = self._derive_name()
         self.show_props = False
         self.children: list[PythonRstNode] = []
-        self.properties = {}
+        self.properties: dict[str, object] = {}
         self.is_implicit = self.parser_kind not in IMPLICIT
-        self.offset = 0
-        self.length = 0
-        if self.translation_unit:
+        self.offset: int = 0
+        self.length: int = 0
+        if translation_unit:
             self.filename = translation_unit.file_name
             self.derive_position(node, translation_unit, parent)
             self.add_node()
-        for name in node._fields:
+        self._add_import_from_module()
+        for name in _wrapped_fields(node):
             try:
                 child = getattr(node, name)
                 match child:
@@ -283,7 +331,7 @@ class PythonRstNode:
         """AI: Return the semantic kind, or the raw parser kind when no semantic kind applies."""
         return self.semantic_kind if self.semantic_kind is not SemanticKind.NODE else self.parser_kind
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """AI: Return whether this node is structurally equal to `other`, ignoring irrelevant properties/children."""
         return (
             isinstance(other, type(self))
@@ -292,13 +340,13 @@ class PythonRstNode:
             and match_children(self.children, other.children, IRRELEVANT_NODES)
         )
 
-    def __contains__(self, item) -> bool:
+    def __contains__(self, item: PythonRstNode | list[PythonRstNode]) -> bool:
         """AI: Return whether item(s) are found among this node's children."""
         if not isinstance(item, list):
             item = [item]
         return find_in_list(self.children, item) >= 0
 
-    def __getitem__(self, key) -> Any:  # noqa: ANN401 (an int key yields a node, a slice yields a list of nodes)
+    def __getitem__(self, key: int | slice) -> Any:  # noqa: ANN401 (an int key yields a node, a slice yields a list of nodes)
         """Allow indexing/slicing into node to access children.
 
         Usage: node[0] == node.children[0]
@@ -325,20 +373,33 @@ class PythonRstNode:
         for child in self.children:
             child.process(function)
 
-    def derive_position(self, node: ast.AST, translation_unit: PythonRstTranslationUnit, parent) -> None:
+    def _add_import_from_module(self) -> None:
+        """Add the ImportFromModule child of a `from` import, which holds its `module` and `level`.
+
+        Without a translation unit, there is no source text, so the child's position is 0.
+        """
+        if isinstance(self.node, ast.ImportFrom):
+            position = _module_position(self.node, self.translation_unit.lines) if self.translation_unit else (0, 0, 0, 0)
+            module = ImportFromModule(self.node.module, self.node.level, position)
+            self.children.append(PythonRstNode(module, self.translation_unit, self))
+
+    def derive_position(self, node: ast.AST, translation_unit: PythonRstTranslationUnit, parent: PythonRstNode | None) -> None:
         """AI: Compute and set this node's offset and length in the source text from its ast position attributes."""
         if node._attributes:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.decorator_list:
-                self.offset = convert(self.translation_unit.lines, node.decorator_list[0].lineno, node.decorator_list[0].col_offset) - 1
-            elif parent.name == "decorator_list":
+                self.offset = convert(translation_unit.lines, node.decorator_list[0].lineno, node.decorator_list[0].col_offset) - 1
+            elif parent is not None and parent.name == "decorator_list":
                 # also include the @ in the decorator
-                self.offset = convert(self.translation_unit.lines, node.lineno, node.col_offset) - 1  # type: ignore[attr-defined]
+                self.offset = convert(translation_unit.lines, node.lineno, node.col_offset) - 1  # type: ignore[attr-defined]
             else:
-                self.offset = convert(self.translation_unit.lines, node.lineno, node.col_offset)  # type: ignore[attr-defined]
-            all_space = all(c == " " for c in self.translation_unit.content[self.offset - node.col_offset : self.offset])
+                self.offset = convert(translation_unit.lines, node.lineno, node.col_offset)  # type: ignore[attr-defined]
+            # TODO(FrancescoPezzella): `content` is bytes, so `c == " "` is always False and the offset never moves, e.g.
+            #  `x = 1` in `def f():\n    x = 1` keeps its offset after the indentation.
+            #  https://github.com/TNO/Renaissance.Py/issues/450
+            all_space = all(c == " " for c in translation_unit.content[self.offset - node.col_offset : self.offset])
             if all_space:
                 self.offset = max(self.offset - node.col_offset, 0)
-            self.length = convert(self.translation_unit.lines, node.end_lineno, node.end_col_offset) - self.offset  # type: ignore[attr-defined]
+            self.length = convert(translation_unit.lines, node.end_lineno, node.end_col_offset) - self.offset  # type: ignore[attr-defined]
         elif isinstance(node, ast.Module) and translation_unit:
             self.offset = 0
             self.length = len(translation_unit.content)
@@ -371,11 +432,10 @@ class PythonRstNode:
         _ = extra_args, working_dir
         translation_unit = PythonRstTranslationUnit(text, file_name=str(file_name))
         translation_unit.check_diagnostics()
-        root_node = PythonRstNode(translation_unit.atu, translation_unit)
-        return root_node
+        return PythonRstNode(translation_unit.atu, translation_unit)
 
-    def _derive_name(self):
-
+    def _derive_name(self) -> str:
+        """Return the identifier this node defines or uses, else a fallback such as its source text or kind."""
         if (
             isinstance(
                 self.node,
@@ -406,6 +466,8 @@ class PythonRstNode:
             isinstance(self.node, ast.ImportFrom) and len(self.node.names) == 1
         ):
             name = self.node.names[0].name
+        elif isinstance(self.node, ImportFromModule):
+            name = "." * self.node.level + (self.node.module or "")
         elif isinstance(self.node, (ast.Assert, ast.Break, ast.Pass, ast.Raise, ast.Continue)):
             name = ""
         elif isinstance(self.node, (ast.For, ast.AsyncFor)):
@@ -428,19 +490,19 @@ class PythonRstNode:
         return name or ""
 
     @property
-    def type(self):
+    def type(self) -> str | None:
         """AI: Return the annotation name for an annotated assignment node, or None otherwise."""
         return self.node.annotation.id if isinstance(self.node, ast.AnnAssign) and isinstance(self.node.annotation, ast.Name) else None
 
     @property
-    def value(self):
+    def value(self) -> object:
         """AI: Return the literal value of this node, or None if it has none."""
         if self.parser_kind == "Assert":
             return 0
         return self.node.value.value if hasattr(self.node, "value") else None
 
     @property
-    def expr(self):
+    def expr(self) -> PythonRstNode | None:
         """AI: Return the wrapped inner expression node relevant to this statement's kind, or None."""
         if (
             isinstance(self.node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Return, ast.Expr, ast.NamedExpr))
@@ -456,7 +518,7 @@ class PythonRstNode:
         return None
 
     @property
-    def operator(self):
+    def operator(self) -> str:
         """AI: Return this node's operator symbol, or an empty string if it has none."""
         node_type = type(self.node).__name__
         op = type(self.node.op).__name__ if isinstance(self.node, (ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.AugAssign)) else ""
@@ -482,21 +544,32 @@ class PythonRstNode:
 
     @property
     def referenced_by(self) -> Sequence[PythonRSTReference]:
-        """AI: Return the references that point to this node, building the reference cache if needed."""
+        """Return the references that point to this node, building the reference cache if needed.
+
+        A node without a translation unit has none.
+        """
+        if self.translation_unit is None:
+            return []
         self.translation_unit.lazy_create_refers(self)
         return self.translation_unit.get_referenced_by(self.name)
 
     @property
     def references(self) -> list[PythonRSTReference]:
-        """AI: Return the references that this node points to, building the reference cache if needed."""
+        """Return the references that this node points to, building the reference cache if needed.
+
+        A node without a translation unit has none.
+        """
+        if self.translation_unit is None:
+            return []
         self.translation_unit.lazy_create_refers(self)
         return self.translation_unit.get_references(self.name)
 
     def add_node(self) -> None:
         """AI: Register this node in its translation unit's node-name lookup table."""
-        self.translation_unit.add(self)
+        if self.translation_unit:
+            self.translation_unit.add(self)
 
-    def get_container_parent(self):
+    def get_container_parent(self) -> PythonRstNode:
         """AI: Return the nearest ancestor node that is a function, class, or module."""
         if self.parent:
             if self.parent.parser_kind in {"FunctionDef", "AsyncFunctionDef", "ClassDef", "Module"}:

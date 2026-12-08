@@ -6,6 +6,7 @@
 
 """Tests for the RST-based Python AST node implementation."""
 
+import ast
 import textwrap
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from hamcrest import (
     contains_string,
     empty,
     equal_to,
+    has_key,
     has_length,
     has_properties,
     has_property,
@@ -226,7 +228,7 @@ class Parent:
     @pytest.mark.hypothesisslow
     @given(code=hypothesmith.from_node(libcst.BaseStatement))
     @settings(max_examples=50, suppress_health_check=list(HealthCheck))
-    def test_from_cst_returns_statement(self, code) -> None:
+    def test_from_cst_returns_statement(self, code: str) -> None:
         """AI: Verify creating a node from arbitrary hypothesis-generated code yields a non-NODE-kind child."""
         reject_unsupported_code(code)
         factory = PythonFactory(PythonRstNode)
@@ -260,7 +262,7 @@ class Parent:
             ("async def f():\n    async for a, (b, c) in x():\n        pass\n", "AsyncFor"),
         ],
     )
-    def test_nested_tuple_unpacking_for_target(self, code, expected_kind, capsys) -> None:
+    def test_nested_tuple_unpacking_for_target(self, code: str, expected_kind: str, capsys: pytest.CaptureFixture[str]) -> None:
         """AI: Verify nested-tuple for-loop targets parse without AttributeError and produce the expected kind."""
         root = PythonRstNode.load_from_text(code)
 
@@ -275,12 +277,66 @@ class Parent:
             ("def f():\n    def g():\n        nonlocal x\n", "Nonlocal"),
         ],
     )
-    def test_global_nonlocal_names_not_dropped(self, code, expected_kind, capsys) -> None:
+    def test_global_nonlocal_names_not_dropped(self, code: str, expected_kind: str, capsys: pytest.CaptureFixture[str]) -> None:
         """AI: Verify global/nonlocal statements keep their names without raising AttributeError."""
         root = PythonRstNode.load_from_text(code)
 
         assert expected_kind in [c.parser_kind for c in traverse(root)]
         assert "has no attribute" not in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("code", "expected_signature", "expected_module", "expected_level"),
+        [
+            pytest.param("from a.b import c\n", "a.b", "a.b", 0, id="absolute"),
+            pytest.param("from . import x\n", ".", None, 1, id="dot_only"),
+            pytest.param("from ..m import y\n", "..m", "m", 2, id="two_dots"),
+            pytest.param("from ...a.b import c\n", "...a.b", "a.b", 3, id="ellipsis_token"),
+            pytest.param("lazy from ..m import y\n", "..m", "m", 2, id="lazy"),
+            pytest.param("def f():\n    from .m import y\n", ".m", "m", 1, id="indented"),
+            pytest.param("from .m import (\n    y,\n)\n", ".m", "m", 1, id="multi_line"),
+            pytest.param("def f():\n    from .m import (\n        y,\n    )\n", ".m", "m", 1, id="indented_multi_line"),
+            pytest.param("from .é import x\n", ".é", "é", 1, id="non_ascii"),
+        ],
+    )
+    def test_import_from_module_is_one_node(
+        self,
+        code: str,
+        expected_signature: str,
+        expected_module: str | None,
+        expected_level: int,
+    ) -> None:
+        """Verify the module of a `from` import, leading dots included, is the import's first child, with its own text."""
+        import_from = next(node for node in traverse(PythonRstNode.load_from_text(code)) if node.parser_kind == "ImportFrom")
+        module = import_from.children[0]
+
+        assert_that(module.parser_kind, equal_to("ImportFromModule"))
+        assert_that(module.signature, equal_to(expected_signature))
+        assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
+        assert_that(import_from.properties, not_(has_key("module")))
+        assert_that(import_from.properties, not_(has_key("level")))
+
+    @pytest.mark.parametrize(
+        ("code", "expected_module", "expected_level"),
+        [
+            pytest.param("from a.b import c\n", "a.b", 0, id="absolute"),
+            pytest.param("from ..m import y\n", "m", 2, id="relative"),
+        ],
+    )
+    def test_import_from_module_without_translation_unit(self, code: str, expected_module: str, expected_level: int) -> None:
+        """Verify a `from` import in a tree built from an `ast` node alone keeps its ImportFromModule child."""
+        root = PythonRstNode(ast.parse(code))
+
+        assert_that([child.parser_kind for child in root.children], equal_to(["ImportFrom"]))
+        module = root.children[0].children[0]
+        assert_that(module.parser_kind, equal_to("ImportFromModule"))
+        assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
+
+    def test_node_without_translation_unit_has_no_references(self) -> None:
+        """Verify a node built from an `ast` node alone has no references in either direction."""
+        function = PythonRstNode(ast.parse("def f():\n    g()\n")).children[0]
+
+        assert_that(function.references, empty())
+        assert_that(function.referenced_by, empty())
 
     @pytest.mark.xfail(
         reason="PythonRstNode does not inherit from ASTNode, so get_ancestor() is not available on it",

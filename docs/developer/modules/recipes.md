@@ -84,7 +84,8 @@ pages describe what they change and refuse; this page says where it is decided.
   of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it after `TypeParameterCheck`, as
   step `renamed`.
 
-- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. It is run with `cli.py refactor`.
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
+  statements in those blocks. It is run with `cli.py refactor`.
 
 ## Internal structure
 
@@ -183,9 +184,13 @@ is neither a name nor a single string.
 
 `TypeCheckingToLazy` uses the RST backend. `TYPE_CHECKING_BLOCKS` holds `if TYPE_CHECKING:`,
 `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body, matched against the module's statements without
-recursion. A pattern without `else` does not match an `if` with one. `_can_be_lazy` checks the `ast` node of each
-statement captured by `$$includes`, since a pattern cannot restrict the statements a `$$` placeholder captures. It
-accepts every import, except star and `__future__` ones, and a block is rewritten when all its statements are accepted.
+recursion. A pattern without `else` does not match an `if` with one. A pattern cannot restrict the statements a `$$`
+placeholder captures, so `_can_be_lazy` matches each captured statement against `IMPORTS` and `FROM_IMPORTS`. It
+rejects a statement that matches `STAR_IMPORT`, or whose `$module` is `__future__`: a pattern
+`from __future__ import $$names` cannot be parsed, since Python checks the names of a `__future__` import. A block
+is rewritten when all its statements are accepted
+(`_lazy_import_count`) and none of them imports a name that is already bound. `_names_bound_before` takes those names
+from the `builtins` module and from a `symtable` of the module's statements before the block.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
 

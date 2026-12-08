@@ -50,13 +50,13 @@ class TestPythonFactory:
         assert_that(node.signature, equal_to(statement))
 
     def test_import(self) -> None:
-        """AI: Verify a from-import statement parses with kind 'ImportFrom' and exposes its module property."""
+        """Verify a from-import statement parses with kind 'ImportFrom' and exposes its module as its first child."""
         statement = "from module import foo, bar"
 
         node = PythonRstNode.load_from_text(statement).body[-1]
         assert_that(node.parser_kind, equal_to("ImportFrom"))
         assert_that(node.signature, equal_to(statement))
-        assert_that(node.properties["module"], equal_to("module"))
+        assert_that(node.children[0].properties["module"], equal_to("module"))
 
     @pytest.mark.parametrize(
         "statement",
