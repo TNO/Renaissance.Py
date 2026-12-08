@@ -128,6 +128,10 @@ import, leading dots included (`..m` in `from ..m import y`), with `module` and
 parameter or type parameter is its first child, a `Name` node positioned on the
 name, instead of a `name` or `arg` property.
 
+An `ImplicitNode` has position 0, except the `type_params` of a `def`,
+`async def`, `class` or `type` statement: it spans the brackets (`[T, U]`), so
+a rewrite can replace or remove the type parameters as one node.
+
 ## Classify nodes
 
 `parser_kind` preserves the exact spelling supplied by the parser. Map that
