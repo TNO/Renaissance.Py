@@ -85,7 +85,7 @@ A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exi
 A method stays unchanged when:
 
 - it is not directly in a class body, or is a static method;
-- its class is a metaclass or is generic over the `TypeVar`, as in `class Box(Generic[T])`;
+- its class is a metaclass or is generic over the `TypeVar`, as in `class Box(Generic[T])` or `class Box[T]`;
 - the `TypeVar` has constraints, a keyword other than `bound`, or a bound that is not the class or one of its bases;
 - the `TypeVar` is used in the body, or in a string with more than its name, as in `"list[T]"`;
 - the module binds a name `Self` that is not `typing`'s;
