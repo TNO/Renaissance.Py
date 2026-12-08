@@ -22,8 +22,8 @@ from renaissance.syntax_tree.ast_rewriter import Rewritable, _RewriteAction, _Re
 from renaissance.syntax_tree.match_finder import find_all, match_pattern
 from utils_for_tests import compress, debug_print
 
-FUNCTION = "def f():\n    a = 1\n"
-FUNCTION_PATTERN = "def $f():\n    $$body"
+ATTRIBUTE = "x.y\n"
+ATTRIBUTE_PATTERN = "$o.$a"
 
 
 class TestCommentLocation:
@@ -1057,8 +1057,8 @@ class TestComposeReplacement:
     @pytest.mark.parametrize(
         ("source", "find", "replacement", "expected"),
         [
-            (FUNCTION, FUNCTION_PATTERN, "pass", "pass\n"),
-            (FUNCTION, FUNCTION_PATTERN, "def $f():\n    $$body\n    return None", "def f():\n    a = 1\n    return None\n"),
+            (ATTRIBUTE, ATTRIBUTE_PATTERN, "pass", "pass\n"),
+            (ATTRIBUTE, ATTRIBUTE_PATTERN, "g($o).$a", "g(x).y\n"),
         ],
     )
     def test_python_placeholder_bound_to_text(self, source: str, find: str, replacement: str, expected: str) -> None:
