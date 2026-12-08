@@ -22,6 +22,9 @@ from renaissance.syntax_tree.ast_rewriter import Rewritable, _RewriteAction, _Re
 from renaissance.syntax_tree.match_finder import find_all, match_pattern
 from utils_for_tests import compress, debug_print
 
+FUNCTION = "def f():\n    a = 1\n"
+FUNCTION_PATTERN = "def $f():\n    $$body"
+
 
 class TestCommentLocation:
     """AI: Tests locating the trailing comment adjacent to a code range."""
@@ -1044,6 +1047,22 @@ class TestComposeReplacement:
     )
     def test_python_multi_node_placeholder(self, source: str, find: str, replacement: str, expected: str) -> None:
         """Verify a `$$` placeholder bound to several nodes expands to all of them, keeping their text and layout."""
+        root = PythonRstNode.load_from_text(source, "test.py")
+        pattern = PythonPatternFactory(PythonFactory(PythonRstNode)).create_statements(find)
+        rewriter = ASTRewriter(root)
+        for match in match_pattern([root], pattern):
+            rewriter.replace(replacement, match, include_whitespace=False, include_comments=False)
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "find", "replacement", "expected"),
+        [
+            (FUNCTION, FUNCTION_PATTERN, "pass", "pass\n"),
+            (FUNCTION, FUNCTION_PATTERN, "def $f():\n    $$body\n    return None", "def f():\n    a = 1\n    return None\n"),
+        ],
+    )
+    def test_python_placeholder_bound_to_text(self, source: str, find: str, replacement: str, expected: str) -> None:
+        """Verify a placeholder bound to a name as text expands to that name, and is ignored when the text lacks it."""
         root = PythonRstNode.load_from_text(source, "test.py")
         pattern = PythonPatternFactory(PythonFactory(PythonRstNode)).create_statements(find)
         rewriter = ASTRewriter(root)
