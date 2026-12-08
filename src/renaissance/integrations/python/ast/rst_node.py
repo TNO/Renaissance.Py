@@ -36,7 +36,10 @@ IMPLICIT = {"ImplicitNode"}
 
 
 class ImplicitNode(ast.Name):
-    """AI: Represent a synthetic AST node inserted where the real source has none."""
+    """A synthetic node for a list field of a node, such as its `body` or `type_params`.
+
+    Only the type parameters of a definition have a position: that of their brackets. Any other list has position 0.
+    """
 
     _fields = (
         "id",
@@ -48,13 +51,15 @@ class ImplicitNode(ast.Name):
         "body": list,
     }
 
-    def __init__(self, name: str, children: list[ast.AST | str | None] | None = None) -> None:
-        """AI: Represent a synthetic AST node inserted where the real source has none."""
+    def __init__(
+        self,
+        name: str,
+        children: list[ast.AST | str | None] | None = None,
+        position: tuple[int, int, int, int] = (0, 0, 0, 0),
+    ) -> None:
+        """Create the node for the list field name with children, at position (line, column, end line, end column)."""
         super().__init__(name, children or [])
-        self.lineno = 0
-        self.col_offset = 0
-        self.end_lineno = 0
-        self.end_col_offset = 0
+        self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
 
 
 class ImportFromModule(ast.AST):
@@ -76,8 +81,12 @@ type _NamedNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.ar
 _NAMED_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.arg, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
 _KEYWORDS_BEFORE_NAME = frozenset({"async", "def", "class"})
 
+type _GenericDefinition = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.TypeAlias
 
-def _node_tokens(node: _NamedNode | ast.ImportFrom, lines: Sequence[bytes]) -> Iterator[tokenize.TokenInfo]:
+_GENERIC_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.TypeAlias)
+
+
+def _node_tokens(node: ast.stmt | ast.arg | ast.type_param, lines: Sequence[bytes]) -> Iterator[tokenize.TokenInfo]:
     """Return the tokens of node in lines, the UTF-8 encoded source lines.
 
     Rows count from the node's first line, and columns on that row from the node's start.
@@ -87,7 +96,7 @@ def _node_tokens(node: _NamedNode | ast.ImportFrom, lines: Sequence[bytes]) -> I
     return tokenize.tokenize(io.BytesIO(source).readline)
 
 
-def _token_position(node: _NamedNode | ast.ImportFrom, token_line: str, row: int, column: int) -> tuple[int, int]:
+def _token_position(node: ast.stmt | ast.arg | ast.type_param, token_line: str, row: int, column: int) -> tuple[int, int]:
     """Return the line number and byte column in the source of a (row, column) of a token of node.
 
     Columns count bytes, as in `ast`.
@@ -105,6 +114,35 @@ def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple
     start = _token_position(statement, first.line, *first.start)
     end = _token_position(statement, last.line, *last.end)
     return (*start, *end)
+
+
+def _type_parameters_position(definition: _GenericDefinition, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
+    """Return the position of the brackets around the type parameters of definition in lines."""
+    tokens = _node_tokens(definition, lines)
+    opening = next(token for token in tokens if token.type == tokenize.OP and token.string == "[")
+    closing = opening
+    depth = 1
+    while depth:
+        closing = next(tokens)
+        depth += {"[": 1, "]": -1}.get(closing.string, 0)
+    start = _token_position(definition, opening.line, *opening.start)
+    end = _token_position(definition, closing.line, *closing.end)
+    return (*start, *end)
+
+
+def _list_node(
+    node: ast.AST,
+    field: str,
+    values: list[ast.AST | str | None],
+    translation_unit: PythonRstTranslationUnit | None,
+) -> ImplicitNode:
+    """Return the ImplicitNode for the list field of node, which holds values.
+
+    It is positioned on the brackets of the type parameters of a definition, and at 0 for any other list.
+    """
+    if field == "type_params" and values and translation_unit and isinstance(node, _GENERIC_DEFINITIONS):
+        return ImplicitNode(field, values, _type_parameters_position(node, translation_unit.lines))
+    return ImplicitNode(field, values)
 
 
 def _name_node(node: _NamedNode, lines: Sequence[bytes] | None) -> ast.Name:
@@ -347,7 +385,7 @@ class PythonRstNode:
                             if name == "body":
                                 self.body = self.children
                         else:
-                            self.children.append(PythonRstNode(ImplicitNode(name, child), translation_unit, self))
+                            self.children.append(PythonRstNode(_list_node(node, name, child, translation_unit), translation_unit, self))
                             if name in ["body", "cases"]:
                                 self.body = self.children[-1].children
 
