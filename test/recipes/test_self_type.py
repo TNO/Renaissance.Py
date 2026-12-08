@@ -31,8 +31,12 @@ SELF_IMPORTED = "from typing import Self, TypeVar\n"
 SELF_NOT_IMPORTED = "from typing import TypeVar\n"
 SELF_TYPE_CHECKING = "from typing import TYPE_CHECKING, TypeVar\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 SELF_TYPE_CHECKING_FUTURE = f"from __future__ import annotations\n\n{SELF_TYPE_CHECKING}"
+TYPE_CHECKING_IMPORT = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
+TRY_IMPORT = "try:\n    from typing import TypeVar\nexcept ImportError:\n    from typing_extensions import TypeVar\n"
 
 COPY = "    def copy(self: T) -> T:\n        return self\n"
+COPY_CONVERTED = "    def copy(self) -> Self:\n        return self\n"
+COPY_GENERIC = "    def copy[T](self: T) -> T:\n        return self\n"
 MERGE = "    def merge(self: T, other: T) -> T:\n        return self\n"
 MERGE_CONVERTED = "    def merge(self, other: Self) -> Self:\n        return self\n"
 
@@ -40,6 +44,11 @@ MERGE_CONVERTED = "    def merge(self, other: Self) -> Self:\n        return sel
 def _module(method: str, imports: str = SELF_IMPORTED, typevar: str = 'T = TypeVar("T", bound="Shape")') -> str:
     """Return a module with imports, the declaration typevar, and a class Shape that holds method."""
     return f"{imports}\n{typevar}\n\n\nclass Shape:\n{method}"
+
+
+def _generic_module(method: str, imports: str = "from typing import Self\n") -> str:
+    """Return a module with imports and a class Shape that holds method, without a TypeVar declaration."""
+    return f"{imports}\n\nclass Shape:\n{method}"
 
 
 SAFETY_SOURCES = [
@@ -59,6 +68,19 @@ SAFETY_SOURCES = [
         _module(MERGE, SELF_TYPE_CHECKING.replace("TypeVar", "TypeVar, reveal_type"))
         + "\n\nclass Circle(Shape):\n    pass\n\n\nreveal_type(Circle().merge(Circle()))\nCircle().merge(Shape())\n",
         id="self-in-type-checking",
+    ),
+    pytest.param(
+        _generic_module(
+            f"{COPY_GENERIC}\n"
+            "    def merge[T](self: T, other: T) -> T:\n        return self\n\n"
+            "    def pair[T, U](self: T, other: U) -> T:\n        return self\n\n"
+            "    @classmethod\n    def make[T: Shape](cls: type[T]) -> T:\n        return cls()\n",
+            "from typing import Self, reveal_type\n",
+        )
+        + "\n\nclass Circle(Shape):\n    pass\n\n\n"
+        "reveal_type(Circle().copy())\nreveal_type(Circle().merge(Circle()))\nreveal_type(Circle().pair(1))\n"
+        "reveal_type(Circle.make())\nCircle().merge(Shape())\n",
+        id="type-parameters",
     ),
 ]
 
@@ -117,7 +139,7 @@ class TestSelfType:
     @pytest.mark.parametrize(
         ("source", "expected"),
         [
-            pytest.param(_module(COPY), _module("    def copy(self) -> Self:\n        return self\n"), id="self"),
+            pytest.param(_module(COPY), _module(COPY_CONVERTED), id="self"),
             pytest.param(
                 _module("    @classmethod\n    def make(cls: type[T]) -> T:\n        return cls()\n"),
                 _module("    @classmethod\n    def make(cls) -> Self:\n        return cls()\n"),
@@ -130,7 +152,7 @@ class TestSelfType:
             ),
             pytest.param(
                 _module('    def copy(self: "T") -> "T":\n        return self\n'),
-                _module("    def copy(self) -> Self:\n        return self\n"),
+                _module(COPY_CONVERTED),
                 id="quoted",
             ),
             pytest.param(_module(MERGE), _module(MERGE_CONVERTED), id="other-parameter"),
@@ -146,7 +168,7 @@ class TestSelfType:
             ),
             pytest.param(
                 _module(COPY, typevar='T = TypeVar("T")'),
-                _module("    def copy(self) -> Self:\n        return self\n", typevar='T = TypeVar("T")'),
+                _module(COPY_CONVERTED, typevar='T = TypeVar("T")'),
                 id="no-bound",
             ),
             pytest.param(
@@ -164,10 +186,77 @@ class TestSelfType:
                 _module(MERGE_CONVERTED, SELF_TYPE_CHECKING_FUTURE),
                 id="self-in-type-checking-with-future-annotations",
             ),
+            pytest.param(
+                _module(COPY, TRY_IMPORT),
+                "from typing import Self\n\n" + _module(COPY_CONVERTED, TRY_IMPORT),
+                id="type-variable-imported-in-a-try",
+            ),
+            pytest.param(_generic_module(COPY_GENERIC), _generic_module(COPY_CONVERTED), id="type-parameter"),
+            pytest.param(
+                _generic_module("    @classmethod\n    def make[T](cls: type[T]) -> T:\n        return cls()\n"),
+                _generic_module("    @classmethod\n    def make(cls) -> Self:\n        return cls()\n"),
+                id="type-parameter-classmethod",
+            ),
+            pytest.param(
+                _generic_module("    def __new__[T](cls: type[T]) -> T:\n        return object.__new__(cls)\n"),
+                _generic_module("    def __new__(cls) -> Self:\n        return object.__new__(cls)\n"),
+                id="type-parameter-new",
+            ),
+            pytest.param(
+                _generic_module("    def copy[T: Shape](self: T) -> T:\n        return self\n"),
+                _generic_module(COPY_CONVERTED),
+                id="type-parameter-with-a-bound",
+            ),
+            pytest.param(
+                _generic_module("    def pair[T, U](self: T, other: U) -> T:\n        return self\n"),
+                _generic_module("    def pair[U](self, other: U) -> Self:\n        return self\n"),
+                id="type-parameter-before-another",
+            ),
+            pytest.param(
+                _generic_module("    def pair[U, T](self: T, other: U) -> T:\n        return self\n"),
+                _generic_module("    def pair[U](self, other: U) -> Self:\n        return self\n"),
+                id="type-parameter-after-another",
+            ),
+            pytest.param(
+                _generic_module(
+                    "    def merge[\n        T,\n    ](\n        self: T,\n        other: T,\n    ) -> T:\n        return self\n"
+                ),
+                _generic_module("    def merge(\n        self,\n        other: Self,\n    ) -> Self:\n        return self\n"),
+                id="type-parameter-multi-line",
+            ),
+            pytest.param(
+                _generic_module(COPY_GENERIC, TYPE_CHECKING_IMPORT),
+                _generic_module('    def copy(self) -> "Self":\n        return self\n', TYPE_CHECKING_IMPORT),
+                id="type-parameter-self-in-type-checking",
+            ),
+            pytest.param(
+                f"class Shape:\n{COPY_GENERIC}",
+                f"from typing import Self\n\n\nclass Shape:\n{COPY_CONVERTED}",
+                id="self-import-without-imports",
+            ),
+            pytest.param(
+                f'"""Shapes."""\n\n\nclass Shape:\n{COPY_GENERIC}',
+                f'"""Shapes."""\n\n\nfrom typing import Self\n\n\nclass Shape:\n{COPY_CONVERTED}',
+                id="self-import-after-the-docstring",
+            ),
+            pytest.param(
+                f'__all__ = ["Shape"]\n\nimport math\n\n\nclass Shape:\n{COPY_GENERIC}',
+                f'__all__ = ["Shape"]\n\nfrom typing import Self\nimport math\n\n\nclass Shape:\n{COPY_CONVERTED}',
+                id="self-import-before-the-first-import",
+            ),
+            pytest.param(
+                f"from __future__ import annotations\n\nimport math\n\n\nclass Shape:\n{COPY_GENERIC}",
+                f"from __future__ import annotations\n\nfrom typing import Self\nimport math\n\n\nclass Shape:\n{COPY_CONVERTED}",
+                id="self-import-after-future-annotations",
+            ),
         ],
     )
     def test_replaces_the_type_variable_by_self(self, mocker: MockerFixture, source: str, expected: str) -> None:
-        """Each use of a TypeVar in a method whose self or cls it annotates becomes Self, and self or cls loses its annotation."""
+        """Each use of a TypeVar in a method whose self or cls it annotates becomes Self, and self or cls loses its annotation.
+
+        A type parameter of the method is removed. A missing import of Self goes before the first import, after a
+        docstring and `from __future__` imports.
+        """
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
     @pytest.mark.parametrize(
@@ -205,8 +294,18 @@ class TestSelfType:
             ),
             pytest.param(_module(COPY, f"{SELF_NOT_IMPORTED}\nfrom mylib import Self\n"), id="other-self"),
             pytest.param(
-                _module(COPY, "try:\n    from typing import TypeVar\nexcept ImportError:\n    from typing_extensions import TypeVar\n"),
-                id="no-place-for-the-self-import",
+                _generic_module("    def copy[T: (Shape, int)](self: T) -> T:\n        return self\n"), id="type-parameter-constraints"
+            ),
+            pytest.param(_generic_module("    def copy[T: int](self: T) -> T:\n        return self\n"), id="type-parameter-other-bound"),
+            pytest.param(_generic_module("    def copy[T = Shape](self: T) -> T:\n        return self\n"), id="type-parameter-default"),
+            pytest.param(_generic_module("    def copy[*T](self: T) -> T:\n        return self\n"), id="type-variable-tuple"),
+            pytest.param(
+                _generic_module("    def copy[T](self: T) -> T:\n        copied: T = self\n        return copied\n"),
+                id="type-parameter-in-the-body",
+            ),
+            pytest.param(
+                _generic_module("    def pair[T, U: list[T]](self: T, other: U) -> T:\n        return self\n"),
+                id="type-parameter-in-another-type-parameter",
             ),
         ],
     )
@@ -215,8 +314,8 @@ class TestSelfType:
 
         That is a function outside a class, a static method, a method of a metaclass or of a class that is generic over
         the TypeVar, a TypeVar with constraints, another bound or another file, a TypeVar used in the body or in a
-        string with more than its name, a Self that is not typing's, and a module without a module-level import of
-        TypeVar to put the import of Self before.
+        string with more than its name, and a Self that is not typing's. A type parameter of the method must also be a
+        TypeVar without a default that no other type parameter uses.
         """
         assert_that(run_recipe(mocker, source), equal_to(source))
 
