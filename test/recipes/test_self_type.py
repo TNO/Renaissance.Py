@@ -190,6 +190,7 @@ class TestSelfType:
                 f'from typing import Generic, Self, TypeVar\n\nT = TypeVar("T")\n\n\nclass Box(Generic[T]):\n{COPY}',
                 id="generic-class",
             ),
+            pytest.param(f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\nclass Box[T]:\n{COPY}', id="class-with-a-type-parameter"),
             pytest.param(f"from typing import Self\n\nfrom shapes import T\n\n\nclass Shape:\n{COPY}", id="imported-type-variable"),
             pytest.param(
                 _module(
