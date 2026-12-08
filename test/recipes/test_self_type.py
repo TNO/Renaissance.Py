@@ -181,6 +181,10 @@ class TestSelfType:
             ),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", int, str)'), id="constraints"),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", bound=int)'), id="other-bound"),
+            pytest.param(
+                f'{SELF_IMPORTED}import shapes\n\nT = TypeVar("T", bound=shapes.Base)\n\n\nclass Shape(list[int]):\n{COPY}',
+                id="other-bound-with-a-dot",
+            ),
             pytest.param(f'{SELF_IMPORTED}\nT = TypeVar("T", bound="Meta")\n\n\nclass Meta(type):\n{COPY}', id="metaclass"),
             pytest.param(
                 f'from typing import Generic, Self, TypeVar\n\nT = TypeVar("T")\n\n\nclass Box(Generic[T]):\n{COPY}',
