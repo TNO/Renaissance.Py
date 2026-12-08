@@ -83,3 +83,11 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/recipes/test_type_checking_to_lazy.py`
 - **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`
+
+## 5. Self type
+
+- **Feature:** [Self type](../../user/features/self-type.md)
+- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Test file(s):**
+    - `test/recipes/test_self_type.py`
+- **Code file(s):** `src/renaissance/recipes/self_type.py`

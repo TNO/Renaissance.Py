@@ -143,6 +143,7 @@ nav:
           - 11. Rewrite semantics: user/features/rewrite-semantics.md
           - 12. Type parameter modernization: user/features/type-parameter-modernization.md
           - 13. TYPE_CHECKING to lazy imports: user/features/type-checking-to-lazy-imports.md
+          - 14. Self type: user/features/self-type.md
 
       - Workflows:
           - Overview: user/workflows/index.md
