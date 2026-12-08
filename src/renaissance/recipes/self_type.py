@@ -26,6 +26,7 @@ TYPE_VARIABLES = ("$t = TypeVar($$args)", "$t = TypeVar($$args, $$names=$$values
 FROM_IMPORT = "from $module import $$names"
 FUTURE_ANNOTATIONS = "from __future__ import annotations"
 SELF_MODULES = frozenset({"typing", "typing_extensions"})
+TYPE_PARAMETERS = (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
 SELF_IMPORT = "from typing import Self\n"
 
 
@@ -119,6 +120,7 @@ class SelfType(PythonRefactoring):
             and (bound is None or _type_variable_name(bound) in {cls.name, *bases})
             and "type" not in bases
             and not any(_refers_to(node, name) for base in [*cls.bases, *cls.keywords] for node in ast.walk(base))
+            and not any(isinstance(parameter, TYPE_PARAMETERS) and parameter.name == name for parameter in cls.type_params)
             and not any(_refers_to(node, name) for statement in function.body for node in ast.walk(statement))
             and not any(_refers_to(node, name) and _type_variable_name(node) != name for node in signature)
         )
