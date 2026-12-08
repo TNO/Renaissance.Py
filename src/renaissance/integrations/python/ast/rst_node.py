@@ -71,13 +71,13 @@ class ImportFromModule(ast.AST):
         self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
 
 
-type _NamedNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.arg
+type _NamedNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.arg | ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple
 
-_NAMED_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.arg)
+_NAMED_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.arg, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
 _KEYWORDS_BEFORE_NAME = frozenset({"async", "def", "class"})
 
 
-def _node_tokens(node: ast.stmt | ast.arg, lines: Sequence[bytes]) -> Iterator[tokenize.TokenInfo]:
+def _node_tokens(node: _NamedNode | ast.ImportFrom, lines: Sequence[bytes]) -> Iterator[tokenize.TokenInfo]:
     """Return the tokens of node in lines, the UTF-8 encoded source lines.
 
     Rows count from the node's first line, and columns on that row from the node's start.
@@ -87,7 +87,7 @@ def _node_tokens(node: ast.stmt | ast.arg, lines: Sequence[bytes]) -> Iterator[t
     return tokenize.tokenize(io.BytesIO(source).readline)
 
 
-def _token_position(node: ast.stmt | ast.arg, token_line: str, row: int, column: int) -> tuple[int, int]:
+def _token_position(node: _NamedNode | ast.ImportFrom, token_line: str, row: int, column: int) -> tuple[int, int]:
     """Return the line number and byte column in the source of a (row, column) of a token of node.
 
     Columns count bytes, as in `ast`.
@@ -108,10 +108,10 @@ def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple
 
 
 def _name_node(node: _NamedNode, lines: Sequence[bytes] | None) -> ast.Name:
-    """Return the name of a `def`, `class` or parameter as a Name node that binds it, positioned on its token in lines.
+    """Return the name of node as a Name node that binds it, positioned on its token in lines.
 
-    The position is that of the first token after `async`, `def` or `class`, since Python normalizes the name (`ª`
-    becomes `a`). Without lines, the position is 0.
+    Node is a `def`, `class`, parameter or type parameter. The position is that of the first name token that is not
+    `async`, `def` or `class`, since Python normalizes the name (`ª` becomes `a`). Without lines, the position is 0.
     """
     start = end = (0, 0)
     if lines is not None:
@@ -134,7 +134,7 @@ def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
     """Return the fields of node that become its children or properties.
 
     The `module` and `level` of a `from` import are left out: they belong to its ImportFromModule child. The `name` of
-    a `def` or `class` and the `arg` of a parameter are left out: they are its first child, a Name node.
+    a `def`, `class` or type parameter and the `arg` of a parameter are left out: they are its first child, a Name node.
     """
     if isinstance(node, _NAMED_NODES):
         return tuple(field for field in node._fields if field not in {"name", "arg"})
@@ -418,7 +418,8 @@ class PythonRstNode:
         """Add the child for a name that `ast` stores as a plain value.
 
         That is the ImportFromModule of a `from` import, which holds its `module` and `level`, or the Name of a `def`,
-        `class` or parameter. Without a translation unit, there is no source text, so the child's position is 0.
+        `class`, parameter or type parameter. Without a translation unit, there is no source text, so the child's
+        position is 0.
         """
         lines = self.translation_unit.lines if self.translation_unit else None
         if isinstance(self.node, ast.ImportFrom):
