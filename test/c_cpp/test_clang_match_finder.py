@@ -6,7 +6,7 @@
 
 """Tests for matching patterns against Clang AST nodes."""
 
-from hamcrest import assert_that, has_length, is_
+from hamcrest import assert_that, equal_to, has_length
 
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
 from renaissance.syntax_tree import ASTFactory, MatchFinder
@@ -51,4 +51,4 @@ class TestClangMatchFinder:
             parameters=["$value"],
         )
 
-        assert_that(pattern1[0].children[0].name, is_("$name"))
+        assert_that(pattern1[0].children[0].name, equal_to("$name"))

@@ -38,7 +38,7 @@ class TestMatchFinderMultiAssignments:
         variants = list(find_variants(atu.children, pattern))  # Use list, since we want to access its content multiple times
 
         # verify
-        assert_that(variants, has_length(2), f"Two matches expected, got {len(variants)}.")
+        assert_that(variants, has_length(2))
         # TODO Discuss what behaviour do we exactly want?
         # In this case, 1 match on the AST node "f(0,0)" with 2 assignments (as checked below) is also acceptable to me.
 

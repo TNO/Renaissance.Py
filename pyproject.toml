@@ -148,6 +148,8 @@ lint.ignore = [
 ]
 # ANN002/ANN003 require variadics to be annotated; forwarding ones are genuinely heterogeneous, so Any is allowed there.
 lint.flake8-annotations.allow-star-arg-any = true
+# A boolean is the expected value of these matchers, not a flag that switches their behaviour.
+lint.flake8-boolean-trap.extend-allowed-calls = [ "hamcrest.equal_to" ]
 lint.flake8-copyright.author = "TNO"
 lint.flake8-tidy-imports.ban-relative-imports = "all"
 # Packages that only some runs use, imported lazily so the other runs do not pay for loading them.

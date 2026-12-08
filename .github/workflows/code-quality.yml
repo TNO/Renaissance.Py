@@ -50,6 +50,8 @@ jobs:
         run: uv run python tools/check_line_endings.py --check
       - name: Check copyright notices
         run: uv run python tools/check_copyright.py check
+      - name: Check PyHamcrest assertion style
+        run: uv run python tools/check_hamcrest.py --check
       - name: Check spelling with codespell
         run: uv run codespell ./src ./test ./tools ./features --ignore-words-list=NotIn,ANC
       - name: Test with pytest and collect coverage

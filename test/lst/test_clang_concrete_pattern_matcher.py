@@ -7,7 +7,7 @@
 """Tests for concrete (LST-level) pattern matching against Clang-parsed C++ code."""
 
 import pytest
-from hamcrest import assert_that, empty, has_length, is_, is_not
+from hamcrest import assert_that, empty, equal_to, has_length, not_, same_instance
 
 from renaissance.integrations.clang.clang_adapter import ClangAdapter
 from renaissance.integrations.tree_sitter.extractor import Extractor
@@ -40,7 +40,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         extractor = Extractor(interface, [pattern])
         matches = extractor.run(code)
-        assert_that(matches, is_not(empty()))
+        assert_that(matches, not_(empty()))
 
     def test_clang_patterns_using_extractor(self) -> None:
         """AI: Verify an enum pattern matches its occurrence in source via the Extractor."""
@@ -67,7 +67,7 @@ class TestClangConcretePatternMatcher:
         code = adapter.load_from_text("int E1=0; int vals=0; enum E2 { A };", "snippets.c")
         matches = find_variants(code.root.children, pattern)
         assert_that(matches, has_length(1))
-        assert_that(matches[0].end_index, is_not(MIS_MATCH))
+        assert_that(matches[0].end_index, not_(equal_to(MIS_MATCH)))
 
     @pytest.mark.skip("it should be the same really")
     def test_type_property_between_code_and_pattern_are_same(self) -> None:
@@ -76,7 +76,8 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         pattern = interface.create_statement("enum E2 { A };")
         code = adapter.load_from_text("enum E2 { A };", "snippets.c").root.children[0]
-        assert_that(code.properties["type"], is_(pattern.properties["type"]))
+        assert_that(code.properties["type"], equal_to(pattern.properties["type"]))
+        assert_that(code.properties["type"], same_instance(pattern.properties["type"]))
 
     @pytest.mark.parametrize(
         ("code", "pattern"),
@@ -107,7 +108,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int main() { return 0; }")
         p = interface.create_statement("int main() { return $body; }")
-        assert_that(is_match(c.children[-1], p.children[-1], {}), is_(False))
+        assert_that(is_match(c.children[-1], p.children[-1], {}), equal_to(False))
 
     def test_is_match_clang_patterns_with_decl(self) -> None:
         """AI: Verify a return statement matches a placeholder pattern when the placeholder is declared."""
@@ -115,7 +116,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int $body=0; int main() { return 0; }")
         p = interface.create_statement("int $body=0; int main() { return $body; }")
-        assert_that(is_match(c.children[-1], p.children[-1], {}), is_(True))
+        assert_that(is_match(c.children[-1], p.children[-1], {}), equal_to(True))
 
     def test_is_match_clang_tree(self) -> None:
         """AI: Verify is_match_tree confirms a matching statement tree against its pattern."""
@@ -123,7 +124,7 @@ class TestClangConcretePatternMatcher:
         interface = TreeSitterPatternFactory(adapter)
         c = interface.create_statement("int $body=0; int main() { return 0; }")
         p = interface.create_statement("int $body=0; int main() { return $body; }")
-        assert_that(is_match_tree([c.children[-1]], [p.children[-1]], {}), is_(True))
+        assert_that(is_match_tree([c.children[-1]], [p.children[-1]], {}), equal_to(True))
 
     def test_is_match_clang_patterns(self) -> None:
         """AI: Verify MatchFinder.match_pattern finds one match for a statement against its pattern."""

@@ -9,7 +9,7 @@
 import tempfile
 
 import pytest
-from hamcrest import assert_that, greater_than, has_length, has_string, is_, is_in
+from hamcrest import assert_that, empty, equal_to, has_length, has_string, instance_of, is_in, not_, same_instance
 from more_itertools.more import first
 
 from renaissance import syntax_tree
@@ -89,24 +89,24 @@ class TestPythonNode:
             syntax_tree.ASTShower.store_node(temp_dir + "/py0.txt", ast)
 
         func_def = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.FUNCTION and n.name == "f")
-        assert_that(func_def, is_(PythonRstNode))
+        assert_that(func_def, instance_of(PythonRstNode))
         ast.translation_unit.lazy_create_refers(ast)
         refs = func_def.references
         assert_that(refs, has_length(2))
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
-        assert_that(ref_node.semantic_kind is SemanticKind.FUNCTION, is_(True))
-        assert_that(ref_node.name.lower(), is_("a"))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.FUNCTION))
+        assert_that(ref_node.name.lower(), equal_to("a"))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(1))  # Function a referenced by function f and var x.
-        assert_that(func_def in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
         ref1 = refs[1]
         ref_node1 = ast.translation_unit._nodes[ref1.node_id]
-        assert_that(ref_node1.semantic_kind is SemanticKind.FUNCTION, is_(True))
-        assert_that(ref_node1.name.lower(), is_("b"))
+        assert_that(ref_node1.semantic_kind, same_instance(SemanticKind.FUNCTION))
+        assert_that(ref_node1.name.lower(), equal_to("b"))
         referenced_by1 = ref_node1.referenced_by
         assert_that(referenced_by1, has_length(1))  # Function b referenced by function f.
-        assert_that(func_def in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(func_def, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_type_reference(self) -> None:
         """AI: Verify a type-annotated name resolves its reference to the imported name it annotates."""
@@ -115,17 +115,17 @@ class TestPythonNode:
         with tempfile.TemporaryDirectory(delete=True) as temp_dir:
             syntax_tree.ASTShower.store_node(temp_dir + "/py1.txt", ast)
         type_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.NAME and n.name == "z")
-        assert_that(type_node, is_(PythonRstNode))
+        assert_that(type_node, instance_of(PythonRstNode))
         ast.translation_unit.lazy_create_refers(ast)
         refs = type_node.references
         assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
-        assert_that(ref_node.semantic_kind is SemanticKind.NAME, is_(True))
-        assert_that(ref_node.name.lower(), is_("a"))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.NAME))
+        assert_that(ref_node.name.lower(), equal_to("a"))
         referenced_by = ref_node.referenced_by
-        assert_that(referenced_by, has_length(greater_than(0)))
-        assert_that(type_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(referenced_by, not_(empty()))
+        assert_that(type_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_class_reference(self) -> None:
         """AI: Verify a subclass resolves its reference to its base class."""
@@ -136,16 +136,16 @@ class TestPythonNode:
 
         class_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.CLASS and n.name == "A")
 
-        assert_that(class_node, is_(PythonRstNode))
+        assert_that(class_node, instance_of(PythonRstNode))
         ast.translation_unit.lazy_create_refers(ast)
         refs = class_node.references
         assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
-        assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.CLASS))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(2))
-        assert_that(class_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(class_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_param_reference(self) -> None:
         """AI: Verify a parameter's type annotation resolves its reference to the class defined in the same file."""
@@ -156,13 +156,13 @@ class TestPythonNode:
 
         param_node = [n for n in traverse(ast) if n.name == "bruno" and n.parser_kind == "arg"]
 
-        assert_that(param_node[0], is_(PythonRstNode))
+        assert_that(param_node[0], instance_of(PythonRstNode))
         ast.translation_unit.lazy_create_refers(ast)
         refs = param_node[0].references
         assert_that(refs, has_length(1))
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
-        assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.CLASS))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(2))
         types = [r.node_id for r in referenced_by]
@@ -174,16 +174,16 @@ class TestPythonNode:
         with tempfile.TemporaryDirectory(delete=True) as temp_dir:
             syntax_tree.ASTShower.store_node(temp_dir + "/py4.txt", ast)
         call_node = first(n for n in traverse(ast) if n.semantic_kind is SemanticKind.CALL and n.name == "bruno.is_near()")
-        assert_that(call_node, is_(PythonRstNode))
+        assert_that(call_node, instance_of(PythonRstNode))
         ast.translation_unit.lazy_create_refers(ast)
         refs = call_node.references
         ref = refs[0]
         ref_node = ast.translation_unit._nodes[ref.node_id]
 
-        assert_that(ref_node.semantic_kind is SemanticKind.FUNCTION, is_(True))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.FUNCTION))
         referenced_by = ref_node.referenced_by
         assert_that(referenced_by, has_length(1))
-        assert_that(call_node in [ast.translation_unit._nodes[r.node_id] for r in referenced_by])
+        assert_that(call_node, is_in([ast.translation_unit._nodes[r.node_id] for r in referenced_by]))
 
     def test_ref_node_to_str(self) -> None:
         """AI: Verify PythonRSTReference's string representation combines its message and kind."""
@@ -201,7 +201,7 @@ class TestPythonNode:
         refs = func_node.references
         assert_that(refs, has_length(1))
         ref_node = ast.translation_unit._nodes[refs[0].node_id]
-        assert_that(ref_node.semantic_kind is SemanticKind.CLASS, is_(True))
+        assert_that(ref_node.semantic_kind, same_instance(SemanticKind.CLASS))
 
     def test_function_without_return_annotation_has_no_type_reference(self) -> None:
         """AI: Verify a function without a return annotation has no references."""

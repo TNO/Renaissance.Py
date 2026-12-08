@@ -9,7 +9,7 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to, instance_of
 
 from renaissance.integrations.clang import CPatternFactory
 from renaissance.integrations.clang.clang_json_ast_node import ClangJsonASTNode
@@ -22,14 +22,14 @@ class TestClangJsonAstNode:
     def test_load_from_text(self) -> None:
         """AI: Verify load_from_text returns a ClangJsonASTNode instance for simple source text."""
         node = ClangJsonASTNode.load_from_text("int main(){return 0;}", "hello.c", [], Path())
-        assert_that(isinstance(node, ClangJsonASTNode))
+        assert_that(node, instance_of(ClangJsonASTNode))
 
     def test_name_in_props(self) -> None:
         """AI: Verify a declaration reference node's name is exposed in its properties dict."""
         factory = ASTFactory(ClangJsonASTNode, [])
         src = CPatternFactory(factory).create_statement("a == 3;")
         ASTShower.show_node(src, True)
-        assert_that(src.children[0].properties["name"], is_("a"))
+        assert_that(src.children[0].properties["name"], equal_to("a"))
 
     @pytest.mark.xfail(
         reason="ClangJsonASTNode defines __eq__ but not __hash__, so Python implicitly sets "

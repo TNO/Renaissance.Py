@@ -9,7 +9,7 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, greater_than, has_length, is_
+from hamcrest import assert_that, empty, equal_to, has_length, not_
 
 import targets
 from renaissance.syntax_tree import ASTFactory, ASTFinder, ASTNode, ASTShower
@@ -35,14 +35,14 @@ class TestKindFinder(TestFinder):
         """AI: Verify find_nodes finds no matches for a bogus parser kind."""
         model = self.load_model(factory)
         total = len(find_nodes(model, lambda node: node.semantic_kind is SemanticKind.NODE and node.parser_kind == "BogusType"))
-        assert_that(total, is_(0))
+        assert_that(total, equal_to(0))
 
     @pytest.mark.parametrize(("_", "factory"), Factories.factories)
     def test_find_expr(self, _, factory) -> None:
         """AI: Verify find_nodes finds expression nodes in the parsed model."""
         model = self.load_model(factory)
         ASTShower.show_node(model)
-        assert_that(find_nodes(model, lambda node: "EXPR" in node.parser_kind.upper()), has_length(greater_than(0)))
+        assert_that(find_nodes(model, lambda node: "EXPR" in node.parser_kind.upper()), not_(empty()))
 
 
 class TestAllFinder(TestFinder):
@@ -68,4 +68,4 @@ class TestAllFinder(TestFinder):
             if node.semantic_kind is SemanticKind.BINARY_OPERATION:
                 yield node
 
-        assert_that(ASTFinder.find_all(model, is_binary_operator), has_length(greater_than(0)))
+        assert_that(ASTFinder.find_all(model, is_binary_operator), not_(empty()))

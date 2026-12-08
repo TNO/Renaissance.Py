@@ -9,7 +9,7 @@
 lazy from collections.abc import Callable, Iterator
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, is_
+from hamcrest import assert_that, equal_to, has_length, same_instance
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
@@ -26,7 +26,7 @@ class TestBatchASTProcessor:
         """AI: Verify BatchASTProcessor stores its in_memory flag and max_processes count."""
         it = BatchASTProcessor(True, 8)
         assert_that(it.in_memory)
-        assert_that(it.max_processes, is_(8))
+        assert_that(it.max_processes, equal_to(8))
 
     def test_once(self, mocker: MockerFixture) -> None:
         """AI: Verify once() invokes the processor's internal __process method."""
@@ -67,7 +67,7 @@ class TestBatchASTProcessor:
         atu_item = (fake_factory, fake_node)
 
         result_no_in_memory = processor._replace_if_in_memory(atu_item)
-        assert_that(result_no_in_memory, is_(atu_item))
+        assert_that(result_no_in_memory, same_instance(atu_item))
 
         in_memory_content = "int x = 0;"
         processor.in_memory_files[fake_node.filename] = in_memory_content
@@ -76,8 +76,8 @@ class TestBatchASTProcessor:
 
         result_with_in_memory = processor._replace_if_in_memory(atu_item)
         assert_that(result_with_in_memory, has_length(2))
-        assert_that(result_with_in_memory[0], is_(fake_factory))
-        assert_that(result_with_in_memory[1], is_(sentinel_atu))
+        assert_that(result_with_in_memory[0], same_instance(fake_factory))
+        assert_that(result_with_in_memory[1], same_instance(sentinel_atu))
         fake_factory.create_from_text.assert_called_with(in_memory_content, fake_node.filename)
 
     def test_process_atu(self, mocker: MockerFixture) -> None:
@@ -106,7 +106,7 @@ class TestBatchASTProcessor:
         results = bap.process_atu(atu, processor, [action], in_memory=False, max_repeat=1)
 
         assert_that(results, has_length(1))
-        assert_that(results[0], is_(action_result))
+        assert_that(results[0], same_instance(action_result))
 
 
 SOURCE = "void g(int a);\nvoid f() {\n    int unused = 1;\n    int used = 2;\n    g(used);\n}\n"

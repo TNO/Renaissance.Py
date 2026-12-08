@@ -8,7 +8,7 @@
 
 from pathlib import Path
 
-from hamcrest import assert_that, greater_than, has_length, is_
+from hamcrest import assert_that, empty, instance_of, not_
 
 import targets
 from renaissance.integrations.clang.clang_adapter import ClangAdapter
@@ -23,5 +23,5 @@ class TestClangAdapter:
         """AI: Verify parsing a C++ example file produces a traversable LST."""
         adapter = ClangAdapter()
         lst = adapter.parse(Path(targets.__file__).parent / "cpp_example.cpp")
-        assert_that(lst, is_(LST))
-        assert_that(list(traverse(lst.root)), has_length(greater_than(0)))
+        assert_that(lst, instance_of(LST))
+        assert_that(list(traverse(lst.root)), not_(empty()))

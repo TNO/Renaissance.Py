@@ -7,7 +7,7 @@
 """Tests for the byte-level content Rewriter."""
 
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to
 
 from renaissance.common.rewriter import Rewriter
 
@@ -32,7 +32,7 @@ class TestRewriter:
         rewriter = Rewriter(initial_bytes)
         rewriter.replace(start, end, new_content)
         result = rewriter.apply()
-        assert_that(expected_bytes, is_(result))
+        assert_that(expected_bytes, equal_to(result))
 
     def test_multiple_replaces(self) -> None:
         """AI: Assert Rewriter correctly applies several overlapping and non-overlapping replacements together."""
@@ -42,4 +42,4 @@ class TestRewriter:
         rewriter.replace(5, 10, b" world")
         rewriter.replace(0, 0, b"BEGIN")
         result = rewriter.apply()
-        assert_that(result, is_(b"BEGINabcdehello world"))
+        assert_that(result, equal_to(b"BEGINabcdehello world"))

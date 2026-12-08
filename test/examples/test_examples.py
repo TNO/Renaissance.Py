@@ -12,8 +12,8 @@ import pytest
 from hamcrest import (
     assert_that,
     contains_string,
-    is_,
-    is_not,
+    equal_to,
+    not_none,
 )
 
 from c_cpp.factories import Factories
@@ -43,7 +43,7 @@ class TestRefactorWithNestedCompositions:
     def test_refactor_with_nested_compositions(self) -> None:
         """AI: Verify the nested-compositions refactor example produces the expected rewritten C source."""
         result = refactor_with_nested_compositions(["", ""])
-        assert_that(result, is_not(None))
+        assert_that(result, not_none())
         expected_result_nested = """\
 void f1(int a, int b, int c);
 void f2(int a, int c);
@@ -80,7 +80,7 @@ f2(a,c);
     f2(a,c);
 }"""
         assert result == expected_result_nested
-        assert_that(result, is_(expected_result_nested))
+        assert_that(result, equal_to(expected_result_nested))
 
 
 class TestReplaceIfWithTernaryOperator:
@@ -99,7 +99,7 @@ class TestReplaceIfWithTernaryOperator:
             "            c++; b=(a==1) ? 2:3; d++;\n"
             "        }"
         )
-        assert_that(result, is_(expected_result_ternary))
+        assert_that(result, equal_to(expected_result_ternary))
 
 
 # add a testcase for remove unused variable
@@ -110,13 +110,13 @@ class TestRemoveUnusedVariable:
     def test_remove_unused_variable_using_refactor_method(self, _: str, node_type: type[ASTNode]) -> None:
         """AI: Verify remove_unused_variable_using_refactor_method produces the expected rewritten result."""
         result, expected = remove_unused_variable_using_refactor_method(node_type)
-        assert_that(result, is_(expected))
+        assert_that(result, equal_to(expected))
 
     @pytest.mark.parametrize(("_", "node_type"), Factories.node_types)
     def test_remove_unused_variable_low_level(self, _: str, node_type: type[ASTNode]) -> None:
         """AI: Verify remove_unused_variable_low_level produces the expected rewritten result."""
         result, expected_result = remove_unused_variable_low_level(node_type)
-        assert_that(result, is_(expected_result))
+        assert_that(result, equal_to(expected_result))
 
 
 class TestExamplesDifferentStyles:
@@ -144,7 +144,7 @@ class TestExamplesDifferentStyles:
         pattern_factory = CPatternFactory(factory)
         result, expected = method(factory, pattern_factory)
 
-        assert_that(expected, is_(result))
+        assert_that(expected, equal_to(result))
 
     @pytest.mark.xfail(
         reason="The declaration patterns do not match the 'old' declarations of the target file, so the "
@@ -157,7 +157,7 @@ class TestExamplesDifferentStyles:
         pattern_factory = CPatternFactory(factory)
         result, expected = example_add_comment_and_commit(factory, pattern_factory)
 
-        assert_that(result, is_(expected))
+        assert_that(result, equal_to(expected))
 
     def test_example_add_comment_and_commit_json(self) -> None:
         """AI: Verify example_add_comment_and_commit inserts the expected obsolete-comment text using Clang JSON."""
@@ -176,4 +176,4 @@ class TestExamplesDifferentStyles:
         pattern_factory = CPatternFactory(factory)
         result, expected = example_replace_old_by_fancy_new(factory, pattern_factory)
 
-        assert_that(result, is_(expected))
+        assert_that(result, equal_to(expected))

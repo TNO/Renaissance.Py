@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 import pytest
-from hamcrest import assert_that, contains_string, ends_with, equal_to, is_, not_
+from hamcrest import assert_that, contains_string, ends_with, equal_to, not_
 lazy from pytest_mock import MockerFixture
 
 import targets
@@ -40,7 +40,7 @@ class TestUnitToPytest:
          1
             """,
         )
-        assert_that(subject.has_changed(), is_(False))
+        assert_that(subject.has_changed(), equal_to(False))
 
     def test_convert_test_class_updates_only_testcase_bases(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_test_class rewrites only classes that extend TestCase, and normalizes their names."""
@@ -86,7 +86,7 @@ class TestUnitToPytest:
         """,
         )
         subject.convert_plain_assert_same_length()
-        assert_that(subject.apply_to_string(), is_(expected))
+        assert_that(subject.apply_to_string(), equal_to(expected))
 
     def test_convert_plain_assert_same_length_with_variable_on_left(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_plain_assert_same_length also rewrites 'assert count == 1' into assert_that/has_length."""
@@ -106,7 +106,7 @@ class TestUnitToPytest:
         """,
         )
         subject.convert_plain_assert_same_length()
-        assert_that(subject.apply_to_string(), is_(expected))
+        assert_that(subject.apply_to_string(), equal_to(expected))
 
     def test_restructure_module_injects_methods_when_class_exists(self, mocker) -> None:
         """AI: Verify restructure_module moves a module-level function into the existing test class as a method."""
@@ -143,9 +143,9 @@ class TestUnitToPytest:
         spy3 = mocker.spy(sut, "replace_stmt")
         sut.run()
 
-        assert_that(spy.call_count, is_(1))
-        assert_that(spy2.call_count, is_(1))
-        assert_that(spy3.call_count, is_(25))
+        assert_that(spy.call_count, equal_to(1))
+        assert_that(spy2.call_count, equal_to(1))
+        assert_that(spy3.call_count, equal_to(25))
 
     def test_convert_assert(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_assert rewrites assertEqual calls into assert_that/is_, regardless of argument order."""
@@ -336,7 +336,7 @@ class TestUnitToPytest:
         )
         subject.remove_duplicate_import("import pytest")
         result = subject.apply_to_string()
-        assert_that(result.count("import pytest"), is_(1))
+        assert_that(result.count("import pytest"), equal_to(1))
 
     def test_convert_test_setup_adds_pytest_fixture(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_test_setup rewrites setUp into a pytest autouse fixture named setup."""
@@ -389,13 +389,13 @@ class TestUnitToPytest:
         """AI: Verify convert_file_to_test_class strips a trailing '_test' suffix when deriving the class name."""
         subject = self._create(mocker, "pass")
         mocker.patch.object(type(subject), "filename", new_callable=lambda: property(lambda self: "my_module_test.py"))
-        assert_that(subject.convert_file_to_test_class(), is_("TestMyModule"))
+        assert_that(subject.convert_file_to_test_class(), equal_to("TestMyModule"))
 
     def test_convert_file_to_test_class_keeps_test_prefix(self, mocker: MockerFixture) -> None:
         """AI: Verify convert_file_to_test_class keeps a leading 'test_' prefix when deriving the class name."""
         subject = self._create(mocker, "pass")
         mocker.patch.object(type(subject), "filename", new_callable=lambda: property(lambda self: "test_my_module.py"))
-        assert_that(subject.convert_file_to_test_class(), is_("TestMyModule"))
+        assert_that(subject.convert_file_to_test_class(), equal_to("TestMyModule"))
 
 
 _ISSUE_URL = "https://github.com/TNO/Renaissance.Py/issues/317"

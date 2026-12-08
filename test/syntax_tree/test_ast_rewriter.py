@@ -10,7 +10,7 @@ import sys
 lazy from collections.abc import Callable, Sequence
 
 import pytest
-from hamcrest import assert_that, has_length, is_
+from hamcrest import assert_that, equal_to, has_length, same_instance
 lazy from pytest_mock import MockerFixture
 
 from c_cpp.factories import Factories
@@ -107,7 +107,7 @@ class TestCommentLocation:
     ) -> None:
         """Verify get_comment_location finds the expected comment span for each comment-style scenario."""
         result = _RewriteActions.get_comment_location(start_offset, stop_offset, content)
-        assert_that(expected, is_(result))
+        assert_that(expected, equal_to(result))
 
 
 class TestRewrites:
@@ -129,7 +129,7 @@ class TestRewrites:
             rewriter.insert_before("int b=4;int c=5;", nodes, True, True)
         assert_that(
             rewriter.apply_to_string(),
-            is_("void f() { /* c1 */ int b=4;int c=5;\n /* c2 */ int a=3;\n}"),
+            equal_to("void f() { /* c1 */ int b=4;int c=5;\n /* c2 */ int a=3;\n}"),
         )
 
     @staticmethod
@@ -166,7 +166,7 @@ class TestRewrites:
             include_whitespace,
         )
 
-        assert_that(actual, is_(expected))
+        assert_that(actual, equal_to(expected))
 
 
 class TestRemove(TestRewrites):
@@ -222,7 +222,7 @@ class TestRemove(TestRewrites):
         rewriter = ASTRewriter(atu)
         rewriter.remove(matches[0].nodes, False, False)
 
-        assert_that(rewriter.apply_to_string(), is_("import DDXA"))
+        assert_that(rewriter.apply_to_string(), equal_to("import DDXA"))
 
 
 class TestReplace(TestRewrites):
@@ -994,7 +994,7 @@ class TestComposeReplacement:
             org, expected = exp
             rewriter.replace(org, match)
             actual = rewriter.apply_to_string()
-            assert_that(compress(expected), is_(compress(actual)))
+            assert_that(compress(expected), equal_to(compress(actual)))
 
     @pytest.mark.parametrize(
         ("source", "expected"),
@@ -1010,7 +1010,7 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         for match in match_pattern([root], pattern):
             rewriter.replace("y = $value\nx = y", match, include_whitespace=False, include_comments=False)
-        assert_that(rewriter.apply_to_string(), is_(expected))
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
 
     @pytest.mark.parametrize(
         ("source", "find", "replacement", "expected"),
@@ -1049,7 +1049,7 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         for match in match_pattern([root], pattern):
             rewriter.replace(replacement, match, include_whitespace=False, include_comments=False)
-        assert_that(rewriter.apply_to_string(), is_(expected))
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
 
     @pytest.mark.parametrize(
         ("source", "find", "replacement", "transforms", "expected"),
@@ -1085,7 +1085,7 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         for match in match_pattern([root], pattern):
             rewriter.replace(replacement, match, include_whitespace=False, include_comments=False, transforms=transforms)
-        assert_that(rewriter.apply_to_string(), is_(expected))
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
 
     @pytest.mark.xfail(strict=True, reason="the outer apply() also applies the nested rewrite, see issue #286")
     def test_python_multi_node_placeholder_with_nested_rewrite(self) -> None:
@@ -1097,7 +1097,7 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         rewriter.replace("two", callee, include_whitespace=False, include_comments=False)
         rewriter.replace("$$includes", match, include_whitespace=False, include_comments=False)
-        assert_that(rewriter.apply_to_string(), is_("def f():\n    first()\n    two()\n    return 0\n"))
+        assert_that(rewriter.apply_to_string(), equal_to("def f():\n    first()\n    two()\n    return 0\n"))
 
     @pytest.mark.parametrize(
         "factory",
@@ -1127,7 +1127,7 @@ class TestComposeReplacement:
         assert_that(matches, has_length(1), "Expected one match")
         rewriter = ASTRewriter(atu)
         rewriter.replace("$$body;", matches[0])
-        assert_that(compress(rewriter.apply_to_string()), is_(compress("int a=1;int c=2;int d=3;void f(){c++;d++;}")))
+        assert_that(compress(rewriter.apply_to_string()), equal_to(compress("int a=1;int c=2;int d=3;void f(){c++;d++;}")))
 
     def test_get_node_in_match_pattern(self, mocker: MockerFixture) -> None:
         """AI: Verify _RewriteAction._get_nodes resolves a node's referenced_by chain back to the original node."""
@@ -1137,14 +1137,14 @@ class TestComposeReplacement:
         reference.node = node
         pattern_match = PatternMatch([node, node, node], {}, [])
         n = _RewriteAction._get_nodes([pattern_match])[0]
-        assert_that(n, is_(node))
+        assert_that(n, same_instance(node))
 
     @pytest.mark.skip("fail on empty nodes")
     def test_get_node_in_match_pattern_on_empty_pattern(self) -> None:
         """AI: Verify __get_texts raises/returns gracefully when given an empty node list (currently fails)."""
         it = _RewriteActions([], sys.getfilesystemencoding(), True)
         text = it._RewriteActions__get_texts([])
-        assert_that(text, is_("node"))
+        assert_that(text, equal_to("node"))
 
     def test_get_text_from_rewrite(self, mocker: MockerFixture) -> None:
         """AI: Verify __get_texts extracts the node's text slice from its binary file content."""
@@ -1157,7 +1157,7 @@ class TestComposeReplacement:
 
         it = _RewriteActions(node, sys.getfilesystemencoding(), True)
         text = it._RewriteActions__get_texts([node])
-        assert_that(text, is_("int x =0"))
+        assert_that(text, equal_to("int x =0"))
 
 
 class TestAroundComposition:
@@ -1190,7 +1190,7 @@ class TestAroundComposition:
         rewriter.insert_after("]", placeholder)
 
         # verify
-        assert_that(rewriter.apply_to_string(), is_("x = [ ( a ) ]"), "Unexpected replacement")
+        assert_that(rewriter.apply_to_string(), equal_to("x = [ ( a ) ]"), "Unexpected replacement")
 
 
 class TestContainedOperations:

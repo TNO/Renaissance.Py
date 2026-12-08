@@ -16,10 +16,12 @@ from hamcrest import (
     assert_that,
     contains_string,
     empty,
+    equal_to,
     has_length,
     has_properties,
     has_property,
-    is_,
+    not_,
+    same_instance,
 )
 from hypothesis import HealthCheck, given, settings
 
@@ -46,7 +48,7 @@ class TestPythonRstNode:
     def test_type_alias(self) -> None:
         """AI: Verify a type-alias statement parses with parser kind 'TypeAlias'."""
         it = self.factory.create_from_text("type UserId = int", "context.py")
-        assert_that(it.children[0].parser_kind, is_("TypeAlias"))
+        assert_that(it.children[0].parser_kind, equal_to("TypeAlias"))
 
     def test_exposes_parser_and_semantic_kinds(self) -> None:
         """AI: Verify a function definition's nodes expose the expected parser and semantic kinds for function, parameter, and name."""
@@ -71,33 +73,33 @@ class TestPythonRstNode:
     def test_slice(self) -> None:
         """AI: Verify a subscript slice expression's second child has parser kind 'Slice'."""
         it = self.pattern_factory.create_expression("items[1:2:3]")
-        assert_that(it.children[1].parser_kind, is_("Slice"))
+        assert_that(it.children[1].parser_kind, equal_to("Slice"))
 
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""
         it = self.pattern_factory.create_statement("if n:= len(items): pass")
-        assert_that(it.children[0].parser_kind, is_("NamedExpr"))
+        assert_that(it.children[0].parser_kind, equal_to("NamedExpr"))
 
     def test_named_expr_simple(self) -> None:
         """AI: Verify a bare walrus-operator expression parses with parser kind 'NamedExpr'."""
         it = self.pattern_factory.create_statement("(n:= 3)")
-        assert_that(it.children[0].parser_kind, is_("NamedExpr"))
+        assert_that(it.children[0].parser_kind, equal_to("NamedExpr"))
 
     # why not ""?
     def test_starred(self) -> None:
         """AI: Verify a starred-unpacking assignment target parses with parser kind 'Starred'."""
         it = self.pattern_factory.create_statement("*x =[1,2]")
-        assert_that(it.children[0].children[0].parser_kind, is_("Starred"))
+        assert_that(it.children[0].children[0].parser_kind, equal_to("Starred"))
 
     def test_formatted_value(self) -> None:
         """AI: Verify an f-string's embedded expression parses with parser kind 'FormattedValue'."""
         it = self.pattern_factory.create_expression('f"{one}two"')
-        assert_that(it.children[0].parser_kind, is_("FormattedValue"))
+        assert_that(it.children[0].parser_kind, equal_to("FormattedValue"))
 
     def test_except_handler(self) -> None:
         """AI: Verify a try/except statement's except clause parses with parser kind 'ExceptHandler'."""
         it = self.pattern_factory.create_statement("try: pass\nexcept NameError:pass")
-        assert_that(it.children[1].children[0].parser_kind, is_("ExceptHandler"))
+        assert_that(it.children[1].children[0].parser_kind, equal_to("ExceptHandler"))
 
     def test_match_stmt(self) -> None:
         """AI: Verify a match-case statement with sequence unpacking parses with the expected nested parser kinds."""
@@ -105,26 +107,26 @@ class TestPythonRstNode:
             'match data:\n  case [first, *rest]: return f"List with first element {first} and {len(rest)} more items"\n  case _: pass'
         )
         stmt = self.pattern_factory.create_statement(sample_code)
-        assert_that(stmt.parser_kind, is_("Match"))
-        assert_that(stmt.children[1].children[0].parser_kind, is_("match_case"))
-        assert_that(stmt.children[1].children[0].children[0].children[1].parser_kind, is_("MatchStar"))
-        assert_that(stmt.children[1].children[0].children[0].children[0].parser_kind, is_("MatchAs"))
+        assert_that(stmt.parser_kind, equal_to("Match"))
+        assert_that(stmt.children[1].children[0].parser_kind, equal_to("match_case"))
+        assert_that(stmt.children[1].children[0].children[0].children[1].parser_kind, equal_to("MatchStar"))
+        assert_that(stmt.children[1].children[0].children[0].children[0].parser_kind, equal_to("MatchAs"))
 
     def test_show_call(self) -> None:
         """AI: Verify a statement node exposes correct offset, length, filename, and shared translation unit."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "apple.py")
         second_stmt = atu.children[1]
-        assert_that(second_stmt.offset, is_(7))
-        assert_that(second_stmt.length, is_(7))
-        assert_that(second_stmt.filename, is_("apple.py"))
-        assert_that(atu.translation_unit, is_(second_stmt.translation_unit))
+        assert_that(second_stmt.offset, equal_to(7))
+        assert_that(second_stmt.length, equal_to(7))
+        assert_that(second_stmt.filename, equal_to("apple.py"))
+        assert_that(atu.translation_unit, same_instance(second_stmt.translation_unit))
 
     def test_attribute_signature_has_at(self) -> None:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
         ASTShower.show_node(src)
         attr = src.children[2].children[0]
-        assert_that(attr.signature, is_("@TUAT"))
+        assert_that(attr.signature, equal_to("@TUAT"))
 
     def test_node_family(self) -> None:
         """AI: Verify a method node exposes its name, sibling methods, parent class, and children count."""
@@ -166,7 +168,7 @@ class Parent:
     def test_load_file(self) -> None:
         """AI: Verify loading a demo Python file from disk produces no type_ignores."""
         atu = PythonRstNode.load(Path(targets.__file__).parent / "demo.py")
-        assert_that(atu.translation_unit.atu.type_ignores, is_(empty()))
+        assert_that(atu.translation_unit.atu.type_ignores, empty())
 
     @pytest.mark.parametrize(
         "source",
@@ -183,7 +185,7 @@ class Parent:
 
         atu = PythonRstNode.load(path)
 
-        assert_that(atu.signature, is_(source))
+        assert_that(atu.signature, equal_to(source))
 
     def test_load_invalid_file(self) -> None:
         """AI: Verify loading a syntactically invalid Python file raises an IndentationError."""
@@ -202,7 +204,7 @@ class Parent:
         self.assert_matches( expected_dicts_per_match,matches)
         """)
         it = PythonRstNode.load_from_text(ann_fun).body[-1]
-        assert_that(it.offset, is_(1))
+        assert_that(it.offset, equal_to(1))
         assert_that(it.signature, contains_string("@parameterized.expand"))
 
     # @pytest.mark.skip("it was working before")
@@ -219,7 +221,7 @@ class Parent:
             """)
         it = PythonRstNode.load_from_text(ann_fun).body[-1]
 
-        assert_that("\n" + it.signature + "\n", is_(ann_fun))
+        assert_that("\n" + it.signature + "\n", equal_to(ann_fun))
 
     @pytest.mark.hypothesisslow
     @given(code=hypothesmith.from_node(libcst.BaseStatement))
@@ -230,13 +232,13 @@ class Parent:
         factory = PythonFactory(PythonRstNode)
         node = factory.create_from_text(code)
         print(f"testing {code=} with PythonRstNode")
-        assert_that(node.children[0].semantic_kind is not SemanticKind.NODE, is_(True), f"{code=}")
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)), f"{code=}")
 
     def test_corner_case(self) -> None:
         """AI: Verify a class name made of exotic unicode characters yields a non-NODE-kind child."""
         factory = PythonFactory(PythonRstNode)
         node = factory.create_from_text("class ŻP𭻊鲖ÉØ_ąň𣑗: pass\n")
-        assert_that(node.children[0].semantic_kind is not SemanticKind.NODE, is_(True))
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)))
 
     @pytest.mark.parametrize(
         "code",
@@ -248,7 +250,7 @@ class Parent:
     def test_type_alias_statement_is_classified(self, code: str) -> None:
         """Verify a PEP 695 type alias statement is classified as a statement rather than an unclassified node."""
         node = PythonRstNode.load_from_text(code)
-        assert_that(node[0].semantic_kind, is_(SemanticKind.STATEMENT))
+        assert_that(node[0].semantic_kind, equal_to(SemanticKind.STATEMENT))
 
     @pytest.mark.parametrize(
         ("code", "expected_kind"),

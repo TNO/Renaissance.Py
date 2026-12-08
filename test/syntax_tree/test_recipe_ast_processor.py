@@ -9,7 +9,7 @@
 lazy from collections.abc import Callable, Iterator
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, is_
+from hamcrest import assert_that, equal_to, has_length, instance_of
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
@@ -33,7 +33,9 @@ class TestRecipeASTProcessor:
     def test_receipe_proc(self) -> None:
         """AI: Verify RecipeASTProcessor can be constructed from a recipe, iterable provider, and path."""
         it = RecipeASTProcessor(lambda n: n, lambda: (), "")
-        assert_that(it, is_(RecipeASTProcessor))
+        assert_that(it, instance_of(RecipeASTProcessor))
+        # TODO(pjljvandelaar): Wrong test - A constructor always returns an instance of its class
+        #  https://github.com/TNO/Renaissance.Py/issues/438
 
     def test_run(self, mocker: MockerFixture) -> None:
         """AI: Verify run() invokes each recipe_step-decorated method via BatchASTProcessor.repeat."""
@@ -65,7 +67,7 @@ class TestRecipeASTProcessor:
         processor = RecipeASTProcessor(recipe, iterable_provider, "")
         processor.run()
 
-        assert_that(recipe.ran, is_(["done"]))
+        assert_that(recipe.ran, equal_to(["done"]))
 
     def test_annotate_decorator(self) -> None:
         """AI: Verify annotate_decorator preserves the wrapped decorator's name and attaches a recipe_action name."""
@@ -75,14 +77,14 @@ class TestRecipeASTProcessor:
 
         decorator = annotate_decorator(foreign, "test_decorator")
         # the returned decorator keeps the foreign decorator's __name__
-        assert_that(decorator.__name__, is_(foreign.__name__))
+        assert_that(decorator.__name__, equal_to(foreign.__name__))
 
         # when applied to a function, the decorator attaches the recipe_action name
         @decorator
         def sample() -> int:
             return 1
 
-        assert_that(sample.recipe_action, is_("test_decorator"))
+        assert_that(sample.recipe_action, equal_to("test_decorator"))
 
     def test_get_methods_with_decorator(self) -> None:
         """AI: Verify get_methods_with_decorator finds methods decorated with @recipe_step."""
@@ -94,7 +96,7 @@ class TestRecipeASTProcessor:
 
         methods = list(get_methods_with_decorator(Sample, recipe_step))
         assert_that(methods, has_length(1))
-        assert_that(methods[0].__name__, is_("step1"))
+        assert_that(methods[0].__name__, equal_to("step1"))
 
     def test_final_action(self) -> None:
         """AI: Verify get_methods_with_decorator finds methods decorated with @final_action."""
@@ -106,7 +108,7 @@ class TestRecipeASTProcessor:
 
         methods = list(get_methods_with_decorator(Sample, final_action))
         assert_that(methods, has_length(1))
-        assert_that(methods[0].__name__, is_("final"))
+        assert_that(methods[0].__name__, equal_to("final"))
 
 
 def clang_files(files: dict[str, str]) -> IterableProvider:

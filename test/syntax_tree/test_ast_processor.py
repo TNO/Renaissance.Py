@@ -6,7 +6,7 @@
 
 """Tests for the ASTProcessor pattern-match/find functionality."""
 
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.clang import ClangASTNode
@@ -29,4 +29,4 @@ class TestAstProcessor:
 
         ast_refactor.find_match([atu.children[-1].children[-1]])
 
-        assert_that(mock_matcher.call_count, is_(1))
+        assert_that(mock_matcher.call_count, equal_to(1))

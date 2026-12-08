@@ -7,7 +7,7 @@
 """Tests for the CleanupRefactoring recipe."""
 
 import pytest
-from hamcrest import assert_that, calling, is_, raises
+from hamcrest import assert_that, calling, equal_to, raises
 
 from c_cpp.factories import Factories
 from renaissance.recipes import CleanupRefactoring
@@ -45,7 +45,7 @@ class TestCleanupRefactoring:
         ast_refactor = ASTProcessor(atu, factory, in_memory=True)
         CleanupRefactoring.remove_unused_variables(ast_refactor)
         result = ast_refactor.commit().apply_to_string()
-        assert_that(result, is_(expected_code))
+        assert_that(result, equal_to(expected_code))
 
     def test_should_not_be_instantiable(self) -> None:
         """AI: Verify CleanupRefactoring cannot be instantiated directly."""

@@ -12,7 +12,7 @@ import hypothesis
 import hypothesmith
 import libcst
 import pytest
-from hamcrest import assert_that, is_
+from hamcrest import assert_that, equal_to, is_in, not_, same_instance
 from hypothesis import HealthCheck, given, settings
 lazy import tree_sitter
 lazy import tree_sitter_python
@@ -50,7 +50,8 @@ class TestPythonLstNode:
         """AI: Verify two equivalent statements differing only in whitespace produce equal LST nodes."""
         src = self.factory.create_from_text("x =1")
         target = self.factory.create_from_text("x   =  1")
-        assert_that(src, is_(target))
+        assert_that(src, not_(same_instance(target)))
+        assert_that(src, equal_to(target))
 
     @pytest.mark.hypothesisslow
     @given(code=hypothesmith.from_node(libcst.BaseStatement))
@@ -62,7 +63,7 @@ class TestPythonLstNode:
         factory = PythonFactory(LSTNode)
         node = factory.create_from_text(code)
         print(f"testing {code=} with LSTNode")
-        assert_that(node.children[0].semantic_kind is not SemanticKind.NODE, is_(True), f"{code=}")
+        assert_that(node.children[0].semantic_kind, not_(same_instance(SemanticKind.NODE)), f"{code=}")
 
     @pytest.mark.xfail(
         reason="LSTNode.__hash__ is derived from self.children, which add_child() mutates after "
@@ -76,4 +77,4 @@ class TestPythonLstNode:
         child = LSTNode("stmt", {"name": "a"}, "a;")
         nodes = {parent}
         parent.add_child(child)
-        assert_that(parent in nodes, is_(True))
+        assert_that(parent, is_in(nodes))
