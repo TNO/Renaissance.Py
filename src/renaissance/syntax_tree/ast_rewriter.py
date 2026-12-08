@@ -489,7 +489,7 @@ class _RewriteActions:
                 continue
             quoted_placeholder = re.escape(placeholder)
             transform = transforms.get(placeholder)
-            # TODO(FrancescoPezzella): a placeholder in a name is bound to the name as text, e.g. `$f` in `def $f`.
+            # TODO(FrancescoPezzella): a placeholder in a name is bound to the name as text, e.g. `$a` in `$o.$a`.
             #  https://github.com/TNO/Renaissance.Py/issues/387
             match nodes:
                 case [str() as name]:
