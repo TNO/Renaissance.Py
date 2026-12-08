@@ -57,6 +57,12 @@ Three cases
 - Each captured type parameter is an AST node.
 - A type parameter written in the pattern, such as `[T]`, matches only that name.
 
+## Scenario: Placeholders for the name of a function or class
+
+- `$f` in `def $f` or `async def $f`, and `$c` in `class $c`, captures the name as an AST node.
+- A placeholder used in a name and again elsewhere matches only the same name: `class $c:\n    def $f(self) -> $c:`
+  matches `class Shape:` with `-> Shape`, not `class Other:` with `-> Shape`.
+
 ## Scenario: Placeholders for keyword arguments
 
 - `**$$kws` in `class $c($$bases, **$$kws):` or `f($$args, **$$kws)` matches any number of keyword arguments of a class
