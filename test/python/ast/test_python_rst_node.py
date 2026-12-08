@@ -292,6 +292,8 @@ class Parent:
             pytest.param("from ..m import y\n", "..m", "m", 2, id="two_dots"),
             pytest.param("from ...a.b import c\n", "...a.b", "a.b", 3, id="ellipsis_token"),
             pytest.param("lazy from ..m import y\n", "..m", "m", 2, id="lazy"),
+            pytest.param("def f():\n    from .m import y\n", ".m", "m", 1, id="indented"),
+            pytest.param("from .m import (\n    y,\n)\n", ".m", "m", 1, id="multi_line"),
             pytest.param("def f():\n    from .m import (\n        y,\n    )\n", ".m", "m", 1, id="indented_multi_line"),
             pytest.param("from .é import x\n", ".é", "é", 1, id="non_ascii"),
         ],

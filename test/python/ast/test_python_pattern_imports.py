@@ -15,6 +15,8 @@ from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 
 IMPORT_PATTERN = "import $$names"
 FROM_IMPORT_PATTERN = "from $module import $$names"
+ONE_DOT_PATTERN = "from .$m import $n"
+DOT_ONLY_PATTERN = "from . import $n"
 
 
 def _find(pattern: str, code: str) -> list[PatternMatch]:
@@ -88,12 +90,12 @@ class TestPatternImports:
     @pytest.mark.parametrize(
         ("pattern", "code", "expected_matches"),
         [
-            pytest.param("from .$m import $n", "from .m import y\n", 1, id="one_dot_and_name"),
-            pytest.param("from .$m import $n", "from m import y\n", 0, id="absolute_is_not_one_dot"),
-            pytest.param("from .$m import $n", "from ..m import y\n", 0, id="two_dots_are_not_one"),
-            pytest.param("from .$m import $n", "from . import x\n", 0, id="dot_without_name"),
-            pytest.param("from . import $n", "from . import x\n", 1, id="only_dot"),
-            pytest.param("from . import $n", "from .m import y\n", 0, id="only_dot_not_dot_and_name"),
+            pytest.param(ONE_DOT_PATTERN, "from .m import y\n", 1, id="one_dot_and_name"),
+            pytest.param(ONE_DOT_PATTERN, "from m import y\n", 0, id="absolute_is_not_one_dot"),
+            pytest.param(ONE_DOT_PATTERN, "from ..m import y\n", 0, id="two_dots_are_not_one"),
+            pytest.param(ONE_DOT_PATTERN, "from . import x\n", 0, id="dot_without_name"),
+            pytest.param(DOT_ONLY_PATTERN, "from . import x\n", 1, id="only_dot"),
+            pytest.param(DOT_ONLY_PATTERN, "from .m import y\n", 0, id="only_dot_not_dot_and_name"),
         ],
     )
     def test_written_dots_must_be_the_same(self, pattern: str, code: str, expected_matches: int) -> None:
