@@ -45,7 +45,8 @@ class UnitToPytest(PythonRefactoring):
         self.replace_stmt("import unittest", "import pytest\nfrom hamcrest import *")
         self.replace_stmt("from parameterized import parameterized", "import pytest\nfrom hamcrest import *")
         self.replace_stmt("from unittest import TestCase,$$symbols", "import pytest\nfrom hamcrest import *")
-        self.replace_stmt("from unittest import TestCase", "import pytest\nfrom hamcrest import *")
+        # `$$symbols` above also matches no names, so this rewrite would conflict with that one on the same statement.
+        # self.replace_stmt("from unittest import TestCase", "import pytest\nfrom hamcrest import *")
 
         # 2: class level changes
         self.convert_parameterized_test()

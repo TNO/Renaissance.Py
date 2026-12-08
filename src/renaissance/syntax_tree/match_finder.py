@@ -294,7 +294,11 @@ def is_match(src: NodeProtocol, cmp: NodeProtocol, expansions=None) -> bool:
 
 
 def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
-    """AI: Return True if all cmp properties match the corresponding src properties, binding $-placeholders."""
+    """Return whether every cmp property matches the src property of the same name.
+
+    A placeholder property in cmp binds the src value in expansions, or must equal the value it is already bound to.
+    A `$x` placeholder does not match a None value or an absent key.
+    """
     if expansions is None:
         expansions = {}
 
@@ -304,6 +308,10 @@ def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
         # TODO(FrancescoPezzella): a placeholder matched through a property is captured as text, not as a node.
         #  https://github.com/TNO/Renaissance.Py/issues/387
         if isinstance(c, str) and (key := use_dollar(c)).startswith("$"):
+            # TODO(FrancescoPezzella): `except $$e as $$n:` matches `except E:` and binds `$$n` to [None].
+            #  https://github.com/TNO/Renaissance.Py/issues/23
+            if s is None and not key.startswith("$$"):
+                return False
             return s == expansions[key][0] if key in expansions else (expansions.update({key: [s]}) or True)
         return s == c
 

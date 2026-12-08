@@ -31,7 +31,7 @@ _MATCH_ONE_RE = re.compile(r"^" + re.escape(MATCH_ONE) + r"\w+$")
 
 # TODO(FrancescoPezzella): a placeholder outside these kinds silently becomes a text match.
 #  https://github.com/TNO/Renaissance.Py/issues/387
-_PLACEHOLDER_PARSER_KINDS = frozenset({"Name", "Expr", "arg", "Param", "keyword", "TypeVar", "ParamSpec", "TypeVarTuple"})
+_PLACEHOLDER_PARSER_KINDS = frozenset({"Name", "Expr", "alias", "arg", "Param", "keyword", "TypeVar", "ParamSpec", "TypeVarTuple"})
 
 
 def _placeholder_name(node: NodeProtocol) -> str:

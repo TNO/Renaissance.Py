@@ -6,6 +6,7 @@
 
 """Tests for the is_match_dict dictionary matching helper."""
 
+import pytest
 from hamcrest import assert_that, equal_to
 
 from renaissance.syntax_tree.match_finder import is_match_dict
@@ -99,4 +100,16 @@ class TestIsMatchDict:
             "a": "asd",
             "b": "zxc",
         }
+        assert_that(is_match_dict(src, cmp), equal_to(False))
+
+    @pytest.mark.parametrize(
+        "src",
+        [
+            pytest.param({"a": "asd", "b": None}, id="value_none"),
+            pytest.param({"a": "asd"}, id="key_absent"),
+        ],
+    )
+    def test_placeholder_does_not_match_an_absent_value(self, src: dict[str, str | None]) -> None:
+        """Verify a `$var` placeholder does not match a None value or an absent key in src."""
+        cmp = {"a": "asd", "b": "$var"}
         assert_that(is_match_dict(src, cmp), equal_to(False))

@@ -46,6 +46,8 @@ Three cases
 
 - Placeholders are AST Nodes
 - Support of explicit and implicit placeholders
+- A `$x` placeholder for an optional part matches only code that has that part: `import $m as $alias` does not match
+  `import os`, and `except $e as $n:` does not match `except E:`.
 
 ## Scenario: Placeholders for type parameters
 
@@ -59,7 +61,14 @@ Three cases
 
 - `**$$kws` in `class $c($$bases, **$$kws):` or `f($$args, **$$kws)` matches any number of keyword arguments of a class
   or a call, named (`metaclass=M`) or unpacked (`**options`), and captures each one as an AST node.
-- A single keyword argument written with placeholders, such as `$kw=$v`, matches exactly one keyword argument.
+- A single keyword argument written with placeholders, such as `$kw=$v`, matches exactly one named keyword argument,
+  not an unpacked one such as `**options`.
+
+## Scenario: Placeholders for imported names
+
+- `$$names` in `import $$names` or `from $module import $$names` matches any number of imported names, with or
+  without `as`, and captures each one as an AST node: `numpy as np`, or `b` and `c as d`.
+- An alias written in the pattern, as in `import $m as np`, matches only that alias.
 
 ## Scenario: Placeholders for the parameters of a function
 
