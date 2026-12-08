@@ -53,9 +53,12 @@ Three cases
 
 - `[$$tps]` in `def $f[$$tps]($$args) -> $r:` or `class $c[$$tps]($$bases):` matches any number of type parameters
   (`TypeVar`, `ParamSpec` and `TypeVarTuple`).
-- `[$t]` matches exactly one type parameter.
-- Each captured type parameter is an AST node.
+- `[$t]` matches one `TypeVar` without a bound or a default, and captures its name as an AST node. `[$t: $b]`,
+  `[**$p]` and `[*$ts]` do the same for a `TypeVar` with a bound, a `ParamSpec` and a `TypeVarTuple`.
+- Each type parameter captured by `[$$tps]` is an AST node.
 - A type parameter written in the pattern, such as `[T]`, matches only that name.
+- A placeholder used in a type parameter and again elsewhere matches only the same name: `def $f[$t]($s: $t) -> $t:`
+  matches `def copy[T](self: T) -> T:`, not `def copy[T](self: U) -> T:`.
 
 ## Scenario: Placeholders for the name of a function or class
 
