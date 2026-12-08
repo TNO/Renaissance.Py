@@ -36,6 +36,15 @@ _PLACEHOLDER_PARSER_KINDS = frozenset(
 )
 
 
+def _is_annotated_parameter(node: object) -> bool:
+    """Return whether node wraps a parameter with an annotation, as in `$a: int`.
+
+    Its name is then a placeholder of its own, and the annotation is compared.
+    """
+    parameter = getattr(node, "node", None)
+    return isinstance(parameter, ast.arg) and parameter.annotation is not None
+
+
 def _placeholder_name(node: NodeProtocol) -> str:
     """Return the name a pattern node carries, without the `**` of an unpacked keyword argument such as `**$$kws`."""
     return node.name.removeprefix("**") if node.parser_kind == "keyword" else node.name
@@ -88,7 +97,7 @@ class PythonPattern:
         else:
             signature = _placeholder_name(node)
 
-        if node.parser_kind in _PLACEHOLDER_PARSER_KINDS:
+        if node.parser_kind in _PLACEHOLDER_PARSER_KINDS and not _is_annotated_parameter(node):
             if _MATCH_ALL_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ALL
             elif _MATCH_ONE_RE.prefixmatch(signature):
