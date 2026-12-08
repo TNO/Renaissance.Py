@@ -331,6 +331,43 @@ class Parent:
         assert_that(module.parser_kind, equal_to("ImportFromModule"))
         assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
 
+    @pytest.mark.parametrize(
+        ("code", "expected_signature", "expected_offset"),
+        [
+            pytest.param("def f[T](x):\n    pass\n", "[T]", 5, id="function"),
+            pytest.param("async def f[T](x):\n    pass\n", "[T]", 11, id="async_function"),
+            pytest.param("class C[T]:\n    pass\n", "[T]", 7, id="class"),
+            pytest.param("type A[T] = list[T]\n", "[T]", 6, id="type_alias"),
+            pytest.param("def f[T, U](x):\n    pass\n", "[T, U]", 5, id="two_parameters"),
+            pytest.param("def f[T: list[int]](x):\n    pass\n", "[T: list[int]]", 5, id="bound_with_brackets"),
+            pytest.param("def f[\n    T,\n](x):\n    pass\n", "[\n    T,\n]", 5, id="multi_line"),
+            pytest.param("@d[int]\ndef f[T](x):\n    pass\n", "[T]", 13, id="decorated"),
+            pytest.param("class C:\n    def f[T](self):\n        pass\n", "[T]", 18, id="method"),
+            pytest.param("x = 'é'\ndef f[T](x):\n    pass\n", "[T]", 14, id="non_ascii"),
+        ],
+    )
+    def test_type_parameters_have_the_position_of_their_brackets(self, code: str, expected_signature: str, expected_offset: int) -> None:
+        """Verify the list of type parameters of a definition spans its brackets, with their source text and byte offset."""
+        root = PythonRstNode.load_from_text(code)
+        type_parameters = next(node for node in traverse(root) if node.name == "type_params" and node.children)
+
+        assert_that(type_parameters.signature, equal_to(expected_signature))
+        assert_that(type_parameters.offset, equal_to(expected_offset))
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param("def f(x):\n    pass\n", id="function"),
+            pytest.param("class C:\n    pass\n", id="class"),
+        ],
+    )
+    def test_type_parameters_without_brackets_have_no_position(self, code: str) -> None:
+        """Verify the empty list of type parameters of a definition without brackets keeps offset and length 0."""
+        type_parameters = next(node for node in traverse(PythonRstNode.load_from_text(code)) if node.name == "type_params")
+
+        assert_that(type_parameters.offset, equal_to(0))
+        assert_that(type_parameters.length, equal_to(0))
+
     def test_node_without_translation_unit_has_no_references(self) -> None:
         """Verify a node built from an `ast` node alone has no references in either direction."""
         function = PythonRstNode(ast.parse("def f():\n    g()\n")).children[0]
