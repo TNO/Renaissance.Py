@@ -16,8 +16,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a time, for gaps `ruff` does not fully or
 safely cover. This page covers `TypeParameterCheck` and `PrivateTypeParameterCheck`, the recipes behind
-[Type parameter modernization](../../user/features/type-parameter-modernization.md), and `TypeCheckingToLazy`, the
-recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md). The feature
+[Type parameter modernization](../../user/features/type-parameter-modernization.md), `TypeCheckingToLazy`, the
+recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), and `SelfType`,
+the recipe behind [Self type](../../user/features/self-type.md). The feature
 pages describe what they change and refuse; this page says where it is decided.
 
 ## Location
@@ -33,6 +34,8 @@ pages describe what they change and refuse; this page says where it is decided.
   underscore from the type parameters of functions and classes and from every use they bind.
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`, which replaces module-level
   `if TYPE_CHECKING:` import blocks by lazy imports.
+- `src/renaissance/recipes/self_type.py`: `SelfType`, which replaces a `TypeVar` that annotates `self` or `cls` by
+  `Self`.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
@@ -86,6 +89,8 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
   statements in those blocks. It is run with `cli.py refactor`.
+
+- `SelfType.run()` rewrites every eligible method and commits. It is run with `cli.py refactor`.
 
 ## Internal structure
 
@@ -194,10 +199,24 @@ from the `builtins` module and from a `symtable` of the module's statements befo
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
 
+### Self type
+
+`SelfType` uses the RST backend. `METHODS` holds the patterns of a method, a class method and `__new__` whose first
+parameter's annotation `$t` is also the return type. `[$$type_parameters]` matches zero or more type parameters, so one
+pattern covers both syntaxes. A pattern without decorators does not match a decorated function, so a static method and
+a method with another decorator are not matched. `TYPE_VARIABLES` matches the module-level declarations.
+`_can_be_self` checks the bases of the class with `class_base_arguments`, and the type parameter or declaration and the
+uses of the name with `ast`. `_self_name` decides how `Self` is written: it matches `FROM_IMPORT` at module level and
+inside `TYPE_CHECKING_BLOCKS`, which it shares with `TypeCheckingToLazy`, and refuses the module when another statement
+binds `Self`. `_import_target` picks the statement to put a missing import of `Self` before. `_convert` replaces the
+first parameter by its name, the `type_params` node with its brackets by the remaining type parameters, and each use
+of the name in the rest of the signature by `Self`.
+
 ## Related features
 
 - [Type parameter modernization](../../user/features/type-parameter-modernization.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
+- [Self type](../../user/features/self-type.md)
 
 ## Related concepts
 
@@ -207,8 +226,9 @@ stays, and with `_make_lazy` as the transform of `$$includes`.
 
 ## Validated by test modules
 
-See *Verified by test modules* in [Type parameter modernization](../../user/features/type-parameter-modernization.md)
-and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md).
+See *Verified by test modules* in [Type parameter modernization](../../user/features/type-parameter-modernization.md),
+[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md) and
+[Self type](../../user/features/self-type.md).
 
 ## Extension points
 
