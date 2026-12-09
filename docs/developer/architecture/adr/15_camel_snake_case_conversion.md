@@ -122,3 +122,4 @@ Revision history:
   review thread.
 - 2026-10-29: `TautToPythonUnittest` and `SimplifyRenaissance` removed (issue #299); the names above
   record PR #147.
+- 2026-12-07: `UnitToPytest` removed (issue #352); the names above record PR #147.
