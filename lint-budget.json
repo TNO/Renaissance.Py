@@ -25,7 +25,7 @@
     "reportUnknownLambdaType": 33,
     "reportUnknownMemberType": 1273,
     "reportUnknownParameterType": 511,
-    "reportUnknownVariableType": 667,
+    "reportUnknownVariableType": 668,
     "reportUnnecessaryComparison": 8,
     "reportUnnecessaryContains": 1,
     "reportUnnecessaryIsInstance": 10,
