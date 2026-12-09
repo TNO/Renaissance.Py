@@ -23,7 +23,7 @@
     "reportSelfClsParameterName": 6,
     "reportUnknownArgumentType": 820,
     "reportUnknownLambdaType": 33,
-    "reportUnknownMemberType": 1272,
+    "reportUnknownMemberType": 1273,
     "reportUnknownParameterType": 511,
     "reportUnknownVariableType": 667,
     "reportUnnecessaryComparison": 8,
