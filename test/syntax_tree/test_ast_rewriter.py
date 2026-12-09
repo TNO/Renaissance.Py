@@ -20,6 +20,7 @@ from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree import ASTFactory, ASTRewriter, PatternMatch
 from renaissance.syntax_tree.ast_rewriter import Rewritable, _RewriteAction, _RewriteActions
 from renaissance.syntax_tree.match_finder import find_all, match_pattern
+from renaissance.utils.ast_utils import traverse
 from utils_for_tests import compress, debug_print
 
 ATTRIBUTE = "x.y\n"
@@ -1068,6 +1069,21 @@ class TestComposeReplacement:
         rewriter = ASTRewriter(root)
         for match in match_pattern([root], pattern):
             rewriter.replace(replacement, match, include_whitespace=False, include_comments=False)
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "replacement", "expected"),
+        [
+            pytest.param("def f[T](x: T) -> T:\n    return x\n", "", "def f(x: T) -> T:\n    return x\n", id="remove"),
+            pytest.param("class C[T, U]:\n    pass\n", "[U]", "class C[U]:\n    pass\n", id="replace"),
+        ],
+    )
+    def test_python_type_parameters_replaced_as_one_node(self, source: str, replacement: str, expected: str) -> None:
+        """Verify the type parameters of a definition, brackets included, are replaced as one node."""
+        root = PythonRstNode.load_from_text(source, "test.py")
+        type_parameters = next(node for node in traverse(root) if node.name == "type_params" and node.children)
+        rewriter = ASTRewriter(root)
+        rewriter.replace(replacement, [type_parameters], include_whitespace=False, include_comments=False)
         assert_that(rewriter.apply_to_string(), equal_to(expected))
 
     @pytest.mark.parametrize(
