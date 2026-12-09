@@ -485,9 +485,17 @@ class _RewriteActions:
     ) -> str:
         all_placeholders = {p: n for m in matches for p, n in m.expansions.items()}
         for placeholder, nodes in all_placeholders.items():
+            if placeholder not in replacement:
+                continue
             quoted_placeholder = re.escape(placeholder)
-            raw_signature = self.__get_texts(nodes, transforms.get(placeholder))
-            # replacement = replacement.replace(placeholder, raw_signature)
+            transform = transforms.get(placeholder)
+            # TODO(FrancescoPezzella): a placeholder in a name is bound to the name as text, e.g. `$f` in `def $f`.
+            #  https://github.com/TNO/Renaissance.Py/issues/387
+            match nodes:
+                case [str() as name]:
+                    raw_signature = transform(name) if transform else name
+                case _:
+                    raw_signature = self.__get_texts(nodes, transform)
             while placeholder in replacement:
                 pattern = re.compile(r"( *)" + quoted_placeholder)
                 matcher = pattern.search(replacement)
