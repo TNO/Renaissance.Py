@@ -154,7 +154,11 @@ def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> l
 
 
 def _advance_match_all(
-    variant: Variant, cmp: Sequence[NodeProtocol], src: Sequence[NodeProtocol], i: int, new_variants: list[Variant],
+    variant: Variant,
+    cmp: Sequence[NodeProtocol],
+    src: Sequence[NodeProtocol],
+    i: int,
+    new_variants: list[Variant],
 ) -> None:
     """Advance variant.index past consecutive MATCH_ALL pattern nodes, forking new_variants as needed."""
     while pattern_kind(cmp[variant.index]) is PatternKind.MATCH_ALL:
@@ -299,6 +303,8 @@ def find_in_list(src: Sequence[NodeProtocol], cmp: Sequence[NodeProtocol], exp=N
 
 def is_match(src: NodeProtocol, cmp: NodeProtocol, expansions=None) -> bool:
     """AI: Return True if the single src node matches the single cmp pattern node."""
+    if expansions is None:
+        expansions = {}
     return variant_in_match_stmt(src, cmp, expansions) != []
 
 
