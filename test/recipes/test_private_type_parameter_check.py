@@ -1,0 +1,377 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Tests for the PrivateTypeParameterCheck recipe.
+
+Pyright, set to Python 3.12, compares the code before and after the recipe.
+"""
+
+import json
+import runpy
+import textwrap
+import typing
+from typing import NamedTuple
+lazy from pathlib import Path
+
+import pyright
+import pytest
+from hamcrest import assert_that, equal_to, not_, same_instance
+
+from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
+
+PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
+
+CAPTURED_OUTER_NAME = """\
+T = 1
+
+def f[_T](x: _T) -> _T:
+    return T
+"""
+OUTER_NAME_IN_A_DEFAULT = """\
+_T = 1
+
+def f[_T](x: _T, y=_T) -> _T: ...
+"""
+OUTER_NAME_IN_A_DECORATOR = """\
+_T = 1
+
+@decorator(_T)
+def f[_T](x: _T) -> _T: ...
+"""
+
+
+class _Diagnostic(NamedTuple):
+    """One pyright finding, without the file it was found in."""
+
+    line: int
+    severity: str
+    message: str
+
+
+def _type_check(source: str, directory: Path) -> list[_Diagnostic]:
+    """Return every diagnostic pyright reports for source."""
+    (directory / "pyrightconfig.json").write_text(PYRIGHT_CONFIG)
+    (directory / "module.py").write_text(source)
+    result = pyright.run("--outputjson", "module.py", capture_output=True, text=True, cwd=directory)
+    output = str(result.stdout)
+    report = json.loads(output[output.index("{") :])
+    return [_Diagnostic(item["range"]["start"]["line"] + 1, item["severity"], item["message"]) for item in report["generalDiagnostics"]]
+
+
+def _run_recipe(source: str, directory: Path) -> str:
+    """Run PrivateTypeParameterCheck in memory on source, written to a file in directory, and return the resulting code."""
+    file = directory / "x.py"
+    file.write_text(source)
+    recipe = PrivateTypeParameterCheck(file)
+    recipe.in_memory = True
+    recipe.run()
+    return recipe.apply_to_string()
+
+
+class TestPrivateTypeParameterCheck:
+    """Tests for PrivateTypeParameterCheck.run."""
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(
+                """\
+                def f[_T](x: _T) -> _T:
+                    z: _T = x
+                    return z
+                """,
+                """\
+                def f[T](x: T) -> T:
+                    z: T = x
+                    return z
+                """,
+                id="signature_and_body",
+            ),
+            pytest.param(
+                """\
+                def f[_T, _S](x: _T, y: _S) -> _T:
+                    return x
+                """,
+                """\
+                def f[T, S](x: T, y: S) -> T:
+                    return x
+                """,
+                id="several_parameters",
+            ),
+            pytest.param(
+                """\
+                def f[__T](x: __T) -> __T: ...
+                """,
+                """\
+                def f[T](x: T) -> T: ...
+                """,
+                id="several_leading_underscores",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: _T) -> _T:
+                    def g() -> _T:
+                        return x
+                    return g()
+                """,
+                """\
+                def f[T](x: T) -> T:
+                    def g() -> T:
+                        return x
+                    return g()
+                """,
+                id="closure",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: "list[_T]") -> _T: ...
+                """,
+                """\
+                def f[T](x: "list[T]") -> T: ...
+                """,
+                id="string_annotation",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: 'dict[é, _T]') -> _T: ...
+                """,
+                """\
+                def f[T](x: 'dict[é, T]') -> T: ...
+                """,
+                id="non_ascii_in_string_annotation",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: "mod._T | _T") -> _T: ...
+                """,
+                """\
+                def f[T](x: "mod._T | T") -> T: ...
+                """,
+                id="attribute_with_the_same_name_in_string",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: "Annotated[_T, Field(_T=1)]") -> _T: ...
+                """,
+                """\
+                def f[T](x: "Annotated[T, Field(_T=1)]") -> T: ...
+                """,
+                id="keyword_argument_with_the_same_name_in_string",
+            ),
+            pytest.param(
+                """\
+                class Box[_T]:
+                    def get(self) -> _T: ...
+                """,
+                """\
+                class Box[T]:
+                    def get(self) -> T: ...
+                """,
+                id="class_and_method",
+            ),
+            pytest.param(
+                """\
+                class Box[_T]:
+                    def put[_U](self, key: _U, value: _T) -> _U: ...
+                """,
+                """\
+                class Box[T]:
+                    def put[U](self, key: U, value: T) -> U: ...
+                """,
+                id="generic_method_in_generic_class",
+            ),
+            pytest.param(
+                """\
+                class Box[_T]:
+                    def put[_U](self, pair: "dict[_T, _U]") -> None: ...
+                """,
+                """\
+                class Box[T]:
+                    def put[U](self, pair: "dict[T, U]") -> None: ...
+                """,
+                id="string_with_the_type_parameters_of_two_definitions",
+            ),
+            pytest.param(
+                """\
+                @decorator
+                def f[_T](x: _T):
+                    return x
+                """,
+                """\
+                @decorator
+                def f[T](x: T):
+                    return x
+                """,
+                id="decorated_without_return_annotation",
+            ),
+            pytest.param(
+                """\
+                def f[**_P, *_Ts](c: Callable[_P, int], *args: *_Ts) -> int: ...
+                """,
+                """\
+                def f[**P, *Ts](c: Callable[P, int], *args: *Ts) -> int: ...
+                """,
+                id="param_spec_and_type_var_tuple",
+            ),
+            pytest.param(
+                """\
+                def f[_T: int = bool](x: _T) -> _T: ...
+                """,
+                """\
+                def f[T: int = bool](x: T) -> T: ...
+                """,
+                id="bound_and_default",
+            ),
+            pytest.param(
+                """\
+                def f[_T, _U: list[_T]](x: _U) -> _T: ...
+                """,
+                """\
+                def f[T, U: list[T]](x: U) -> T: ...
+                """,
+                id="bound_with_another_type_parameter",
+            ),
+            pytest.param(
+                """\
+                def f[_T, _U = list[_T]](x: _U) -> _T: ...
+                """,
+                """\
+                def f[T, U = list[T]](x: U) -> T: ...
+                """,
+                id="default_with_another_type_parameter",
+            ),
+            pytest.param(
+                """\
+                class Box[_T]:
+                    async def put[_U](self, key: _U, value: _T = None, /, flag: bool = False, *rest: _U, tag: _U, **extra: _T) -> _U: ...
+                """,
+                """\
+                class Box[T]:
+                    async def put[U](self, key: U, value: T = None, /, flag: bool = False, *rest: U, tag: U, **extra: T) -> U: ...
+                """,
+                id="every_kind_of_parameter_in_an_async_method",
+            ),
+            pytest.param(
+                """\
+                class Box[_T](Base, metaclass=Meta, **options):
+                    a: _T
+                """,
+                """\
+                class Box[T](Base, metaclass=Meta, **options):
+                    a: T
+                """,
+                id="class_with_bases_and_keywords",
+            ),
+            pytest.param(
+                """\
+                class Box[_T](Base[_T]): ...
+                """,
+                """\
+                class Box[T](Base[T]): ...
+                """,
+                id="generic_base",
+            ),
+            pytest.param(
+                """\
+                from typing import TypeVar
+
+                _T = TypeVar("_T")
+
+                def f[_T](x: _T) -> _T:
+                    return x
+
+                def g(y: _T) -> _T:
+                    return y
+                """,
+                """\
+                from typing import TypeVar
+
+                _T = TypeVar("_T")
+
+                def f[T](x: T) -> T:
+                    return x
+
+                def g(y: _T) -> _T:
+                    return y
+                """,
+                id="module_level_typevar_with_the_same_name",
+            ),
+        ],
+    )
+    def test_renames_a_private_type_parameter_and_its_uses(self, tmp_path: Path, source: str, expected: str) -> None:
+        """The leading underscore is dropped from the type parameter and from every use it binds, and nothing else."""
+        assert_that(_run_recipe(textwrap.dedent(source), tmp_path), equal_to(textwrap.dedent(expected)))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("def f[T](x: T) -> T:\n    return x\n", id="public_name"),
+            pytest.param("def f[_](x: _) -> _: ...\n", id="no_name_without_the_underscore"),
+            pytest.param("def f[_class](x: _class) -> _class: ...\n", id="new_name_is_a_keyword"),
+            pytest.param("def f[_T, T](x: _T, y: T) -> _T:\n    return x\n", id="new_name_already_a_type_parameter"),
+            pytest.param(CAPTURED_OUTER_NAME, id="new_name_read_in_the_definition"),
+            pytest.param('def f[_T](x: "list[" "_T]") -> _T: ...\n', id="use_in_a_concatenated_string"),
+            pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', id="use_in_a_prefixed_string"),
+            pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', id="use_in_a_string_with_an_escape"),
+            pytest.param('def f[_T](x: """list[_T]""") -> _T: ...\n', id="use_in_a_triple_quoted_string"),
+            pytest.param(OUTER_NAME_IN_A_DEFAULT, id="old_name_read_in_a_parameter_default"),
+            pytest.param(OUTER_NAME_IN_A_DECORATOR, id="old_name_read_in_a_decorator"),
+        ],
+    )
+    def test_leaves_the_code_unchanged(self, tmp_path: Path, source: str) -> None:
+        """Nothing is renamed when the name is public, or when renaming is not safe.
+
+        That is when the new name is invalid, taken or would capture a name, or a use is in a string that is not a plain
+        one-line string.
+        """
+        assert_that(_run_recipe(source, tmp_path), equal_to(source))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("def f[_T](x: _T) -> _T:\n    return x\n\nf(1) + ''\n", id="function"),
+            pytest.param(
+                "class Box[_T]:\n    def __init__(self, item: '_T') -> None:\n        self.item = item\n\nBox(1).item + ''\n",
+                id="class_with_string_annotation",
+            ),
+        ],
+    )
+    def test_renamed_code_keeps_its_types(self, tmp_path: Path, source: str) -> None:
+        """Pyright reports the same errors for the code before and after the recipe."""
+        renamed = _run_recipe(source, tmp_path)
+
+        assert_that(renamed, not_(equal_to(source)))
+        assert_that(_type_check(renamed, tmp_path), equal_to(_type_check(source, tmp_path)))
+
+    def test_renaming_a_captured_name_would_change_its_types(self, tmp_path: Path) -> None:
+        """Renaming `_T` where `T` is read would make that read refer to the type parameter, which pyright reports."""
+        renamed_anyway = CAPTURED_OUTER_NAME.replace("_T", "T")
+
+        assert_that(_type_check(renamed_anyway, tmp_path), not_(equal_to(_type_check(CAPTURED_OUTER_NAME, tmp_path))))
+
+    def test_renamed_annotations_resolve_to_the_type_parameters(self, tmp_path: Path) -> None:
+        """The renamed module runs, and its annotations, a string one included, evaluate to the renamed type parameter."""
+        renamed = _run_recipe('def f[_T](x: _T, y: "list[_T]") -> _T:\n    return x\n', tmp_path)
+        (tmp_path / "module.py").write_text(renamed)
+        function = runpy.run_path(str(tmp_path / "module.py"))["f"]
+        (type_parameter,) = function.__type_params__
+
+        hints = typing.get_type_hints(function)
+
+        assert_that(type_parameter.__name__, equal_to("T"))
+        assert_that(hints["x"], same_instance(type_parameter))
+        assert_that(hints["y"], equal_to(list[type_parameter]))
+
+    def test_renaming_a_captured_name_would_change_what_it_returns(self, tmp_path: Path) -> None:
+        """Renaming `_T` where `T` is read would make the function return its type parameter instead of the outer `T`."""
+        (tmp_path / "before.py").write_text(CAPTURED_OUTER_NAME)
+        (tmp_path / "after.py").write_text(CAPTURED_OUTER_NAME.replace("_T", "T"))
+
+        before = runpy.run_path(str(tmp_path / "before.py"))["f"](0)
+        after = runpy.run_path(str(tmp_path / "after.py"))["f"](0)
+
+        assert_that(before, equal_to(1))
+        assert_that(after, not_(equal_to(before)))
