@@ -46,9 +46,8 @@ The tool runs four phases on each file:
    methods of a class generic over `T` (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
 3. **Remove.** A module-level declaration that nothing uses any more is deleted, including one left behind by `ruff`'s
    `UP046` or `UP047`.
-4. **Drop the underscore.** `def f[_T](x: _T)` becomes `def f[T](x: T)`. `ruff`'s `UP049` does this too, but
-   together with `UP047` it can leave the uses as `_T`
-   ([astral-sh/ruff#21004](https://github.com/astral-sh/ruff/issues/21004)).
+4. **Drop the underscore.** `def f[_T](x: _T)` becomes `def f[T](x: T)`, see
+   [Private type parameters](private-type-parameters.md).
 
 Files are processed origins first, and again while the names other files import from them change. A declaration left
 unused by localization is therefore removed in the same run.
@@ -338,7 +337,6 @@ The type parameter keeps its leading underscore.
 - `test/recipes/test_type_parameter_declarations.py`
 - `test/recipes/test_type_parameter_localization.py`
 - `test/recipes/test_type_parameter_rules.py`
-- `test/recipes/test_private_type_parameter_check.py`
 - `test/recipes/test_step_runner.py`
 - `test/recipes/test_python_refactoring.py`
 - `test/utils/test_cst_utils.py`
@@ -350,7 +348,7 @@ The type parameter keeps its leading underscore.
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`, `private_type_parameter_check.py`, `step_runner.py` and
+  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and
   `python_refactoring.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`
 - `src/rejuvenation/migration_type_recipes.py` (the CLI)

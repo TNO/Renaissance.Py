@@ -1,0 +1,141 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Recipe that drops the leading underscore from the names of PEP 695 type parameters."""
+
+import ast
+import keyword
+lazy from collections.abc import Sequence
+
+from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.syntax_tree.match_finder import match_pattern
+lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
+
+# Python's `ast` keeps each kind of parameter in its own list, so every list gets a placeholder: positional-only, with
+# and without default, `*args`, keyword-only, with and without default, and `**kwargs`.
+_PARAMETERS = "$$positional_only, /, $$params=$$defaults, *$$varargs, $$keyword_only=$$keyword_defaults, **$$kwargs"
+DECLARATIONS = (
+    f"@$$decorators\ndef $f[$$tps]({_PARAMETERS}) -> $r:\n    $$body",
+    f"@$$decorators\ndef $f[$$tps]({_PARAMETERS}):\n    $$body",
+    "@$$decorators\nclass $c[$$tps]($$bases, **$$kws):\n    $$body",
+)
+QUOTES = frozenset({'"', "'"})
+
+type _Rename = tuple[PythonRstNode, str, str]
+
+
+def _string_expression(string: PythonRstNode) -> ast.Expression | None:
+    """Return the expression a plain one-line string literal holds, or None for any other node or no expression.
+
+    A plain literal has no prefix, no escape and no implicit concatenation: its source is its value between quotes.
+    """
+    source = string.signature
+    value = string.node.value if isinstance(string.node, ast.Constant) else None
+    if not isinstance(value, str) or source[0] not in QUOTES or source[1:-1] != value or "\n" in value:
+        return None
+    try:
+        return ast.parse(value, mode="eval")
+    except SyntaxError:
+        return None
+
+
+def _names_read(node: ast.AST) -> set[str]:
+    """Return the names node reads, including those inside a string that holds an expression, such as an annotation."""
+    names: set[str] = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name):
+            names.add(child.id)
+        elif isinstance(child, ast.Constant) and isinstance(child.value, str):
+            try:
+                expression = ast.parse(child.value, mode="eval")
+            except SyntaxError:
+                continue
+            names |= {name.id for name in ast.walk(expression) if isinstance(name, ast.Name)}
+    return names
+
+
+def _names_read_outside_the_type_parameters(definition: ast.AST) -> set[str]:
+    """Return the names read by the decorators and parameter defaults of definition.
+
+    Python evaluates these outside the scope of definition's type parameters.
+    """
+    expressions: list[ast.expr | None] = []
+    if isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        expressions.extend(definition.decorator_list)
+    if isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        expressions.extend([*definition.args.defaults, *definition.args.kw_defaults])
+    return {name for expression in expressions if expression is not None for name in _names_read(expression)}
+
+
+def _renamed_string(string: PythonRstNode, renames: dict[str, str]) -> str:
+    """Return the source of string, a plain one-line string literal, with the names in renames renamed inside it."""
+    source = string.signature
+    expression = _string_expression(string)
+    if expression is None:
+        message = f"{source} is not a plain string literal that holds an expression"
+        raise ValueError(message)
+    names = [name for name in ast.walk(expression) if isinstance(name, ast.Name) and name.id in renames]
+    # Column offsets count UTF-8 bytes; renaming the last name first keeps the offsets of the others valid.
+    value = source[1:-1].encode()
+    for name in sorted(names, key=lambda name: name.col_offset, reverse=True):
+        start = name.col_offset
+        end = start + len(name.id.encode())
+        value = value[:start] + renames[name.id].encode() + value[end:]
+    quote = source[0]
+    return f"{quote}{value.decode()}{quote}"
+
+
+def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]) -> list[_Rename] | None:
+    """Return each name or string to change, with the old and new name, to rename the private type_parameters of definition.
+
+    Return None if they cannot all be renamed safely: a new name is not a valid identifier, would appear twice in the
+    brackets or is already read in definition, an old name is read by a decorator or parameter default, or a use is
+    neither a name nor a plain one-line string literal.
+    """
+    declared = [type_parameter.children[0] for type_parameter in type_parameters]
+    new_names = {name.name: name.name.lstrip("_") for name in declared if name.name.startswith("_")}
+    if not new_names:
+        return []
+    final_names = [new_names.get(name.name, name.name) for name in declared]
+    if (
+        not all(new.isidentifier() and not keyword.iskeyword(new) for new in new_names.values())
+        or len(set(final_names)) != len(final_names)
+        or set(new_names.values()) & _names_read(definition.node)
+        or set(new_names) & _names_read_outside_the_type_parameters(definition.node)
+    ):
+        return None
+    renames: list[_Rename] = []
+    for name in declared:
+        if name.name not in new_names:
+            continue
+        uses = [reference.node for reference in name.referenced_by]
+        if not all(use.parser_kind == "Name" or _string_expression(use) is not None for use in uses):
+            return None
+        renames.extend((node, name.name, new_names[name.name]) for node in [name, *uses])
+    return renames
+
+
+class PrivateTypeParameterCheck(PythonRefactoring):
+    """Rename PEP 695 type parameters such as `_T` to `T`, together with every use they bind.
+
+    Patterns find the type parameters of every `def`, `async def` and `class`, nested ones included; `referenced_by`
+    gives their uses, so a module-level `_T` of the same name is left alone. A name inside a string annotation is renamed
+    inside the string. The private type parameters of a definition all stay unchanged when one of them cannot be renamed
+    safely.
+    """
+
+    def run(self) -> None:
+        """Rename the private type parameters of every definition where that is safe, then commit the result."""
+        # A string can hold the type parameters of several definitions, so its renames are collected first, by offset.
+        renames_at: dict[int, tuple[PythonRstNode, dict[str, str]]] = {}
+        for text in DECLARATIONS:
+            for match in match_pattern(self.body, self.pattern_factory.create_statements(text), within_matches=True):
+                for node, old, new in _renames(match.nodes[0], match.expansions["$$tps"]) or []:
+                    renames_at.setdefault(node.offset, (node, {}))[1][old] = new
+        for node, renames in renames_at.values():
+            text = renames[node.name] if node.parser_kind == "Name" else _renamed_string(node, renames)
+            self.replace(text, [node], include_whitespace=False, include_comments=False)
+        self.commit()
