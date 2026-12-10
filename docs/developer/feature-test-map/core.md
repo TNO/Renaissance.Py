@@ -47,7 +47,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 - **Feature:** [Type parameter modernization](../../user/features/type-parameter-modernization.md)
 - **Concepts:** [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md),
+  [Import resolution module](../../developer/modules/import-resolution.md)
 - **Test file(s):**
     - `test/recipes/test_type_parameter_check.py`
     - `test/recipes/test_type_parameter_check_convert.py`

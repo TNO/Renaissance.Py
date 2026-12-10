@@ -206,6 +206,7 @@ nav:
           - Matching modules: developer/modules/matching.md
           - Filter modules: developer/modules/filter.md
           - Analysis modules: developer/modules/analysis.md
+          - Import resolution module: developer/modules/import-resolution.md
           - Transformation modules: developer/modules/transformation.md
           - Observability modules: developer/modules/observability.md
           - Strategy modules: developer/modules/strategy.md
