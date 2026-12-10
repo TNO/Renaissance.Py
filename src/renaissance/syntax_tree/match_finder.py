@@ -6,8 +6,8 @@
 
 """AI: Pattern matching engine that finds AST nodes matching a given pattern."""
 
-from typing import Any, Self
-lazy from collections.abc import Iterable, Sequence
+from typing import Any
+lazy from collections.abc import Iterable, Mapping, Sequence
 
 from renaissance.syntax_tree.node_protocol import NodeProtocol
 from renaissance.syntax_tree.pattern_kind import PatternKind
@@ -68,7 +68,7 @@ class Variant:
         self.greedy = None
         self.expansion_start = -1
 
-    def close_greedy(self, key, nodes, start, end) -> None:
+    def close_greedy(self, key: str, nodes: Sequence[NodeProtocol], start: int, end: int) -> None:
         """Store a completed greedy expansion and reset greedy state."""
         value = nodes[start:end]
         self.exp[key] = value
@@ -82,34 +82,34 @@ class Variant:
 class PatternMatch:
     """AI: Represent a successful match of a pattern against a sequence of AST nodes."""
 
-    def __init__(self, nodes, expansions, patterns) -> None:
+    def __init__(self, nodes: Sequence[NodeProtocol], expansions, patterns: Sequence[NodeProtocol]) -> None:
         """AI: Represent a successful match of a pattern against a sequence of AST nodes."""
-        self.nodes = nodes
+        self.nodes: Sequence[NodeProtocol] = nodes
         self.expansions = expansions
-        self.patterns = patterns
+        self.patterns: Sequence[NodeProtocol] = patterns
 
     def __str__(self) -> str:
         """AI: Return the newline-joined signatures of the matched nodes."""
         return "\n".join(node.signature for node in self.nodes)
 
     @property
-    def signature(self):
+    def signature(self) -> str:
         """AI: Return the newline-joined signatures of the matched nodes."""
         return str(self)
 
-    def __getitem__(self, key) -> str:
+    def __getitem__(self, key: str) -> str:
         """AI: Return the newline-joined expansion text for the given placeholder key."""
         return "\n".join(node.signature if isinstance(node, NodeProtocol) else node for node in self.expansions[key])
 
-    def match_referenced_by(self, patterns: Sequence[list], recursive: bool = True) -> Sequence[Self]:
+    def match_referenced_by(self, patterns: Iterable[Sequence[NodeProtocol]], recursive: bool = True) -> Sequence[PatternMatch]:
         """AI: Return matches of patterns against the nodes that reference this match's nodes."""
         return self._match_relations("referenced_by", patterns, recursive)
 
-    def match_references(self, patterns: Iterable[list], recursive: bool = True) -> Sequence[Self]:
+    def match_references(self, patterns: Iterable[Sequence[NodeProtocol]], recursive: bool = True) -> Sequence[PatternMatch]:
         """AI: Return matches of patterns against the nodes that this match's nodes reference."""
         return self._match_relations("references", patterns, recursive)
 
-    def _match_relations(self, attr: str, patterns, recursive: bool) -> list:
+    def _match_relations(self, attr: str, patterns: Iterable[Sequence[NodeProtocol]], recursive: bool) -> list[PatternMatch]:
         return [
             m
             for node in self.nodes
@@ -118,16 +118,16 @@ class PatternMatch:
             for m in MatchFinder.match_pattern([ref.node], pattern, recursive)
         ]
 
-    def offset_of(self, key):
+    def offset_of(self, key: str) -> int:
         """AI: Return the source offset of the first node bound to the given expansion key."""
         return self.expansions[key][0].offset
 
-    def length_of(self, key):
+    def length_of(self, key: str) -> int:
         """AI: Return the total source span length covered by the nodes bound to the given expansion key."""
         return self.expansions[key][-1].offset + self.expansions[key][-1].length - self.expansions[key][0].offset
 
 
-def _resolve_match_one(name: str, src: NodeProtocol, expansions: dict):
+def _resolve_match_one(name: str, src: NodeProtocol, expansions: dict) -> bool:
     """Handle a MATCH_ONE pattern node: bind or verify the named expansion. Returns True if matched."""
     if name in expansions:
         return src == expansions[name][0]
@@ -135,12 +135,12 @@ def _resolve_match_one(name: str, src: NodeProtocol, expansions: dict):
     return True
 
 
-def is_match_tree(src: Sequence | None, cmp: Sequence | None, expansions=None):
+def is_match_tree(src: Sequence | None, cmp: Sequence | None, expansions=None) -> bool:
     """AI: Return True if the entire src sequence matches the cmp pattern sequence."""
     return find_in_list(src, cmp, expansions, 0) == len(src) - 1
 
 
-def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> list:
+def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> list[Variant]:
     """AI: Return the list of matching Variants of a single src node against a single cmp pattern node."""
     if pattern_kind(cmp) is PatternKind.MATCH_ONE and cmp.name:
         matched = _resolve_match_one(cmp.name, src, expansions)
@@ -153,7 +153,9 @@ def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> l
     return []
 
 
-def _advance_match_all(variant: Variant, cmp: Sequence, src: Sequence, i: int, new_variants: list) -> None:
+def _advance_match_all(
+    variant: Variant, cmp: Sequence[NodeProtocol], src: Sequence[NodeProtocol], i: int, new_variants: list[Variant],
+) -> None:
     """Advance variant.index past consecutive MATCH_ALL pattern nodes, forking new_variants as needed."""
     while pattern_kind(cmp[variant.index]) is PatternKind.MATCH_ALL:
         current_name = cmp[variant.index].name
@@ -175,7 +177,14 @@ def _advance_match_all(variant: Variant, cmp: Sequence, src: Sequence, i: int, n
             break
 
 
-def _apply_child_match(variant: Variant, child_variants: list, cmp: Sequence, src: Sequence, i: int, new_variants: list) -> None:
+def _apply_child_match(
+    variant: Variant,
+    child_variants: list[Variant],
+    cmp: Sequence[NodeProtocol],
+    src: Sequence[NodeProtocol],
+    i: int,
+    new_variants: list[Variant],
+) -> None:
     """Apply a successful child match, forking if there are multiple child variants."""
     greedy_open = variant.greedy is not None and variant.expansion_start != -1 and variant.greedy not in variant.exp
     if greedy_open:
@@ -194,7 +203,7 @@ def _apply_child_match(variant: Variant, child_variants: list, cmp: Sequence, sr
             variant.end_index = len(src) - 1
 
 
-def _advance_greedy(variant: Variant, cmp: Sequence, src: Sequence, i: int) -> None:
+def _advance_greedy(variant: Variant, cmp: Sequence[NodeProtocol], src: Sequence[NodeProtocol], i: int) -> None:
     """Accumulate or verify greedy expansion for the current source node."""
     exp_for_key = variant.exp.get(cmp[variant.index].name)
     exp_index = i - variant.expansion_start
@@ -218,7 +227,7 @@ def _advance_greedy(variant: Variant, cmp: Sequence, src: Sequence, i: int) -> N
         variant.index += 1
 
 
-def find_variants(src: Sequence, cmp: Sequence, expansion=None, start: int = 0, parent=None):
+def find_variants(src: Sequence[NodeProtocol], cmp: Sequence[NodeProtocol] | None, expansion=None, start: int = 0) -> list[Variant]:
     """AI: Compute all candidate Variant matches of the cmp pattern sequence against the src node sequence."""
     if expansion is None:
         expansion = {}
@@ -227,7 +236,7 @@ def find_variants(src: Sequence, cmp: Sequence, expansion=None, start: int = 0, 
     i = start
     variants = [Variant(0, expansion, None, -1)]
     while i < len(src):
-        next_variants = []
+        next_variants: list[Variant] = []
         for variant in variants:
             if variant.end_index is not INCOMPLETE_MATCH:
                 next_variants.append(variant)
@@ -254,7 +263,7 @@ def find_variants(src: Sequence, cmp: Sequence, expansion=None, start: int = 0, 
         i += 1
 
     full_match = len(src) - 1
-    valid_variants = []
+    valid_variants: list[Variant] = []
     for variant in variants:
         if variant.end_index == MIS_MATCH or variant.index < len(cmp) - 1:
             continue
@@ -275,7 +284,7 @@ def find_variants(src: Sequence, cmp: Sequence, expansion=None, start: int = 0, 
     return valid_variants
 
 
-def find_in_list(src: Sequence, cmp: Sequence, exp=None, start: int = 0) -> int:
+def find_in_list(src: Sequence[NodeProtocol], cmp: Sequence[NodeProtocol], exp=None, start: int = 0) -> int:
     """AI: Return the end index of the first full match of cmp within src starting at start, or MIS_MATCH if none."""
     if exp is None:
         exp = {}
@@ -293,7 +302,7 @@ def is_match(src: NodeProtocol, cmp: NodeProtocol, expansions=None) -> bool:
     return variant_in_match_stmt(src, cmp, expansions) != []
 
 
-def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
+def is_match_dict(src: Mapping[str, Any], cmp: Mapping[str, Any], expansions: dict | None = None) -> bool:
     """Return whether every cmp property matches the src property of the same name.
 
     A placeholder property in cmp binds the src value in expansions, or must equal the value it is already bound to.
@@ -302,7 +311,7 @@ def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
     if expansions is None:
         expansions = {}
 
-    def match_property(n):
+    def match_property(n: str) -> bool:
         c = cmp.get(n)
         s = src.get(n)
         # TODO(FrancescoPezzella): a placeholder matched through a property is captured as text, not as a node.
@@ -318,13 +327,19 @@ def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
     return all(match_property(n) for n in (src.keys() | cmp.keys()) - IRRELEVANT_PROPS)
 
 
-def match_pattern(src_nodes, patterns, recursive=True, *, within_matches: bool = False) -> Sequence[PatternMatch]:
+def match_pattern(
+    src_nodes: Sequence[NodeProtocol],
+    patterns: Sequence[NodeProtocol],
+    recursive: bool = True,
+    *,
+    within_matches: bool = False,
+) -> Sequence[PatternMatch]:
     """Find all matches of patterns within src_nodes.
 
     With recursive, the children of a node that does not match are searched too. With within_matches, the children of
     the matched nodes are searched as well, and each match found there follows the match that contains it.
     """
-    found_statements = []
+    found_statements: list[PatternMatch] = []
     to_do = 0
     while to_do < len(src_nodes):
         found_expansions = {}
@@ -344,7 +359,12 @@ def match_pattern(src_nodes, patterns, recursive=True, *, within_matches: bool =
     return found_statements
 
 
-def find_all(src_nodes, *patterns: Any, recursive: bool = True, within_matches: bool = False) -> Sequence[PatternMatch]:
+def find_all(
+    src_nodes: Sequence[NodeProtocol],
+    *patterns: Sequence[NodeProtocol],
+    recursive: bool = True,
+    within_matches: bool = False,
+) -> Sequence[PatternMatch]:
     """Find all matches of any of the given patterns within src_nodes."""
     return [m for pattern in patterns for m in match_pattern(src_nodes, pattern, recursive, within_matches=within_matches)]
 
