@@ -26,10 +26,10 @@ from renaissance.utils.ast_utils import (
     match_props,
     next_sibling,
     preceding_sibling,
-    traverse,
 )
+lazy from renaissance.integrations.python.ast.rst_references import RstScopes
+lazy from renaissance.syntax_tree.ast_node import ASTReference
 
-types = ["int", "float", "str", "list", "set", "tuple", "Mapping", "dict", "Optional"]
 IRRELEVANT_PROPS = {"comment"}
 IRRELEVANT_NODES = {"comment"}
 IMPLICIT = {"ImplicitNode"}
@@ -179,38 +179,20 @@ def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
     return ("names",) if isinstance(node, ast.ImportFrom) else node._fields
 
 
-class PythonRSTReference:
-    """AI: Represent a reference from one Python RST AST node to another by id."""
-
-    def __repr__(self) -> str:
-        """AI: Return a string identifying the referenced node id and reference kind."""
-        return f"{self.node_id}:{self.ref_kind}"
-
-    def __init__(self, node_id: str, ref_kind: str, properties: dict[str, Any]) -> None:
-        """AI: Represent a reference from one Python RST AST node to another by id."""
-        self.node_id = node_id
-        self.ref_kind = ref_kind
-        self.properties = properties
-
-
 class PythonRstTranslationUnit:
-    """AI: Parse Python source into a stdlib ast tree with lazily-built reference caches."""
+    """Python source parsed into a stdlib ast tree; its scopes are resolved on first use."""
 
     cache: ClassVar[dict[str, str]] = {}
 
     def __init__(self, content: str, file_name: str) -> None:
-        """AI: Parse Python source into a stdlib ast tree with lazily-built reference caches."""
+        """Parse content, the source of the file file_name, into a stdlib ast tree."""
         # TODO: see docs/developer/architecture/position-consistency.md - PEP 263 declares the encoding, not the host.
         self.content = content.encode(sys.getfilesystemencoding())
         self.atu = ast.parse(content, file_name)
         self.file_name = file_name
-        self.references_initialized = False
         PythonRstTranslationUnit.cache[file_name] = content
         self.lines: list[bytes] = self.content.splitlines()
-
-        self._references: dict[str, list[PythonRSTReference]] = {}
-        self._referenced_by: dict[str, list[PythonRSTReference]] = {}
-        self._nodes: dict[str, PythonRstNode] = {}
+        self.scopes: RstScopes | None = None
 
     def check_diagnostics(self, *, continue_with_warning: bool = True) -> None:
         """AI: Report ast type-ignore comments, raising an Exception unless continue_with_warning is True."""
@@ -222,123 +204,6 @@ class PythonRstTranslationUnit:
             print(msg)
         if msg and not continue_with_warning:
             raise Exception(f"Error parsing: {self.file_name} \n+ errors: {errors}")
-
-    def lazy_create_refers(self, node: PythonRstNode) -> None:
-        """AI: Build the translation unit's reference cache on first use, then no-op on subsequent calls."""
-        if self.references_initialized:
-            return
-        for n in traverse(node.root):
-            self.create_references(n)
-        self.references_initialized = True
-
-    def add(self, node: PythonRstNode) -> None:
-        """AI: Register node in the node-name lookup table, keyed by its parser-kind-specific name."""
-        match node.parser_kind:
-            case "Name":
-                if node.name not in self._nodes and node.name not in types:
-                    self._nodes[node.name] = node
-            case "FunctionDef":
-                if node.name not in self._nodes:
-                    self._nodes[node.name] = node
-            case "Call":
-                if node.name not in self._nodes:
-                    self._nodes[node.name] = node
-            case "ClassDef":
-                if node.name not in self._nodes:
-                    self._nodes[node.name] = node
-            case "arg":
-                if node.name != "self" and node.name not in self._nodes:
-                    self._nodes[node.name] = node
-
-    def create_references(self, ast_node: PythonRstNode) -> None:
-        """AI: Derive and record type, call, and inheritance references for ast_node based on its ast type."""
-        match type(ast_node.node):
-            case ast.arg:
-                # TODO: is excluding self here intentional..?
-                if ast_node.name != "self" and isinstance(ast_node.node, ast.arg) and isinstance(ast_node.node.annotation, ast.Name):
-                    node_id = ast_node.name
-                    ref_id = ast_node.node.annotation.id
-                    ref_kind = "TypeRef"
-                    self.add_reference(node_id, ref_id, ref_kind)
-            case ast.FunctionDef | ast.AsyncFunctionDef:
-                if isinstance(ast_node.node, (ast.FunctionDef, ast.AsyncFunctionDef)) and isinstance(ast_node.node.returns, ast.Name):
-                    node_id = ast_node.name
-                    ref_id = ast_node.node.returns.id
-                    ref_kind = "TypeRef"
-                    self.add_reference(node_id, ref_id, ref_kind)
-            case ast.Assign:
-                if isinstance(ast_node.node, ast.Assign):
-                    for n in ast_node.node.targets:
-                        if isinstance(n, ast.Name) and isinstance(ast_node.node.value, ast.Call):
-                            node_id = n.id
-                            func = ast_node.node.value.func
-                            ref_id = func.id if isinstance(func, ast.Name) else None
-                            if ref_id:
-                                ref_kind = "CallRef"
-                                self.add_reference(node_id, ref_id, ref_kind)
-            case ast.AnnAssign:
-                if isinstance(ast_node.node, ast.AnnAssign) and (
-                    ast_node.node.annotation
-                    and isinstance(ast_node.node.target, ast.Name)
-                    and isinstance(ast_node.node.annotation, ast.Name)
-                ):
-                    node_id = ast_node.node.target.id
-                    ref_id = ast_node.node.annotation.id
-                    ref_kind = "TypeRef"
-                    self.add_reference(node_id, ref_id, ref_kind)
-            case ast.ClassDef:
-                if isinstance(ast_node.node, ast.ClassDef):
-                    node = ast_node.node
-                    node_id = node.name
-                    if node.bases:
-                        ref_node = node.bases[0]
-                        if isinstance(ref_node, ast.Name):
-                            ref_id = ref_node.id
-                            ref_kind = "Inherit"
-                            self.add_reference(node_id, ref_id, ref_kind)
-                # add functions and attributes to class
-
-            case ast.Call:
-                if isinstance(ast_node.node, ast.Call):
-                    # obj.function. then obj refers to function
-                    if isinstance(ast_node.node.func, ast.Attribute):
-                        node_id = ast_node.name
-                        ref_id = ast_node.node.func.attr
-                        ref_kind = "FuncCall"
-                        self.add_reference(node_id, ref_id, ref_kind)
-                    # call function 'a' in function 'b', then 'b' refers to 'a'
-                    container = ast_node.get_container_parent()
-                    if container.parser_kind in {"FunctionDef", "AsyncFunctionDef"} and isinstance(ast_node.node.func, ast.Name):
-                        node_id = container.name
-                        ref_id = ast_node.node.func.id
-                        ref_kind = "FuncCall"
-                        self.add_reference(node_id, ref_id, ref_kind)
-
-    def add_reference(self, node_id: str, ref_id: str, ref_kind: str) -> None:
-        """AI: Record a reference from node_id to ref_id (and the corresponding referenced-by entry)."""
-        properties = {}
-        if node_id == ref_id:
-            return
-        reference = PythonRSTReference(ref_id, ref_kind, properties)
-        referenced_by = PythonRSTReference(node_id, ref_kind, properties)
-        if node_id in self._references:
-            self._references[node_id].append(reference)
-        else:
-            self._references[node_id] = [reference]
-        if ref_id in self._referenced_by:
-            self._referenced_by[ref_id].append(referenced_by)
-        else:
-            self._referenced_by[ref_id] = [referenced_by]
-
-    def get_referenced_by(self, node_id: str) -> list[PythonRSTReference]:
-        """AI: Return the references pointing to node_id, resolved to their referring nodes' names."""
-        refs = self._referenced_by.get(node_id, [])
-        return [PythonRSTReference(self._nodes[ref.node_id].name, ref.ref_kind, ref.properties) for ref in refs]
-
-    def get_references(self, node_id: str) -> list[PythonRSTReference]:
-        """AI: Return the references that node_id points to, resolved to their target nodes' names."""
-        refs = self._references.get(node_id, [])
-        return [PythonRSTReference(self._nodes[ref.node_id].name, ref.ref_kind, ref.properties) for ref in refs]
 
 
 class PythonRstNode:
@@ -366,7 +231,6 @@ class PythonRstNode:
         if translation_unit:
             self.filename = translation_unit.file_name
             self.derive_position(node, translation_unit, parent)
-            self.add_node()
         self._add_name_child()
         for name in _wrapped_fields(node):
             try:
@@ -629,39 +493,31 @@ class PythonRstNode:
         )
 
     @property
-    def referenced_by(self) -> Sequence[PythonRSTReference]:
-        """Return the references that point to this node, building the reference cache if needed.
+    def referenced_by(self) -> list[ASTReference[PythonRstNode]]:
+        """Return the uses of the name this Name node binds, ordered by offset.
 
-        A node without a translation unit has none.
+        A node that binds no name, or has no translation unit, has none.
         """
-        if self.translation_unit is None:
-            return []
-        self.translation_unit.lazy_create_refers(self)
-        return self.translation_unit.get_referenced_by(self.name)
+        scopes = self._scopes()
+        return scopes.referenced_by(self) if scopes else []
 
     @property
-    def references(self) -> list[PythonRSTReference]:
-        """Return the references that this node points to, building the reference cache if needed.
+    def references(self) -> list[ASTReference[PythonRstNode]]:
+        """Return the bindings that this node, a use of a name, resolves to.
 
-        A node without a translation unit has none.
+        A use in a string annotation is the whole string. A node that is no resolved use, or has no translation unit,
+        has none.
         """
+        scopes = self._scopes()
+        return scopes.references(self) if scopes else []
+
+    def _scopes(self) -> RstScopes | None:
+        """Return the scopes of this node's tree, resolving them on first use; None without a translation unit."""
         if self.translation_unit is None:
-            return []
-        self.translation_unit.lazy_create_refers(self)
-        return self.translation_unit.get_references(self.name)
-
-    def add_node(self) -> None:
-        """AI: Register this node in its translation unit's node-name lookup table."""
-        if self.translation_unit:
-            self.translation_unit.add(self)
-
-    def get_container_parent(self) -> PythonRstNode:
-        """AI: Return the nearest ancestor node that is a function, class, or module."""
-        if self.parent:
-            if self.parent.parser_kind in {"FunctionDef", "AsyncFunctionDef", "ClassDef", "Module"}:
-                return self.parent
-            return self.parent.get_container_parent()
-        return self
+            return None
+        if self.translation_unit.scopes is None:
+            self.translation_unit.scopes = RstScopes(self.root)
+        return self.translation_unit.scopes
 
     @property
     def text(self) -> str:
