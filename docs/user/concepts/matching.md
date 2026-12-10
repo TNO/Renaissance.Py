@@ -194,6 +194,8 @@ Repeated occurrences of the same placeholder act as a back-reference style const
 * nested `if` statements and `for` loops in code
 * nested parentheses such as `(a(b(c)))` in text-like structures
 
+For finding them with a pattern, see [Matches inside a match](../features/pattern-matching.md#scenario-matches-inside-a-match).
+
 ## 4. Multi-matches
 
 Patterns can admit more than one valid decomposition, for example:
