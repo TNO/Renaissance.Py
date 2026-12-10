@@ -1,6 +1,6 @@
 {
   "pyright": {
-    "reportArgumentType": 186,
+    "reportArgumentType": 187,
     "reportAssignmentType": 4,
     "reportAttributeAccessIssue": 204,
     "reportCallIssue": 23,
@@ -20,9 +20,9 @@
     "reportPrivateUsage": 60,
     "reportReturnType": 9,
     "reportSelfClsParameterName": 6,
-    "reportUnknownArgumentType": 758,
+    "reportUnknownArgumentType": 759,
     "reportUnknownLambdaType": 33,
-    "reportUnknownMemberType": 1201,
+    "reportUnknownMemberType": 1202,
     "reportUnknownParameterType": 466,
     "reportUnknownVariableType": 565,
     "reportUnnecessaryComparison": 7,
