@@ -344,9 +344,9 @@ def match_pattern(src_nodes, patterns, recursive=True, *, within_matches: bool =
     return found_statements
 
 
-def find_all(src_nodes, *patterns: Any, recursive: bool = True) -> Sequence[PatternMatch]:
-    """AI: Find all matches of any of the given patterns within src_nodes."""
-    return [m for pattern in patterns for m in match_pattern(src_nodes, pattern, recursive)]
+def find_all(src_nodes, *patterns: Any, recursive: bool = True, within_matches: bool = False) -> Sequence[PatternMatch]:
+    """Find all matches of any of the given patterns within src_nodes."""
+    return [m for pattern in patterns for m in match_pattern(src_nodes, pattern, recursive, within_matches=within_matches)]
 
 
 class MatchFinder:
@@ -357,18 +357,21 @@ class MatchFinder:
         src_nodes: Sequence[NodeProtocol],
         *patterns: Sequence[NodeProtocol],
         recursive: bool = True,
+        within_matches: bool = False,
     ) -> Sequence[PatternMatch]:
         """Find all pattern matches in the given source nodes."""
-        return find_all(src_nodes, *patterns, recursive=recursive)
+        return find_all(src_nodes, *patterns, recursive=recursive, within_matches=within_matches)
 
     @staticmethod
     def match_pattern(
         src_nodes: Sequence[NodeProtocol],
         patterns: Sequence[NodeProtocol],
         recursive: bool = True,
+        *,
+        within_matches: bool = False,
     ) -> Sequence[PatternMatch]:
         """Match source nodes against a list of pattern nodes, optionally recursing into children."""
-        return match_pattern(src_nodes, patterns, recursive)
+        return match_pattern(src_nodes, patterns, recursive, within_matches=within_matches)
 
 
 # We should find the highest possible match.
