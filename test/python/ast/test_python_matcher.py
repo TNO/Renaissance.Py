@@ -125,6 +125,19 @@ class TestPythonMatcher:
         assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
         assert_that(is_match(atu.children[0], simple, {}), equal_to(True))
 
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param("na=55", id="assignment"),
+            pytest.param("ba(55)", id="call"),
+        ],
+    )
+    def test_whole_statement_placeholder_matches_without_expansions(self, code: str) -> None:
+        """Verify is_match without expansions matches a statement against a pattern that is a single placeholder."""
+        atu = self.factory.create_from_text(code, "test.py")
+        pattern = self.pattern_factory.create_statement("$pa")
+        assert_that(is_match(atu.children[0], pattern), equal_to(True))
+
     def test_match_multiple_single_stmt(self) -> None:
         """AI: Verify a single-placeholder pattern matches all four statements in the module."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
