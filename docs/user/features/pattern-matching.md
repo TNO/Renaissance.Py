@@ -34,8 +34,8 @@ The system supports sequence-based, kind-based, and structural matching with pla
 
 ## Scenario: Matches inside a match
 
-- By default, `match_pattern` does not search the nodes of a match: `def $f($$args):` finds `outer`, not the `inner`
-  defined in its body.
+- By default, `match_pattern` and `find_all`, also on `MatchFinder`, do not search the nodes of a match:
+  `def $f($$args):` finds `outer`, not the `inner` defined in its body.
 - With `within_matches=True`, it searches them too, and returns each match found there after the match that contains
   it: `outer`, then `inner`.
 - The default avoids overlapping edits when a caller rewrites every match.
