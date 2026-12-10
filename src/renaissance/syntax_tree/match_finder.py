@@ -318,19 +318,28 @@ def is_match_dict(src: dict, cmp: dict, expansions: dict | None = None) -> bool:
     return all(match_property(n) for n in (src.keys() | cmp.keys()) - IRRELEVANT_PROPS)
 
 
-def match_pattern(src_nodes, patterns, recursive=True) -> Sequence[PatternMatch]:
-    """AI: Find all matches of patterns within src_nodes, recursing into children when recursive is True."""
+def match_pattern(src_nodes, patterns, recursive=True, *, within_matches: bool = False) -> Sequence[PatternMatch]:
+    """Find all matches of patterns within src_nodes.
+
+    With recursive, the children of a node that does not match are searched too. With within_matches, the children of
+    the matched nodes are searched as well, and each match found there follows the match that contains it.
+    """
     found_statements = []
     to_do = 0
     while to_do < len(src_nodes):
         found_expansions = {}
         found_position = find_in_list(src_nodes, patterns, found_expansions, to_do)
         if found_position >= 0:
-            found_statements.append(PatternMatch(src_nodes[to_do : found_position + 1], found_expansions, patterns))
+            matched_nodes = src_nodes[to_do : found_position + 1]
+            found_statements.append(PatternMatch(matched_nodes, found_expansions, patterns))
+            if within_matches:
+                for node in matched_nodes:
+                    found_statements.extend(match_pattern(getattr(node, "children", []), patterns, recursive, within_matches=True))
             to_do = found_position + 1
         else:
             if recursive:
-                found_statements.extend(match_pattern(getattr(src_nodes[to_do], "children", []), patterns, recursive))
+                children = getattr(src_nodes[to_do], "children", [])
+                found_statements.extend(match_pattern(children, patterns, recursive, within_matches=within_matches))
             to_do += 1
     return found_statements
 
