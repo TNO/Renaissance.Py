@@ -349,6 +349,7 @@ The type parameter keeps its leading underscore.
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
+- [Import resolution module](../../developer/modules/import-resolution.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
   `type_parameter_localization.py`, `type_parameter_uses.py`, `private_type_parameter_check.py`, `step_runner.py` and
   `python_refactoring.py`.

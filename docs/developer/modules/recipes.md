@@ -37,9 +37,8 @@ pages describe what they change and refuse; this page says where it is decided.
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
   class.
-- `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
-  `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
-  the names each project file imports from the others.
+- `src/renaissance/utils/import_resolution.py`: the imports of a module and of the project, see
+  [Import resolution module](import-resolution.md).
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
   trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
@@ -166,10 +165,9 @@ Conversion skips orphaned names too.
 ### Processing order
 
 The CLI reads the imports of every file, `--ignore` files included, into a `ProjectImportGraph`. It processes origins
-before the files importing from them (`processing_order`); the files of an import cycle form one group. After each
-file, the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project
-imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
-that file.
+before the files importing from them, in `processing_order`. After each file, the graph reads its imports again, and a
+file is processed again (`_merge_reports`) while the names the project imports from it change. A re-export through
+`pkg/__init__.py` is localized there first, so its importers copy it from that file.
 
 ### Private type parameters
 
@@ -223,8 +221,6 @@ and [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-im
   an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
   `PEP_696_MINIMUM` does.
-- A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
-  `resolve_project_module`.
 - `Step`/`run_steps` is generic and can be reused by any recipe.
 
 ## Non-goals
