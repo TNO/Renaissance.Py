@@ -15,8 +15,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 ## Responsibility
 
 Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a time, for gaps `ruff` does not fully or
-safely cover. This page covers `TypeParameterCheck` and `PrivateTypeParameterCheck`, the recipes behind
-[Type parameter modernization](../../user/features/type-parameter-modernization.md), `TypeCheckingToLazy`, the
+safely cover. This page covers `TypeParameterCheck`, the recipe behind
+[Type parameter modernization](../../user/features/type-parameter-modernization.md), `PrivateTypeParameterCheck`, the
+recipe behind [Private type parameters](../../user/features/private-type-parameters.md), `TypeCheckingToLazy`, the
 recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), and `SelfType`,
 the recipe behind [Self type](../../user/features/self-type.md). The feature
 pages describe what they change and refuse; this page says where it is decided.
@@ -82,10 +83,8 @@ pages describe what they change and refuse; this page says where it is decided.
   `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, and `project_wide_imported_names` stays empty,
   so a declaration that other files import is removed.
 
-- `PrivateTypeParameterCheck.check()` (and `run()`) renames each private type parameter and returns
-  `{old name: "fixed" | "unsafe"}`. A name refused in any declaration is `"unsafe"`. `unsafe_reasons` holds the reason
-  of each unsafe name, and `type_param_kinds` the kind of each name. The CLI runs it after `TypeParameterCheck`, as
-  step `renamed`.
+- `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. It is run with
+  `cli.py refactor`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
   statements in those blocks. It is run with `cli.py refactor`.
@@ -96,7 +95,7 @@ pages describe what they change and refuse; this page says where it is decided.
 
 ### Common
 
-- Both type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`) and read the tree through
+- `TypeParameterCheck` uses the CST backend (`PythonRefactoring[PythonCstNode]`) and reads the tree through
   `typed_root`. Each edit replaces only the node it changes, so formatting and comments elsewhere are kept.
 - `uses_of` takes a declaration's uses from libcst's scope analysis (`referenced_by`). A use inside a string annotation
   or `cast("T", x)` counts. A `T` that a PEP 695 type parameter of an enclosing function or class declares does not.
@@ -118,8 +117,6 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 | `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `convert_declared_typevars`               |
 | `USED_IN_GENERIC_CLASS`                    | `convert_declared_typevars`               |
 | `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                      |
-| `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck._plan_renames` |
-| `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck._plan_renames` |
 
 In a rules tuple, the first rule that refuses decides the reason. Commenting out an entry switches its rule off, after
 which the recipe can write code that fails or breaks the files that import the name.
@@ -178,12 +175,17 @@ that file.
 
 ### Private type parameters
 
-`PrivateTypeParameterCheck` finds the type parameters of every `def`, `async def` and `class`, nested ones included,
-with `_DECLARATION_PATTERNS` on an RST parse of the same text. It maps each one to its libcst node by offset and takes
-its uses from `referenced_by`, so a module-level `_T` of the same name is left alone. A name inside a string annotation
-is renamed inside the string. `NEW_NAME_NOT_FREE` refuses a new name that is not a valid identifier (`_`, `_1`), is
-already a name in the function or class, or would appear twice in its bracket. `USE_NOT_RENAMEABLE` refuses a use that
-is neither a name nor a single string.
+`PrivateTypeParameterCheck` uses the RST backend. `DECLARATIONS` holds the patterns of a `def` with and without a
+return annotation and of a `class`, each with `[$$tps]`; they are matched with `within_matches=True`, so the
+definitions nested in a match are found too. The name of a type parameter is its first child, and its uses come from
+`referenced_by`, so a module-level `_T` of the same name is left alone. `_renames` refuses all private type parameters
+of a definition when a new name is not a valid identifier, would appear twice in its brackets, or is read in the
+definition (`_names_read`, which also parses strings), when a decorator or parameter default reads an old name
+(`_names_read_outside_the_type_parameters`), or when a use is a string that `_string_expression` does not accept. The
+decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope, so
+`referenced_by` lists their reads of the old name as uses. `run` collects the renames by offset before it replaces
+anything, because one string can hold the type parameters of a method and of its class; `_renamed_string` renames the
+names inside such a string by their position.
 
 ### Lazy imports
 
@@ -215,6 +217,7 @@ of the name in the rest of the signature by `Self`.
 ## Related features
 
 - [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
 
@@ -227,6 +230,7 @@ of the name in the rest of the signature by `Self`.
 ## Validated by test modules
 
 See *Verified by test modules* in [Type parameter modernization](../../user/features/type-parameter-modernization.md),
+[Private type parameters](../../user/features/private-type-parameters.md),
 [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md) and
 [Self type](../../user/features/self-type.md).
 
@@ -292,10 +296,6 @@ fixed or accepted as a non-goal.
   shadows the first ([issue 279](https://github.com/TNO/Renaissance.Py/issues/279)).
 - A file that starts with a UTF-8 byte order mark is corrupted: `def identity(x: T) -> T:` becomes
   `def ideidentity[T] T) -> T:` ([issue 153](https://github.com/TNO/Renaissance.Py/issues/153)).
-- `PrivateTypeParameterCheck.check()` marks a name `"unsafe"` for the whole file when one declaration of it is
-  refused. `def ok[_T]` then keeps its underscore because another function's `_T` is refused, unless another name in
-  the file is renamed: `run_steps` commits every planned edit, and `ok` is renamed while the report lists `_T` only for
-  review.
 - The `ruff` step runs in the CLI's working directory and hides its output (`ruff_utils.py`). A project without a
   `ruff` configuration gets the one of that directory, and a missing or failing `ruff` gives no message.
 - `_report_generic_class_leftovers` adds `USED_IN_GENERIC_CLASS` to a name that was converted in a standalone function,
