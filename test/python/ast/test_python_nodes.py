@@ -4,7 +4,7 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests that Python AST/CST/LST nodes expose consistent parser and semantic kind metadata."""
+"""Tests that Python AST/CST/RST nodes expose consistent parser and semantic kind metadata."""
 
 from ast import AST
 
@@ -15,7 +15,6 @@ from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import traverse
 
@@ -33,7 +32,7 @@ def has_parser_or_semantic_kind(node, parser_kind: str) -> bool:
 
 
 class TestPythonNodes:
-    """AI: Tests that Python AST/CST/LST nodes expose consistent parser and semantic kind metadata."""
+    """AI: Tests that Python AST/CST/RST nodes expose consistent parser and semantic kind metadata."""
 
     @pytest.mark.parametrize(
         ("_", "factory", "raw", "kind"),
@@ -68,10 +67,7 @@ class TestPythonNodes:
         """AI: Verify each statement kind (AnnAssign, Assert, For, If, Try, etc.) parses to the expected kind across all backends."""
         pattern_factory = PythonPatternFactory(factory)
         it = pattern_factory.create_statement(raw)
-        if isinstance(it.node, LSTNode) and kind in ["Assign", "AugAssign"]:
-            assert_parser_or_semantic_kind(it.children[0], kind)
-        else:
-            assert_parser_or_semantic_kind(it, kind)
+        assert_parser_or_semantic_kind(it, kind)
 
     @pytest.mark.parametrize(
         ("_", "factory", "raw", "kind"),
@@ -162,7 +158,7 @@ def outer():
         """AI: Verify comparator operators (==, in, is, <, >, etc.) parse as binary operation expressions."""
         pattern_factory = PythonPatternFactory(factory)
         it = pattern_factory.create_expression(raw)
-        if isinstance(it.node, (LSTNode, PythonCstNode)):
+        if isinstance(it.node, PythonCstNode):
             assert it.children
         else:
             assert it.semantic_kind is SemanticKind.BINARY_OPERATION
@@ -196,9 +192,6 @@ def outer():
             case_kind = stmt.children[1].children[0].parser_kind
         elif isinstance(stmt.node, PythonCstNode):
             case_kind = stmt.children[4].children[1].parser_kind
-        elif isinstance(stmt.node, LSTNode):
-            case_kind = stmt.children[3].children[0].children[1].parser_kind
-            return
         assert_that(case_kind, equal_to("MatchList" if kind == "MatchSequence" and isinstance(stmt.node, PythonCstNode) else kind))
 
     @pytest.mark.parametrize(
