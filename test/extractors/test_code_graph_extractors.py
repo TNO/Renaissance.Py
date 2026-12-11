@@ -48,14 +48,14 @@ class TestBaseCodeGraphExtractor:
             extractor = BaseCodeGraphExtractor.__new__(BaseCodeGraphExtractor)
             extractor.graph = MagicMock()
             with pytest.raises(NotImplementedError):
-                extractor._process_file("file.py", MagicMock())
+                extractor._process_file("file.cpp", MagicMock())
 
     def test_extract_calls_process_file_for_each_file(self, mocker: MockerFixture, tmp_path) -> None:
         """AI: Verify extract() calls _process_file once per input file."""
-        f1 = tmp_path / "a.py"
-        f1.write_text("x = 1")
-        f2 = tmp_path / "b.py"
-        f2.write_text("y = 2")
+        f1 = tmp_path / "a.cpp"
+        f1.write_text("int x = 1;")
+        f2 = tmp_path / "b.cpp"
+        f2.write_text("int y = 2;")
 
         with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter") as mock_adapter_cls:
             mock_adapter = mock_adapter_cls.return_value
@@ -77,7 +77,7 @@ class TestBaseCodeGraphExtractor:
 
             extractor = BaseCodeGraphExtractor("cpp", tree_sitter_cpp)
             # Should not raise
-            extractor.extract([str(tmp_path / "nonexistent.py")])
+            extractor.extract([str(tmp_path / "nonexistent.cpp")])
 
     def test_save_graph_writes_file(self, tmp_path, mocker: MockerFixture) -> None:
         """AI: Verify save_graph writes the graph to a graphml file."""
