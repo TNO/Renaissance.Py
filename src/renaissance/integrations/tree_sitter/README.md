@@ -10,7 +10,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 This toolkit provides a parser-independent Language-Specific Tree (LST) representation with pattern matching, symbol binding,
 and extraction capabilities.
-It supports Tree-sitter grammars and offers a flexible interface for analyzing Python, Java, and C++ code.
+It supports Tree-sitter grammars and offers a flexible interface for analyzing Java and C++ code.
 
 ---
 
