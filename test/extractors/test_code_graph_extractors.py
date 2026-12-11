@@ -9,16 +9,16 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+import tree_sitter_cpp
+import tree_sitter_java
 from hamcrest import assert_that, equal_to, has_item, instance_of, not_
 lazy import networkx as nx
-lazy import tree_sitter_python
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.tree_sitter.extractor import (
     BaseCodeGraphExtractor,
     CppCodeGraphExtractor,
     JavaCodeGraphExtractor,
-    PythonCodeGraphExtractor,
 )
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 
@@ -59,7 +59,7 @@ class TestBaseCodeGraphExtractor:
             mock_adapter.parse_code.return_value = MagicMock()
             mock_adapter.to_lst.return_value = self.make_lst([])
 
-            extractor = PythonCodeGraphExtractor("python", tree_sitter_python)
+            extractor = BaseCodeGraphExtractor("cpp", tree_sitter_cpp)
             spy = mocker.patch.object(extractor, "_process_file")
 
             extractor.extract([str(f1), str(f2)])
@@ -72,14 +72,14 @@ class TestBaseCodeGraphExtractor:
             mock_adapter = mock_adapter_cls.return_value
             mock_adapter.parse_code.side_effect = RuntimeError("parse error")
 
-            extractor = PythonCodeGraphExtractor("python", tree_sitter_python)
+            extractor = BaseCodeGraphExtractor("cpp", tree_sitter_cpp)
             # Should not raise
             extractor.extract([str(tmp_path / "nonexistent.py")])
 
     def test_save_graph_writes_file(self, tmp_path, mocker: MockerFixture) -> None:
         """AI: Verify save_graph writes the graph to a graphml file."""
         with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter"):
-            extractor = PythonCodeGraphExtractor("python", tree_sitter_python)
+            extractor = BaseCodeGraphExtractor("cpp", tree_sitter_cpp)
             mock_write = mocker.patch("renaissance.integrations.tree_sitter.extractor.nx.write_graphml")
             mocker.patch("renaissance.integrations.tree_sitter.extractor.GRAPHML_DIR", str(tmp_path))
 
@@ -90,7 +90,7 @@ class TestBaseCodeGraphExtractor:
     def test_constructor_creates_directed_graph(self) -> None:
         """AI: Verify the extractor constructor initializes a directed graph."""
         with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter"):
-            extractor = PythonCodeGraphExtractor("python", tree_sitter_python)
+            extractor = BaseCodeGraphExtractor("cpp", tree_sitter_cpp)
             assert_that(extractor.graph, instance_of(nx.DiGraph))
 
     @staticmethod
@@ -99,108 +99,6 @@ class TestBaseCodeGraphExtractor:
         lst = MagicMock()
         lst.traverse.return_value = nodes
         return lst
-
-
-# ---------------------------------------------------------------------------
-# PythonCodeGraphExtractor
-# ---------------------------------------------------------------------------
-
-
-class TestPythonCodeGraphExtractor(TestBaseCodeGraphExtractor):
-    """AI: Tests extracting a code graph from Python tree-sitter nodes."""
-
-    @staticmethod
-    def _make_extractor() -> PythonCodeGraphExtractor:
-        with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter"):
-            return PythonCodeGraphExtractor("python", tree_sitter_python)
-
-    def test_adds_file_and_folder_nodes(self) -> None:
-        """AI: Verify processing a Python file adds file and folder nodes to the graph."""
-        extractor = self._make_extractor()
-        lst = self.make_lst([])
-
-        extractor._process_file("/project/src/foo.py", lst)
-
-        assert_that(extractor.graph.nodes, has_item("/project/src/foo.py"))
-        assert_that(extractor.graph.nodes, has_item("/project/src"))
-
-    def test_adds_contains_edge_from_folder_to_file(self) -> None:
-        """AI: Verify processing a Python file adds a contains edge from its folder to the file."""
-        extractor = self._make_extractor()
-        lst = self.make_lst([])
-
-        extractor._process_file("/project/src/foo.py", lst)
-
-        assert_that(extractor.graph.has_edge("/project/src", "/project/src/foo.py"), equal_to(True))
-        assert_that(extractor.graph.edges["/project/src", "/project/src/foo.py"]["type"], equal_to("contains"))
-
-    def test_adds_function_node_for_function_definition(self) -> None:
-        """AI: Verify a Python function definition adds a function node to the graph."""
-        extractor = self._make_extractor()
-        func_node = make_lst_node(SemanticKind.FUNCTION, "def my_func(x):")
-        lst = self.make_lst([func_node])
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.nodes, has_item("my_func"))
-        assert_that(extractor.graph.nodes["my_func"]["type"], equal_to("function"))
-
-    def test_adds_defines_edge_for_function(self) -> None:
-        """AI: Verify a Python function definition adds a defines edge from the file to the function."""
-        extractor = self._make_extractor()
-        func_node = make_lst_node(SemanticKind.FUNCTION, "def my_func(x):")
-        lst = self.make_lst([func_node])
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.has_edge("/src/foo.py", "my_func"), equal_to(True))
-        assert_that(extractor.graph.edges["/src/foo.py", "my_func"]["type"], equal_to("defines"))
-
-    def test_adds_call_node_for_call(self) -> None:
-        """AI: Verify a Python call expression adds a call-target node to the graph."""
-        extractor = self._make_extractor()
-        call_node = make_lst_node(SemanticKind.CALL, "some_func(arg1)")
-        lst = self.make_lst([call_node])
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.nodes, has_item("some_func"))
-        assert_that(extractor.graph.nodes["some_func"]["type"], equal_to("call_target"))
-
-    def test_adds_calls_edge_for_call(self) -> None:
-        """AI: Verify a Python call expression adds a calls edge from the file to the call target."""
-        extractor = self._make_extractor()
-        call_node = make_lst_node(SemanticKind.CALL, "some_func(arg1)")
-        lst = self.make_lst([call_node])
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.has_edge("/src/foo.py", "some_func"), equal_to(True))
-        assert_that(extractor.graph.edges["/src/foo.py", "some_func"]["type"], equal_to("calls"))
-
-    def test_ignores_unrelated_node_kinds(self) -> None:
-        """AI: Verify unrelated Python node kinds are not added to the graph."""
-        extractor = self._make_extractor()
-        other_node = make_lst_node("import_statement", "import os")
-        lst = self.make_lst([other_node])
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.nodes, not_(has_item("import os")))
-
-    def test_multiple_functions_all_added(self) -> None:
-        """AI: Verify multiple Python function definitions are all added as separate nodes."""
-        extractor = self._make_extractor()
-        nodes = [
-            make_lst_node(SemanticKind.FUNCTION, "def foo(x):"),
-            make_lst_node(SemanticKind.FUNCTION, "def bar(y):"),
-        ]
-        lst = self.make_lst(nodes)
-
-        extractor._process_file("/src/foo.py", lst)
-
-        assert_that(extractor.graph.nodes, has_item("foo"))
-        assert_that(extractor.graph.nodes, has_item("bar"))
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +112,7 @@ class TestJavaCodeGraphExtractor(TestBaseCodeGraphExtractor):
     @staticmethod
     def _make_extractor() -> JavaCodeGraphExtractor:
         with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter"):
-            return JavaCodeGraphExtractor("java", tree_sitter_python)
+            return JavaCodeGraphExtractor("java", tree_sitter_java)
 
     def test_adds_file_and_folder_nodes(self) -> None:
         """AI: Verify processing a Java file adds file and folder nodes to the graph."""
@@ -293,7 +191,7 @@ class TestCppCodeGraphExtractor(TestBaseCodeGraphExtractor):
     @staticmethod
     def _make_extractor() -> CppCodeGraphExtractor:
         with patch("renaissance.integrations.tree_sitter.adapter.TreeSitterAdapter"):
-            return CppCodeGraphExtractor("cpp", tree_sitter_python)
+            return CppCodeGraphExtractor("cpp", tree_sitter_cpp)
 
     def test_adds_file_and_folder_nodes(self) -> None:
         """AI: Verify processing a C++ file adds file and folder nodes to the graph."""
