@@ -42,6 +42,20 @@ def test_cpp_pattern(code: str, pattern: str) -> None:
     assert_that(find(code, pattern), has_length(1))
 
 
-def test_cpp_pattern_with_another_operator_does_not_match() -> None:
-    """Assert a pattern does not match code that uses a different operator."""
-    assert_that(find("a = b;", "a == b;"), empty())
+@pytest.mark.parametrize(
+    ("code", "pattern"),
+    [
+        ("a = b;", "a == b;"),
+        pytest.param(
+            "int f() { return 0; }",
+            "int g() { return 0; }",
+            marks=pytest.mark.xfail(
+                reason="Identifiers are not compared, see https://github.com/TNO/Renaissance.Py/issues/397",
+                strict=True,
+            ),
+        ),
+    ],
+)
+def test_cpp_pattern_does_not_match_other_code(code: str, pattern: str) -> None:
+    """Assert a C++ pattern without placeholders does not match code with another operator or name."""
+    assert_that(find(code, pattern), empty())
