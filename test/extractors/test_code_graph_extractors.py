@@ -36,6 +36,9 @@ def make_lst_node(kind, signature, name=None):
     return node
 
 
+# TODO(FrancescoPezzella): extractor.py binds TreeSitterAdapter at import, so patching it in the adapter module has
+#  no effect: `BaseCodeGraphExtractor("cpp", tree_sitter_cpp).adapter` is a real adapter inside that patch.
+#  https://github.com/TNO/Renaissance.Py/issues/351
 class TestBaseCodeGraphExtractor:
     """AI: Tests the shared BaseCodeGraphExtractor behavior (abstract hook, file iteration, graph saving)."""
 
