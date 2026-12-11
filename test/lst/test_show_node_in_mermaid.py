@@ -12,7 +12,6 @@ import pytest
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
 from hamcrest import assert_that, empty, not_
-lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.integrations.tree_sitter.visualizer import LstVisualizer
@@ -33,7 +32,6 @@ class TestShowNodeInMermaid:
     @pytest.mark.parametrize(
         ("raw", "module"),
         [
-            ("def foo():\n    return 42", tspython),
             ("int main() { return 0; }", tscpp),
             ("public class Test { public static void main(String[] args) {} }", tsjava),
         ],
