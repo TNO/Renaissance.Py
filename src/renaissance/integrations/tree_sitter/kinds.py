@@ -10,6 +10,9 @@ from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 TREE_SITTER_KIND_MAP = frozendict(
     {  # pyright: ignore[reportCallIssue] (pyright bug with frozendict arguments: https://github.com/microsoft/pyright/issues/11742)
+        # TODO(FrancescoPezzella): in Java, `module` is only a keyword, and the root `program` is unmapped:
+        #  `module com.example { }` gives a TRANSLATION_UNIT keyword under a NODE root.
+        #  https://github.com/TNO/Renaissance.Py/issues/478
         "module": SemanticKind.TRANSLATION_UNIT,
         "translation_unit": SemanticKind.TRANSLATION_UNIT,
         "function_definition": SemanticKind.FUNCTION,
