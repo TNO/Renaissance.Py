@@ -24,6 +24,9 @@ class TestMatchers:
     @pytest.fixture(autouse=True)
     def setUp(self) -> None:
         """AI: Build if/for/while/try/class pattern nodes shared by the matcher tests."""
+        # TODO(FrancescoPezzella): the for and class examples are not C++, so they parse with ERROR nodes:
+        #  `for (i in range(10)) print(i);`
+        #  https://github.com/TNO/Renaissance.Py/issues/479
         adapter = TreeSitterAdapter(tscpp)
         self.if_node = self.make_pattern("if (x > 0) print(x);", adapter)
         self.for_node = self.make_pattern("for (i in range(10)) print(i);", adapter)
