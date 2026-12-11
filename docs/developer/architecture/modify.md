@@ -37,7 +37,10 @@ smaller diffs that are easier for code owners to review and accept.
 
 #### Decision
 
-Both complete replacement of a match and manipulation within a match are supported.
+Both complete replacement of a match and manipulation within a match are supported, because each has its own strength:
+
+1. Replace is more readable and maintainable.
+1. Manipulate can result in better transformations when layout and comments are involved.
 
 ### Replacement text vs pattern
 

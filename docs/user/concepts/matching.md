@@ -187,7 +187,20 @@ Patterns may use ordinary source notation already known to developers.
 
 ### 2.3 Matching constraints inside a pattern
 
-Repeated occurrences of the same placeholder act as a back-reference style constraint.
+A placeholder may occur more than once in a pattern.
+Every occurrence of a placeholder, except the first, is a *back reference*.
+By repeating a placeholder, a pattern expresses an equivalence constraint: all occurrences of the placeholder must be bound to equivalent values.
+What equivalent means depends on the conceptual view:
+
+* for ASTs, the bound nodes must be of the same kind and syntactically equivalent;
+* for strings and regular expressions, the bound texts must be identical.
+
+For ASTs, the kind of a repeated placeholder is not determined by its first occurrence.
+It is the kind of the highest AST node that is correct at all occurrences.
+For example, in the pattern `$f; var = $f;`, the first occurrence on its own could bind the expression statement `foo();`,
+but the second occurrence can only bind an expression.
+Hence, `$f` binds the expression `foo()` at both occurrences,
+and the pattern matches `foo(); var = foo();` but not `foo(); var = bar();`.
 
 ## 3. Nested matches
 
