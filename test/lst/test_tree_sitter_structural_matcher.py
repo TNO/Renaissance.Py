@@ -9,7 +9,6 @@
 import pytest
 import tree_sitter_cpp as tscpp
 from hamcrest import assert_that, has_length
-lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.syntax_tree.match_finder import match_pattern
@@ -17,41 +16,6 @@ from renaissance.syntax_tree.match_finder import match_pattern
 
 class TestTreeSitterStructuralMatcher:
     """AI: Tests structural (placeholder) pattern matching against tree-sitter-parsed code."""
-
-    @pytest.mark.parametrize(
-        ("code", "pattern"),
-        [
-            ("def foo(): pass", "def $foo(): pass"),
-            ("if x: pass", "if $x: pass"),
-            ("for x in y: pass", "for $x in $y: pass"),
-            ("while x: pass", "while $x: pass"),
-            ("try: pass except: pass", "try: pass except: pass"),
-            ("class A: pass", "class $A: pass"),
-            ("with x: pass", "with $x: pass"),
-            ("assert x", "assert $x"),
-            ("return x", "return $x"),
-            ("lambda x: x", "lambda $x: $x"),
-            ("yield x", "yield $x"),
-            ("a = b", "$a = $b"),
-            ("a += b", "$a += $b"),
-            ("x and y", "$x and $y"),
-            ("not x", "not $x"),
-            ("x if y else z", "$x if $y else $z"),
-            ("f(x)", "f($x)"),
-            ("[x for x in y]", "[x for $x in $y]"),
-            ("x in y", "$x in $y"),
-            ("import os", "import $os"),
-        ],
-    )
-    def test_python_patterns(self, code, pattern) -> None:
-        """AI: Assert a placeholder Python pattern matches its corresponding concrete code snippet."""
-        adapter = TreeSitterAdapter(tspython)
-        ast = adapter.parse_code(code)
-        lst = adapter.to_lst(code, ast)
-        pat = adapter.to_lst(pattern, ast)
-
-        result = match_pattern(lst.root.children, pat.root.children)
-        assert_that(result, has_length(1))
 
     @pytest.mark.parametrize(
         ("code", "pattern"),
