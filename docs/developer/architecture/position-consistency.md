@@ -151,8 +151,9 @@ the two sides can silently disagree, producing incorrect or corrupted output.
 
 * `test/python/ast/test_offset_encoding.py` - checks, per Python adapter, that `offset` and
   `end_offset` address the same units the rewriter splices. The ASCII cases are the control that
-  isolates unit mismatches from unrelated defects; the non-ASCII cases record which adapters
-  currently deviate from the decisions above.
+  isolates unit mismatches from unrelated defects.
+* `test/lst/test_lst_node.py` - the same check for the tree-sitter adapter. Its non-ASCII cases are
+  strict `xfail`s: the adapter currently deviates from the decisions above.
 
 ## Related code
 

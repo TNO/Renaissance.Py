@@ -14,7 +14,6 @@ import pytest
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.integrations.tree_sitter.lst import LSTNode
 
 CST_PATTERNS_UNSUPPORTED = pytest.mark.xfail(
     raises=NotImplementedError,
@@ -30,7 +29,6 @@ class Factories:
     node_types = [
         ("ast", ast.AST),
         ("cst", PythonCstNode),
-        ("lst", LSTNode),
         ("rst", PythonRstNode),
     ]
     factories = [(name_type[0], PythonFactory(name_type[1])) for name_type in node_types]

@@ -7,7 +7,7 @@
 """Tests that Python node offsets address the same units as the byte-oriented rewriter.
 
 `_RewriteActions` slices `node.text.encode(...)`, so every backend's `offset`/`end_offset`
-must be expressed in UTF-8 bytes. These tests pin which backends honour that and which do not.
+must be expressed in UTF-8 bytes.
 """
 
 import sys
@@ -18,22 +18,14 @@ import pytest
 from hamcrest import assert_that, equal_to, greater_than
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.integrations.python.ast.factory import PythonFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.syntax_tree.ast_rewriter import ASTRewriter, Rewritable
 
-type PythonNode = PythonRstNode | PythonCstNode | LSTNode
+type PythonNode = PythonRstNode | PythonCstNode
 
 ASCII_SOURCE = 'x = "abc"\ny = f(1)\n'
 # Each 'e-acute' is one character but two UTF-8 bytes, so character and byte offsets diverge after it.
 NON_ASCII_SOURCE = 'x = "\u00e9\u00e9\u00e9"\ny = f(1)\n'
-
-LST_ENCODING_REASON = (
-    "LSTNode.offset is a byte offset from tree-sitter, but length is len(signature) in characters "
-    "and the signature itself is cut out of the source with byte offsets applied to str, so both "
-    "the span and the text slip by one per extra UTF-8 byte."
-)
 
 
 def _rst_root(source: str) -> PythonRstNode:
@@ -42,10 +34,6 @@ def _rst_root(source: str) -> PythonRstNode:
 
 def _cst_root(source: str) -> PythonCstNode:
     return PythonCstNode.load_from_text(source, "offsets.py")
-
-
-def _lst_root(source: str) -> LSTNode:
-    return cast("LSTNode", PythonFactory(LSTNode).create_from_text(source, "offsets.py"))
 
 
 def _rewriter_slice(root: Rewritable, node: Rewritable) -> bytes:
@@ -66,7 +54,6 @@ def _assert_first_statement_is_addressable(root: PythonNode) -> None:
     [
         pytest.param(_rst_root, id="rst"),
         pytest.param(_cst_root, id="cst"),
-        pytest.param(_lst_root, id="lst"),
     ],
 )
 def test_offsets_address_bytes_for_ascii_source(load: Callable[[str], PythonNode]) -> None:
@@ -79,7 +66,6 @@ def test_offsets_address_bytes_for_ascii_source(load: Callable[[str], PythonNode
     [
         pytest.param(_rst_root, id="rst"),
         pytest.param(_cst_root, id="cst"),
-        pytest.param(_lst_root, id="lst", marks=pytest.mark.xfail(reason=LST_ENCODING_REASON, strict=True)),
     ],
 )
 def test_offsets_address_bytes_for_non_ascii_source(load: Callable[[str], PythonNode]) -> None:
@@ -92,7 +78,6 @@ def test_offsets_address_bytes_for_non_ascii_source(load: Callable[[str], Python
     [
         pytest.param(_rst_root, id="rst"),
         pytest.param(_cst_root, id="cst"),
-        pytest.param(_lst_root, id="lst"),
     ],
 )
 def test_trailing_statement_ends_after_it_starts(load: Callable[[str], PythonNode]) -> None:
@@ -107,7 +92,6 @@ def test_trailing_statement_ends_after_it_starts(load: Callable[[str], PythonNod
     [
         pytest.param(_rst_root, id="rst"),
         pytest.param(_cst_root, id="cst"),
-        pytest.param(_lst_root, id="lst", marks=pytest.mark.xfail(reason=LST_ENCODING_REASON, strict=True)),
     ],
 )
 def test_rewrite_preserves_non_ascii_text_outside_the_replaced_node(load: Callable[[str], PythonNode]) -> None:

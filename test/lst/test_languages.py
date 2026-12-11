@@ -10,7 +10,6 @@ import pytest
 import tree_sitter_cpp as tscpp
 import tree_sitter_java as tsjava
 from hamcrest import assert_that, empty, instance_of, not_
-lazy import tree_sitter_python as tspython
 
 from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
 from renaissance.integrations.tree_sitter.lst import LST
@@ -23,26 +22,6 @@ class TestLanguages:
     @pytest.mark.parametrize(
         ("lang", "code"),
         [
-            (tspython, "def add(x, y): return x + y"),
-            (tspython, "if x > 0:    print(x)"),
-            (tspython, "for i in range(10): print(i)"),
-            (tspython, "while True: break"),
-            (tspython, "try:    x = 1 except:    x = 2"),
-            (tspython, "class Foo:    def bar(self): pass"),
-            (tspython, "import math"),
-            (tspython, "with open('x') as f:    data = f.read()"),
-            (tspython, "@decorator def func(): pass"),
-            (tspython, "lambda x: x * 2"),
-            (tspython, "x = 5"),
-            (tspython, "assert x > 0"),
-            (tspython, "print('hello')"),
-            (tspython, "def outer():    def inner(): pass"),
-            (tspython, "raise ValueError('error')"),
-            (tspython, "yield x"),
-            (tspython, "global x"),
-            (tspython, "nonlocal x"),
-            (tspython, "pass"),
-            (tspython, "continue"),
             #        tsjava
             (tsjava, "public class A {}"),
             (tsjava, "public class A { void m() {} }"),
