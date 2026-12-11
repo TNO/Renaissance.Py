@@ -12,14 +12,11 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 from libcst import SimpleStatementLine
-lazy import tree_sitter_python
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
-from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -98,12 +95,10 @@ class PythonPattern:
 class PythonFactory:
     """AI: Factory for creating Python AST nodes of a configured node-implementation type."""
 
-    def __init__(self, clazz: type[PythonRstNode | PythonCstNode | LSTNode | ast.AST]) -> None:
+    def __init__(self, clazz: type[PythonRstNode | PythonCstNode | ast.AST]) -> None:
         """AI: Configure a factory that creates Python AST nodes of the given node-implementation type."""
         self.clazz = clazz
-        if clazz == LSTNode:
-            clazz.load_from_text = self.load_from_lst
-        elif clazz == ast.AST:
+        if clazz == ast.AST:
             clazz.load_from_text = ASTExtension.load_from_ast
             # matcher
             clazz.node = ASTExtension.ast_node
@@ -128,18 +123,11 @@ class PythonFactory:
         assert isinstance(atu, self.clazz)
         return atu
 
-    def create_from_text(self, text: str, file_name: str = "snippet.py") -> PythonRstNode | PythonCstNode | LSTNode | ast.AST:
+    def create_from_text(self, text: str, file_name: str = "snippet.py") -> PythonRstNode | PythonCstNode | ast.AST:
         """AI: Parse Python source text (attributed to file_name) into an AST node tree."""
         atu = self.clazz.load_from_text(text, file_name)
         assert isinstance(atu, self.clazz)
         return atu
-
-    @staticmethod
-    def load_from_lst(text: str, _file_name: str) -> LSTNode:
-        """AI: Parse Python source text with tree-sitter into an LST node tree."""
-        adapter = TreeSitterAdapter(tree_sitter_python)
-        tree = adapter.parse_code(text)
-        return adapter.to_lst(text, tree).root
 
 
 class PythonPatternFactory:
@@ -184,7 +172,7 @@ class PythonPatternFactory:
         my_pattern = self.create_statement(text)
         if isinstance(my_pattern.node, PythonRstNode):
             return PythonPattern(my_pattern.node.expression)
-        if isinstance(my_pattern.node, (LSTNode, PythonCstNode)):
+        if isinstance(my_pattern.node, PythonCstNode):
             return PythonPattern(my_pattern.node.children[-1])
         return PythonPattern(my_pattern.node.children[0])
 

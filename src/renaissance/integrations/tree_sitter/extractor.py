@@ -73,27 +73,6 @@ class BaseCodeGraphExtractor:
         print(f"Graph saved to: {path}")
 
 
-class PythonCodeGraphExtractor(BaseCodeGraphExtractor):
-    """AI: Extract a code graph (functions, calls) from Python source files."""
-
-    def _process_file(self, file_path, lst) -> None:
-        folder = str(Path(file_path).parent)
-        self.graph.add_node(file_path, type="file", folder=folder)
-        self.graph.add_node(folder, type="folder")
-        self.graph.add_edge(folder, file_path, type="contains")
-
-        for node in lst.traverse():
-            if _has_semantic_kind(node, SemanticKind.FUNCTION):
-                name = node.signature.split("(")[0].split()[-1]
-                self.graph.add_node(name, type="function", file=file_path)
-                self.graph.add_edge(file_path, name, type="defines")
-
-            elif _has_semantic_kind(node, SemanticKind.CALL):
-                call_target = node.signature.strip().split("(")[0]
-                self.graph.add_node(call_target, type="call_target")
-                self.graph.add_edge(file_path, call_target, type="calls")
-
-
 class JavaCodeGraphExtractor(BaseCodeGraphExtractor):
     """AI: Extract a code graph (methods, calls) from Java source files."""
 
