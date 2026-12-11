@@ -35,8 +35,6 @@ class LSTNode:
         self.parent = parent
         self.children = [] if children is None else children
         self.properties = properties
-        if node_type == "string" and signature.startswith("f"):
-            node_type = "FormattedString"
 
         self.parser_kind = node_type
         self.semantic_kind = TREE_SITTER_KIND_MAP.get(node_type, SemanticKind.NODE)
