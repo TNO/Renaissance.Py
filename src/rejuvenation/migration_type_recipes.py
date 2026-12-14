@@ -26,8 +26,8 @@ lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
+from rejuvenation.recipe_changes import rename_private_type_parameters
 from renaissance.project.project_scanner import PythonScanner
-from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.step_runner import Step, run_steps
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
 from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
@@ -226,11 +226,10 @@ def process_file(
             reasons["orphaned"] = recipe.orphaned_unsafe_reasons
         kinds = dict(recipe.type_param_kinds)
         if Rule.PRIVATE_NAMES in selection.rules:
-            # Created only now, so it reads the file as the phases above left it.
-            private = PrivateTypeParameterCheck(path)
-            result |= run_steps([Step("renamed", private, private.check)])
-            reasons["renamed"] = private.unsafe_reasons
-            kinds |= private.type_param_kinds
+            renamed = rename_private_type_parameters(path)
+            result["renamed"] = renamed.statuses
+            reasons["renamed"] = renamed.reasons
+            kinds |= renamed.kinds
     except Exception as exc:
         _LOGGER.debug("%s failed", path, exc_info=True)
         return FileReport(path=path, result=None, error=f"{type(exc).__name__}: {exc}")
@@ -247,7 +246,8 @@ def process_file(
 def _merge_reports(first: FileReport, second: FileReport) -> FileReport:
     """Return the report of a file processed twice: second's names replace first's, and first's other names stay.
 
-    A reason from first is dropped when second evaluated the same name again. A second that errored is returned as it is.
+    A name that first fixed stays fixed. A reason from first is dropped when second evaluated the same name again. A
+    second that errored is returned as it is.
     """
     if second.error is not None or first.result is None or second.result is None:
         return second
@@ -255,7 +255,10 @@ def _merge_reports(first: FileReport, second: FileReport) -> FileReport:
     second_reasons = second.reasons or {}
     return FileReport(
         path=first.path,
-        result={phase: {**names, **second.result.get(phase, {})} for phase, names in first.result.items()},
+        result={
+            phase: names | second.result.get(phase, {}) | {name: status for name, status in names.items() if status == "fixed"}
+            for phase, names in first.result.items()
+        },
         error=None,
         reasons={
             phase: {name: reason for name, reason in reasons.items() if name not in second.result.get(phase, {})}

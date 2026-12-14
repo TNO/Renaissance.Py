@@ -41,6 +41,7 @@ class UnsafeReason(StrEnum):
     NEW_NAME_NOT_FREE = "new_name_not_free"
     USE_NOT_RENAMEABLE = "use_not_renameable"
     READ_BY_DECORATOR_OR_DEFAULT = "read_by_decorator_or_default"
+    PRIVATE_NAME_KEPT = "private_name_kept"
 
 
 @dataclass(frozen=True)
@@ -73,11 +74,8 @@ UNSAFE_RULES: dict[UnsafeReason, UnsafeRule] = {
         "origin module imports `TypeVar`/`ParamSpec`/`TypeVarTuple` inside an `if`/`try` block, e.g. under `TYPE_CHECKING` or per"
         " Python version",
     ),
-    UnsafeReason.NEW_NAME_NOT_FREE: UnsafeRule(
-        "name without its leading underscore is already used in the function or class, or is not a valid name",
-    ),
-    UnsafeReason.USE_NOT_RENAMEABLE: UnsafeRule(
-        "a use of it is written in a form the tool can't rewrite, e.g. an annotation split over concatenated strings",
+    UnsafeReason.PRIVATE_NAME_KEPT: UnsafeRule(
+        "keeps its leading underscore in a function or class where renaming it is not safe",
     ),
 }
 
