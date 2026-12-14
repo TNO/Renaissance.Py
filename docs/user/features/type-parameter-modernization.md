@@ -133,7 +133,7 @@ The report does not explain these cases, so check the result with `git diff`. Th
 | Comment lines above a moved or removed declaration                                        | Not copied, or left behind ([#189](https://github.com/TNO/Renaissance.Py/issues/189)); a comment on the declaration's own line moves with it |
 | An existing type parameter bracket split over lines                                       | Rebuilt on one line, without its comments                                                                                                    |
 | A localized declaration whose constructor this file already imports from another module   | A second import of the constructor shadows the first                                                                                         |
-| `_T` refused in one function of a file                                                    | Kept in the file's other functions too, or renamed there while the report lists `_T` only for review                                         |
+| `_T` refused in one function of a file                                                    | Renamed in the file's other functions; the report lists `_T` both as modified and for review                                                 |
 | `--ignore ruff-imports,ruff-format`                                                       | Added imports are not merged or sorted; unused imports and extra blank lines stay                                                            |
 | CRLF line endings                                                                         | A changed file is written back with LF                                                                                                       |
 
@@ -150,8 +150,7 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 | Declaration uses a name that isn't available at module level …                           | *Name not available at module level*     |
 | Origin module imports `TypeVar`/`ParamSpec`/`TypeVarTuple` inside an `if`/`try` block, … | *Origin imports `TypeVar` conditionally* |
 | Imported directly by another file in the target project                                  | *Imported by another project file*       |
-| Name without its leading underscore is already used …                                    | *New name not free*                      |
-| A use of it is written in a form the tool can't rewrite, …                               | *Use cannot be rewritten*                |
+| Keeps its leading underscore in a function or class where renaming it is not safe        | *Private name kept*                      |
 
 ### Python version gates { #feature-type-parameter-modernization-version-gates }
 
@@ -284,35 +283,12 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 
 **What to do:** change the importer to `from shapes import T`, or drop the alias, and run the tool again.
 
-### New name not free { #feature-type-parameter-modernization-new-name-not-free }
+### Private name kept { #feature-type-parameter-modernization-private-name-kept }
 
-Dropping the underscore would clash: the function or class already uses the new name (it reads or assigns `T`, or has
-another type parameter `T`), or the new name is not valid (`_class` would become `class`).
+Dropping the underscore in a function or class could change what the code means, so `_T` stays there. See *Constraints*
+in [Private type parameters](private-type-parameters.md) for each case.
 
-```python
-def f[_T](x: _T) -> _T:
-    return T
-```
-
-The type parameter keeps its leading underscore.
-
-**What to do:** rename the other name, or rename the type parameter by hand.
-
-### Use cannot be rewritten { #feature-type-parameter-modernization-use-not-renameable }
-
-A use is written in a form the tool cannot rewrite, such as an annotation split over concatenated strings.
-
-<!-- fmt:off -->
-
-```python
-def f[_T](x: "list[" "_T]") -> _T: ...
-```
-
-<!-- fmt:on -->
-
-The type parameter keeps its leading underscore.
-
-**What to do:** write the annotation as one string, or without quotes, and run the tool again.
+**What to do:** look up the case on that page, then change the code or rename the type parameter by hand.
 
 ## Related concepts
 
@@ -344,7 +320,7 @@ The type parameter keeps its leading underscore.
   `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and
   `python_refactoring.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`
-- `src/rejuvenation/migration_type_recipes.py` (the CLI)
+- `src/rejuvenation/migration_type_recipes.py` (the CLI) and `recipe_changes.py`
 
 ## API entry points
 

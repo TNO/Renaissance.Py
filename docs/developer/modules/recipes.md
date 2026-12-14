@@ -57,6 +57,7 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
   rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
+- `src/rejuvenation/recipe_changes.py`: runs `PrivateTypeParameterCheck` for the CLI and finds out what it changed.
 
 ## Public entry points
 
@@ -93,8 +94,10 @@ pages describe what they change and refuse; this page says where it is decided.
 
 - `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. Each private type
   parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
-  It is run with `cli.py refactor`. The migration CLI runs it for `private-names`, after the phases of
-  `TypeParameterCheck`, as step `renamed`.
+  It is run with `cli.py refactor`. For `private-names`, the migration CLI calls `rename_private_type_parameters`,
+  which counts the definitions that declare each private name before and after `run()`. A lower count is `"fixed"`, an
+  equal one `"unsafe"`, and a name that is left has the reason `PRIVATE_NAME_KEPT`. The outcome is the `renamed` phase
+  of the report.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
   statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
@@ -131,6 +134,7 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 | `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
 | `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
 | `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`               |
+| `PRIVATE_NAME_KEPT`                        | `rename_private_type_parameters`          |
 
 In a rules tuple, the first rule that refuses decides the reason. Commenting out an entry switches its rule off, after
 which the recipe can write code that fails or breaks the files that import the name.
@@ -184,10 +188,10 @@ Conversion skips orphaned names too.
 ### Processing order
 
 The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It processes origins
-before the files importing from them (`processing_order`); the files of an import cycle form one group. After each
-file, the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project
-imports from it change. A re-export through `pkg/__init__.py` is localized there first, so its importers copy it from
-that file.
+before the files importing from them (`processing_order`); the files of an import cycle form one group. After each file,
+the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project imports
+from it change. A name fixed the first time stays fixed in the report. A re-export through `pkg/__init__.py` is
+localized there first, so its importers copy it from that file.
 
 `TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
 imports as the project wrote them. Files that errored and excluded files are skipped.

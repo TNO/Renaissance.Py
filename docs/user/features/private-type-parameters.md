@@ -141,6 +141,7 @@ def f[_T](x: _T) -> _T: ...
 
 - `test/recipes/test_private_type_parameter_check.py`
 - `test/python/ast/test_python_ast_util.py`
+- `test/rejuvenation/test_migration_type_recipes.py`
 
 ## Implemented by code modules
 
@@ -148,6 +149,7 @@ def f[_T](x: _T) -> _T: ...
 - `src/renaissance/recipes/private_type_parameter_check.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/integrations/python/ast/util.py`
+- `src/rejuvenation/recipe_changes.py`
 
 ## API entry points
 
