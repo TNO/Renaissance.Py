@@ -51,6 +51,10 @@ UNSAFE_TYPEVAR_SOURCE = textwrap.dedent("""\
 _NO_RUFF = ("--ignore", "ruff-imports,ruff-format")
 _TYPEVAR_IMPORT = "from typing import TypeVar"
 
+_SELF_METHOD = "class Shape:\n    def copy{brackets}(self{annotation}) -> {returns}:\n        return self\n"
+_SELF_TYPEVAR_METHOD = _SELF_METHOD.format(brackets="", annotation=": T", returns="T")
+_SELF_CONVERTED = _SELF_METHOD.format(brackets="", annotation="", returns="Self")
+
 # Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
 _STRING_REFUSED_FUNCTION = 'def joined[_T](x: "list[" "_T]") -> _T: ...\n'
@@ -287,6 +291,72 @@ class TestConsoleReportModifiedSection:
         assert_that(output, contains_string("    `T`: converted to PEP 695 in functions\n"))
         assert_that(output, not_(contains_string("    `T`: unused declaration removed")))
         assert_that(output, contains_string("    `U`: unused declaration removed\n"))
+
+
+class TestSelfType:
+    """main(): a TypeVar that annotates self becomes Self, and the report counts the methods."""
+
+    @pytest.mark.parametrize(
+        ("source", "expected", "entry", "summary"),
+        [
+            pytest.param(
+                _SELF_METHOD.format(brackets="[S]", annotation=": S", returns="S"),
+                f"from typing import Self\n\n\n{_SELF_CONVERTED}",
+                "    1 method uses Self\n",
+                "Modernize 1 file (Python 3.12+).\n\n- methods that use Self: 1",
+                id="type-parameter",
+            ),
+            pytest.param(
+                f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}',
+                f"from typing import Self\n\n\n{_SELF_CONVERTED}",
+                "    `T`: unused declaration removed\n    1 method uses Self\n",
+                "Modernize 1 file (Python 3.12+).\n\n- unused declaration removed: T\n- methods that use Self: 1",
+                id="typevar-is-not-listed-as-converted",
+            ),
+            pytest.param(
+                f"{LEGACY_TYPEVAR_SOURCE}\n\n{_SELF_TYPEVAR_METHOD}",
+                f"from typing import Self\n\n\ndef identity[T](x: T) -> T:\n    return x\n\n\n{_SELF_CONVERTED}",
+                "    `T`: converted to PEP 695 in functions\n    1 method uses Self\n",
+                "Modernize 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T\n- methods that use Self: 1",
+                id="typevar-shared-with-a-function",
+            ),
+        ],
+    )
+    def test_methods_use_self_and_the_report_counts_them(
+        self, tmp_path: Path, source: str, expected: str, entry: str, summary: str
+    ) -> None:
+        """The methods are converted before PEP 695 is applied, so a TypeVar they no longer use is only removed."""
+        target = tmp_path / "mod.py"
+        target.write_text(source)
+
+        report = _report_of(tmp_path, str(target), "--py", "3.12")
+
+        assert_that(target.read_text(), equal_to(expected))
+        assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
+        assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
+        assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{summary}\n```"))
+
+    def test_imported_typevar_becomes_self(self, tmp_path: Path) -> None:
+        """A TypeVar of another project file is localized first, so its methods can use Self."""
+        (tmp_path / "shapes.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n')
+        target = tmp_path / "mod.py"
+        target.write_text(f"from shapes import T\n\n\n{_SELF_TYPEVAR_METHOD}")
+
+        migration.main([str(tmp_path), "--py", "3.12"])
+
+        assert_that(target.read_text(), equal_to(f"from typing import Self\n\n\n{_SELF_CONVERTED}"))
+
+    def test_methods_are_still_counted_when_the_file_is_processed_again(self, tmp_path: Path) -> None:
+        """A second pass, which finds no method to convert, does not hide the methods of the first pass.
+
+        `mod.py` is processed again because `user.py` no longer imports `T` from it once `T` is localized.
+        """
+        (tmp_path / "mod.py").write_text(f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}')
+        (tmp_path / "user.py").write_text("from mod import T\n\n\ndef identity(x: T) -> T:\n    return x\n")
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(report, contains_string("  `mod.py`\n    `T`: unused declaration removed\n    1 method uses Self\n"))
 
 
 class TestPrivateTypeParameterRename:
@@ -1114,9 +1184,15 @@ _ONE_CHANGE_PER_RULE_SOURCE = textwrap.dedent("""\
 
     def parent(path: Path) -> Path:
         return path.parent
+
+
+    class Shape:
+        def copy[S](self: S) -> S:
+            return self
     """)
 
 _UNCHANGED_AND_CHANGED_PER_RULE = {
+    "self-type": (contains_string("def copy[S](self: S) -> S:"), contains_string("def copy(self) -> Self:")),
     "pep695": (contains_string("def identity(x: T) -> T:"), contains_string("def identity[T](x: T) -> T:")),
     "orphans": (contains_string('Unused = TypeVar("Unused")'), not_(contains_string("Unused"))),
     "private-names": (contains_string("def first[_K](items: list[_K]) -> _K:"), contains_string("def first[K](items: list[K]) -> K:")),
