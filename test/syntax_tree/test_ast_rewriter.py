@@ -1078,8 +1078,8 @@ class TestComposeReplacement:
             pytest.param("class C[T, U]:\n    pass\n", "[U]", "class C[U]:\n    pass\n", id="replace"),
         ],
     )
-    def test_python_type_parameters_replaced_as_one_node(self, source: str, replacement: str, expected: str) -> None:
-        """Verify the type parameters of a definition, brackets included, are replaced as one node."""
+    def test_python_type_parameters_replaced_as_one_text_segment(self, source: str, replacement: str, expected: str) -> None:
+        """Verify the type parameters of a definition, brackets included, are replaced as one continuous text segment."""
         root = PythonRstNode.load_from_text(source, "test.py")
         type_parameters = next(node for node in traverse(root) if node.name == "type_params" and node.children)
         rewriter = ASTRewriter(root)

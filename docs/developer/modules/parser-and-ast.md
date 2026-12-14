@@ -130,7 +130,8 @@ name, instead of a `name` or `arg` property.
 
 An `ImplicitNode` has position 0, except the `type_params` of a `def`,
 `async def`, `class` or `type` statement: it spans the brackets (`[T, U]`), so
-a rewrite can replace or remove the type parameters as one node.
+a rewrite can replace or remove the type parameters as one continuous text
+segment.
 
 ## Classify nodes
 
