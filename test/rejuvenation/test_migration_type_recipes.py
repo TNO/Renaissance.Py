@@ -51,6 +51,14 @@ UNSAFE_TYPEVAR_SOURCE = textwrap.dedent("""\
 
 _NO_RUFF = ("--ignore", "ruff-imports,ruff-format")
 
+# Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
+_REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
+_STRING_REFUSED_FUNCTION = 'def joined[_T](x: "list[" "_T]") -> _T: ...\n'
+_RENAMEABLE_FUNCTION = "\n\ndef identity[_T](x: _T) -> _T:\n    return x\n"
+_RENAMED_FUNCTION = "\n\ndef identity[T](x: T) -> T:\n    return x\n"
+_KEPT_PRIVATE_NAME_MESSAGE = UNSAFE_RULES[UnsafeReason.PRIVATE_NAME_KEPT].message
+_KEPT_PRIVATE_NAME_ENTRY = f"**{_KEPT_PRIVATE_NAME_MESSAGE[:1].upper()}{_KEPT_PRIVATE_NAME_MESSAGE[1:]}**\n  `mod.py`: `_T`\n"
+
 
 def _report_of(tmp_path: Path, *args: str) -> str:
     """Run main() with args and --report, and return the Markdown report it wrote."""
@@ -333,37 +341,43 @@ class TestPrivateTypeParameterRename:
         assert_that(output, contains_string(report_line))
         assert_that(output, contains_string("- leading underscore removed: _T"))
 
-    @pytest.mark.parametrize(
-        ("source", "reason"),
-        [
-            pytest.param(
-                "T = 1\n\n\ndef f[_T](x: _T) -> _T:\n    return T\n",
-                UnsafeReason.NEW_NAME_NOT_FREE,
-                id="new-name-not-free",
-            ),
-            pytest.param(
-                'def f[_T](x: "list[" "_T]") -> _T: ...\n',
-                UnsafeReason.USE_NOT_RENAMEABLE,
-                id="use-not-renameable",
-            ),
-        ],
-    )
-    def test_refused_rename_leaves_the_file_unchanged_and_is_listed_for_manual_review(
-        self,
-        tmp_path: Path,
-        source: str,
-        reason: UnsafeReason,
-    ) -> None:
-        """A name the recipe cannot rename safely stays as it is, under its reason in NEEDS MANUAL REVIEW."""
+    def test_refused_rename_leaves_the_file_unchanged_and_is_listed_for_manual_review(self, tmp_path: Path) -> None:
+        """A name that keeps its underscore in every definition leaves the file as it is and is listed under NEEDS MANUAL REVIEW."""
         target = tmp_path / "mod.py"
-        target.write_text(source)
+        target.write_text(_REFUSED_RENAME_SOURCE)
 
         output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
 
-        message = UNSAFE_RULES[reason].message
-        assert_that(target.read_text(), equal_to(source))
-        assert_that(output, contains_string("NEEDS MANUAL REVIEW (1)"))
-        assert_that(output, contains_string(message[:1].upper() + message[1:]))
+        assert_that(target.read_text(), equal_to(_REFUSED_RENAME_SOURCE))
+        assert_that(output, contains_string("0 modified, 1 need manual review"))
+        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
+
+    def test_name_refused_in_one_function_only_is_listed_as_modified_and_for_manual_review(self, tmp_path: Path) -> None:
+        """A name renamed in one function and refused in another is in both sections, as the file did change."""
+        target = tmp_path / "mod.py"
+        target.write_text(_REFUSED_RENAME_SOURCE + _RENAMEABLE_FUNCTION)
+
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(target.read_text(), equal_to(_REFUSED_RENAME_SOURCE + _RENAMED_FUNCTION))
+        assert_that(output, contains_string("1 modified, 1 need manual review"))
+        assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
+        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
+
+    def test_rename_is_still_listed_when_the_file_is_processed_again(self, tmp_path: Path) -> None:
+        """A second pass, which only finds the refused `_T`, does not hide the rename of the first pass.
+
+        `mod.py` is processed again because `user.py` no longer imports `T` from it once `T` is localized.
+        """
+        target = tmp_path / "mod.py"
+        target.write_text('from typing import TypeVar\n\nT = TypeVar("T")\n\n\n' + _STRING_REFUSED_FUNCTION + _RENAMEABLE_FUNCTION)
+        (tmp_path / "user.py").write_text("from mod import T\n\n\ndef identity(x: T) -> T:\n    return x\n")
+
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(target.read_text(), contains_string(_RENAMED_FUNCTION))
+        assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
+        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
 
 
 def _table_cell(cell: str) -> str:
