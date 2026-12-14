@@ -19,8 +19,7 @@ lazy from pathlib import Path
 
 import libcst as cst
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, matches_regexp, not_, same_instance
-lazy from hamcrest.core.matcher import Matcher
+from hamcrest import assert_that, contains_string, equal_to, matches_regexp, none, not_, not_none, same_instance
 lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
@@ -50,6 +49,7 @@ UNSAFE_TYPEVAR_SOURCE = textwrap.dedent("""\
     """)
 
 _NO_RUFF = ("--ignore", "ruff-imports,ruff-format")
+_TYPEVAR_IMPORT = "from typing import TypeVar"
 
 # Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
@@ -91,43 +91,28 @@ class TestProcessFile:
 
         report = migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset[str]())
 
-        assert_that(report.error, not_(None))
-        assert_that(report.result, equal_to(None))
+        assert_that(report.error, not_none())
+        assert_that(report.result, none())
 
 
 class TestRuffCleanup:
     """main(): the final ruff pass cleans up the imports and type parameter names of the modified files."""
 
     @pytest.mark.parametrize(
-        ("extra_args", "import_matcher", "layout_matcher"),
+        ("extra_args", "imports", "numbers"),
         [
-            pytest.param([], not_(contains_string("TypeVar")), contains_string("[1, 2]"), id="default-cleans-and-formats"),
-            pytest.param(
-                ["--ignore", "ruff-imports"],
-                contains_string("from typing import TypeVar"),
-                contains_string("[1, 2]"),
-                id="ignore-ruff-imports-keeps-import",
-            ),
-            pytest.param(
-                ["--ignore", "ruff-format"],
-                not_(contains_string("TypeVar")),
-                contains_string("[1,2]"),
-                id="ignore-ruff-format-keeps-layout",
-            ),
-            pytest.param(
-                list(_NO_RUFF),
-                contains_string("from typing import TypeVar"),
-                contains_string("[1,2]"),
-                id="ignore-both-keeps-import-and-layout",
-            ),
+            pytest.param([], [], "NUMBERS = [1, 2]", id="default-cleans-and-formats"),
+            pytest.param(["--ignore", "ruff-imports"], [_TYPEVAR_IMPORT], "NUMBERS = [1, 2]", id="ignore-ruff-imports-keeps-import"),
+            pytest.param(["--ignore", "ruff-format"], [], "NUMBERS = [1,2]", id="ignore-ruff-format-keeps-layout"),
+            pytest.param(list(_NO_RUFF), [_TYPEVAR_IMPORT], "NUMBERS = [1,2]", id="ignore-both-keeps-import-and-layout"),
         ],
     )
     def test_unused_typevar_import_cleanup_and_format(
         self,
         tmp_path: Path,
         extra_args: list[str],
-        import_matcher: Matcher[str],
-        layout_matcher: Matcher[str],
+        imports: list[str],
+        numbers: str,
     ) -> None:
         """ruff-imports drops the redundant TypeVar import and ruff-format formats the file; conversion runs either way."""
         target = tmp_path / "mod.py"
@@ -138,8 +123,8 @@ class TestRuffCleanup:
         assert_that(exit_code, equal_to(0))
         written = target.read_text()
         assert_that(written, contains_string("def identity[T]"))
-        assert_that(written, import_matcher)
-        assert_that(written, layout_matcher)
+        assert_that([line for line in written.splitlines() if "import" in line], equal_to(imports))
+        assert_that(written, contains_string(numbers))
 
     @pytest.mark.parametrize(
         ("source", "signature"),
