@@ -57,6 +57,12 @@ Three cases
 - Each captured type parameter is an AST node.
 - A type parameter written in the pattern, such as `[T]`, matches only that name.
 
+## Scenario: Placeholders for the name of a function or class
+
+- `$f` in `def $f` or `async def $f`, and `$c` in `class $c`, captures the name as an AST node.
+- A placeholder used in a name and again elsewhere matches only the same name: `class $c:\n    def $f(self) -> $c:`
+  matches `class Shape:` with `-> Shape`, not `class Other:` with `-> Shape`.
+
 ## Scenario: Placeholders for keyword arguments
 
 - `**$$kws` in `class $c($$bases, **$$kws):` or `f($$args, **$$kws)` matches any number of keyword arguments of a class
@@ -81,6 +87,9 @@ Three cases
   matches every function, whatever kinds of parameters it has.
 - `$$args` alone, as in `def $f($$args):`, matches only positional-or-keyword parameters without a default value.
   What a lone `$$args` should match is open in [issue 22](https://github.com/TNO/Renaissance.Py/issues/22).
+- `$a` alone, as in `def $f($a):`, captures a whole parameter, with its annotation: `x: int`.
+- In `$a: int`, `$a` captures the parameter's name as an AST node, and the annotation must match: `def $f($a: int):`
+  matches `def f(x: int):`, not `def f(x: str):` or `def f(x):`.
 
 ## Scenario: Robustness for occurrence of implicit placeholders
 

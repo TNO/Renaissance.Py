@@ -20,8 +20,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/syntax_tree/test_pattern_kind.py`
     - `test/python/ast/test_python_matcher.py`
     - `test/python/ast/test_python_pattern_absent_parts.py`
+    - `test/python/ast/test_python_pattern_definition_names.py`
     - `test/python/ast/test_python_pattern_factory.py`
     - `test/python/ast/test_python_pattern_imports.py`
+    - `test/python/ast/test_python_pattern_parameters.py`
     - `test/python/ast/test_python_pattern_type_parameters.py`
     - `test/python/ast/test_python_pattern_keywords.py`
     - `test/c_cpp/test_c_match_finder.py`
