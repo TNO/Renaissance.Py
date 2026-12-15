@@ -128,19 +128,6 @@ class TestTypeCheckingToLazy:
         """Each import of a module-level TYPE_CHECKING block becomes a lazy import, and the if is removed."""
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
-    @pytest.mark.parametrize(
-        ("source", "expected"),
-        [
-            pytest.param("if TYPE_CHECKING:\n    import os\n    import sys\nif False:\n    from a import b, c\n", 3, id="two-blocks"),
-            pytest.param("if TYPE_CHECKING:\n    import os\n    X = int\n", 0, id="block-left-unchanged"),
-        ],
-    )
-    def test_counts_the_imports_of_the_converted_blocks(self, mocker: MockerFixture, source: str, expected: int) -> None:
-        """Each import statement of a converted block counts once, however many names it imports."""
-        recipe = create_recipe(mocker, source)
-        recipe.run()
-        assert_that(recipe.lazy_imports, equal_to(expected))
-
     @pytest.mark.parametrize("converted", [pytest.param(case.values[1], id=case.id) for case in CONVERTED])
     def test_converted_code_compiles_and_stays_unchanged(self, mocker: MockerFixture, converted: str) -> None:
         """The converted code compiles, and running the recipe on it again changes nothing."""

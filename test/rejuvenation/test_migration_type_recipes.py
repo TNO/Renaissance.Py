@@ -1099,6 +1099,12 @@ class TestLazyImports:
                 id="only-lazy-imports",
             ),
             pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    lazy import sys\nif False:\n    from a import b, c\n",
+                "    3 imports made lazy\n",
+                "Modernize 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 3",
+                id="two-blocks",
+            ),
+            pytest.param(
                 f"if False:\n    import os\n\n{LEGACY_TYPEVAR_SOURCE}",
                 "    `T`: converted to PEP 695 in functions\n    1 import made lazy\n",
                 "Modernize 1 file (Python 3.15+).\n\n- converted to PEP 695 in functions: T\n- TYPE_CHECKING imports made lazy: 1",
