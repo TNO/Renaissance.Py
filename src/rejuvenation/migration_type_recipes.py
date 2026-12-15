@@ -26,10 +26,10 @@ lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
-from rejuvenation.recipe_changes import convert_methods_to_self, rename_private_type_parameters
+from rejuvenation.recipe_changes import convert_methods_to_self, make_imports_lazy, rename_private_type_parameters
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.step_runner import Step, run_steps
-from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
+from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM
 from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
@@ -351,12 +351,11 @@ def _make_imports_lazy(report: FileReport, min_python: tuple[int, int]) -> FileR
     if report.error is not None or min_python < PEP_810_MINIMUM:
         return report
     try:
-        recipe = TypeCheckingToLazy(report.path)
-        recipe.run()
+        lazy_imports = make_imports_lazy(report.path)
     except Exception as exc:
         _LOGGER.debug("%s failed", report.path, exc_info=True)
         return replace(report, error=f"{type(exc).__name__}: {exc}")
-    return replace(report, lazy_imports=recipe.lazy_imports)
+    return replace(report, lazy_imports=lazy_imports)
 
 
 def _files(count: int) -> str:

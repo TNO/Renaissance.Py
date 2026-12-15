@@ -47,17 +47,10 @@ class TypeCheckingToLazy(PythonRefactoring):
     A block stays unchanged when it has an `else` or `elif`, holds a statement that is not an import, a star import
     or a `__future__` import, imports a name that a builtin or an earlier statement already binds, or is not at module
     level.
-
-    Attributes:
-        lazy_imports: The number of import statements in the blocks that run() replaced.
-
     """
-
-    lazy_imports: int = 0
 
     def run(self) -> None:
         """Rewrite every eligible block, then commit the result."""
-        self.lazy_imports = 0
         create = self.pattern_factory.create_statements
         import_patterns = _ImportPatterns(
             imports=[create(text) for text in IMPORTS],
@@ -66,27 +59,25 @@ class TypeCheckingToLazy(PythonRefactoring):
         )
         for block in TYPE_CHECKING_BLOCKS:
             for match in match_pattern(self.body, create(block), recursive=False):
-                import_count = _lazy_import_count(match.expansions["$$includes"], self.body, import_patterns)
-                if import_count:
+                if _can_be_lazy_block(match.expansions["$$includes"], self.body, import_patterns):
                     self.replace("$$includes", match, include_comments=False, transforms={"$$includes": _make_lazy})
-                    self.lazy_imports += import_count
         self.commit()
 
 
-def _lazy_import_count(
+def _can_be_lazy_block(
     statements: Sequence[PythonRstNode],
     module_body: Sequence[PythonRstNode],
     import_patterns: _ImportPatterns,
-) -> int:
-    """Return the number of statements, or 0 if one cannot be a lazy import or imports a name already bound.
+) -> bool:
+    """Return whether each statement can be a lazy import and none imports a name already bound.
 
     The statements are the content of one of the blocks in module_body.
     """
     imports = [statement.node for statement in statements if _can_be_lazy(statement, import_patterns)]
     if len(imports) != len(statements):
-        return 0
+        return False
     bound = _names_bound_before(imports[0], [statement.node for statement in module_body])
-    return 0 if bound & _imported_names(imports) else len(imports)
+    return not bound & _imported_names(imports)
 
 
 def _imported_names(imports: Sequence[ast.AST]) -> set[str]:
