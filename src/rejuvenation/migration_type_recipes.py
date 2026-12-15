@@ -4,11 +4,11 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 syntax and typing-only imports to PEP 810.
+"""CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 and Self, and typing-only imports to PEP 810.
 
 Runs the rules chosen with --select and --ignore, all of them by default, on a file or directory: TypeParameterCheck,
-PrivateTypeParameterCheck, TypeCheckingToLazy from Python 3.15 on, and ruff. Reports which files were modified and
-which need manual review.
+SelfType, PrivateTypeParameterCheck, TypeCheckingToLazy from Python 3.15 on, and ruff. Reports which files were
+modified and which need manual review.
 
 Example:
     python src/rejuvenation/migration_type_recipes.py ./repo --py 3.12 --report review.md --exclude folder/types.py,tests
@@ -20,13 +20,13 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
-from rejuvenation.recipe_changes import rename_private_type_parameters
+from rejuvenation.recipe_changes import convert_methods_to_self, rename_private_type_parameters
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.step_runner import Step, run_steps
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
@@ -52,6 +52,7 @@ class Rule(StrEnum):
     """A step of the migration, chosen by name with --select and --ignore; listed in the order the steps run."""
 
     LOCALIZE = "localize"
+    SELF_TYPE = "self-type"
     PEP695 = "pep695"
     ORPHANS = "orphans"
     PRIVATE_NAMES = "private-names"
@@ -63,6 +64,7 @@ class Rule(StrEnum):
 _ALL_RULES = frozenset(Rule)
 _RULE_DESCRIPTIONS = {
     Rule.LOCALIZE: "copy the declarations of imported project type parameters into the importing file (needs pep695)",
+    Rule.SELF_TYPE: "replace a TypeVar that annotates self or cls by Self",
     Rule.PEP695: "convert TypeVar, ParamSpec and TypeVarTuple usage in functions to PEP 695 syntax",
     Rule.ORPHANS: "remove type parameter declarations that nothing uses",
     Rule.PRIVATE_NAMES: "drop the leading underscore of PEP 695 type parameters",
@@ -82,6 +84,7 @@ class FileReport:
     reasons: dict[str, dict[str, UnsafeReason]] | None = None
     kinds: dict[str, str] | None = None
     ignored: frozenset[str] = frozenset()
+    self_methods: int = 0
     lazy_imports: int = 0
 
 
@@ -172,10 +175,10 @@ def _parse_paths(text: str) -> list[Path]:
 
 
 def has_fixed(report: FileReport) -> bool:
-    """Return True if any phase of report.result fixed at least one name, or an import was made lazy."""
+    """Return True if any phase of report.result fixed at least one name, a method uses Self or an import was made lazy."""
     if report.result is None:
         return False
-    return report.lazy_imports > 0 or any("fixed" in phase.values() for phase in report.result.values())
+    return report.self_methods > 0 or report.lazy_imports > 0 or any("fixed" in phase.values() for phase in report.result.values())
 
 
 def has_unsafe(report: FileReport) -> bool:
@@ -184,10 +187,28 @@ def has_unsafe(report: FileReport) -> bool:
 
 
 def is_clean(report: FileReport) -> bool:
-    """Return True if report.result found no type parameter usage at all, and no import was made lazy."""
+    """Return True if report.result found no type parameter usage at all, and has_fixed is False."""
     if report.result is None:
         return False
-    return report.lazy_imports == 0 and not any(phase for phase in report.result.values())
+    return not has_fixed(report) and not any(phase for phase in report.result.values())
+
+
+def _type_parameter_check(
+    path: Path,
+    *,
+    min_python: tuple[int, int],
+    project_root: Path,
+    project_wide_imported_names: frozenset[str],
+    selection: Selection,
+) -> TypeParameterCheck:
+    """Return TypeParameterCheck for the file as it is now on disk, set up for this run."""
+    recipe = TypeParameterCheck(path)
+    recipe.min_python = min_python
+    recipe.project_root = project_root
+    recipe.project_wide_imported_names = project_wide_imported_names
+    recipe.ignore_localize_origins = selection.excluded_files
+    recipe.localize_imports = Rule.LOCALIZE in selection.rules
+    return recipe
 
 
 def process_file(
@@ -201,30 +222,39 @@ def process_file(
     """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
     pep695 runs TypeParameterCheck's cross_file and converted phases, orphans its orphaned phase, and private-names
-    PrivateTypeParameterCheck as the renamed phase. The FileReport holds only the phases that ran. Any exception is
-    caught, logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
+    PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType between cross_file and converted, so a
+    method gets Self and not a type parameter. The FileReport holds only the phases that ran. Any exception is caught,
+    logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
     """
     try:
-        recipe = TypeParameterCheck(path)
-        recipe.min_python = min_python
-        recipe.project_root = project_root
-        recipe.project_wide_imported_names = project_wide_imported_names
-        recipe.ignore_localize_origins = selection.excluded_files
-        recipe.localize_imports = Rule.LOCALIZE in selection.rules
+        new_recipe = partial(
+            _type_parameter_check,
+            path,
+            min_python=min_python,
+            project_root=project_root,
+            project_wide_imported_names=project_wide_imported_names,
+            selection=selection,
+        )
         result: dict[str, dict[str, str]] = {}
         reasons: dict[str, dict[str, UnsafeReason]] = {}
+        kinds: dict[str, str] = {}
+        ignored: set[str] = set()
+        recipe = new_recipe()
         if Rule.PEP695 in selection.rules:
-            result |= run_steps(
-                [
-                    Step("cross_file", recipe, recipe.localize_imported_typevars),
-                    Step("converted", recipe, recipe.convert_declared_typevars),
-                ],
-            )
-            reasons |= {"cross_file": recipe.cross_file_unsafe_reasons, "converted": recipe.converted_unsafe_reasons}
+            result |= run_steps([Step("cross_file", recipe, recipe.localize_imported_typevars)])
+            reasons["cross_file"] = recipe.cross_file_unsafe_reasons
+            kinds |= recipe.type_param_kinds
+            ignored = recipe.ignored_names
+        self_methods = convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
+        if self_methods:
+            recipe = new_recipe()
+        if Rule.PEP695 in selection.rules:
+            result |= run_steps([Step("converted", recipe, recipe.convert_declared_typevars)])
+            reasons["converted"] = recipe.converted_unsafe_reasons
         if Rule.ORPHANS in selection.rules:
             result |= run_steps([Step("orphaned", recipe, recipe.remove_orphaned_declarations)])
             reasons["orphaned"] = recipe.orphaned_unsafe_reasons
-        kinds = dict(recipe.type_param_kinds)
+        kinds |= recipe.type_param_kinds
         if Rule.PRIVATE_NAMES in selection.rules:
             renamed = rename_private_type_parameters(path)
             result["renamed"] = renamed.statuses
@@ -239,15 +269,16 @@ def process_file(
         error=None,
         reasons=reasons,
         kinds=kinds,
-        ignored=frozenset(recipe.ignored_names),
+        ignored=frozenset(ignored),
+        self_methods=self_methods,
     )
 
 
 def _merge_reports(first: FileReport, second: FileReport) -> FileReport:
     """Return the report of a file processed twice: second's names replace first's, and first's other names stay.
 
-    A name that first fixed stays fixed. A reason from first is dropped when second evaluated the same name again. A
-    second that errored is returned as it is.
+    The methods that use Self are added up. A name that first fixed stays fixed. A reason from first is dropped when
+    second evaluated the same name again. A second that errored is returned as it is.
     """
     if second.error is not None or first.result is None or second.result is None:
         return second
@@ -267,6 +298,7 @@ def _merge_reports(first: FileReport, second: FileReport) -> FileReport:
         },
         kinds={**(first.kinds or {}), **(second.kinds or {})},
         ignored=first.ignored | second.ignored,
+        self_methods=first.self_methods + second.self_methods,
     )
 
 
@@ -358,9 +390,9 @@ def _format_manual_review_line(reports: Sequence[FileReport]) -> str | None:
 def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int, int]) -> str:
     """Build the copy-pasteable commit message: what was done to which names, and what is left for manual review.
 
-    Names are grouped by action with the number of files they were fixed in, followed by the number of imports made
-    lazy. The subject names PEP 695 when a function was converted and no import was made lazy, and is "Modernize N
-    files" otherwise. The manual review line is left out when no file needs review.
+    Names are grouped by action with the number of files they were fixed in, followed by the number of methods that use
+    Self and of imports made lazy. The subject names PEP 695 when a function was converted and both numbers are zero,
+    and is "Modernize N files" otherwise. The manual review line is left out when no file needs review.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -370,11 +402,14 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
                 names_by_action[action][name] += 1
     version = ".".join(map(str, min_python))
     changes = [f"- {action}: {_format_names(file_counts)}" for action, file_counts in names_by_action.items() if file_counts]
+    self_methods = sum(report.self_methods for report in reports)
+    if self_methods:
+        changes.append(f"- methods that use Self: {self_methods}")
     lazy_imports = sum(report.lazy_imports for report in reports)
     if lazy_imports:
         changes.append(f"- TYPE_CHECKING imports made lazy: {lazy_imports}")
     converted = names_by_action[_FIXED_DESCRIPTIONS["converted"]]
-    if converted and not lazy_imports:
+    if converted and not self_methods and not lazy_imports:
         subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
     else:
         subject = f"Modernize {_files(len(modified))}"
@@ -496,9 +531,11 @@ def _fixed_descriptions(report: FileReport) -> dict[str, list[str]]:
 
 
 def _modified_entry(report: FileReport, project_root: Path) -> list[str]:
-    """Return the MODIFIED lines for one file: its path relative to project_root, what was done to each name, the lazy imports."""
+    """Return the MODIFIED lines for one file: its path relative to project_root, then what was done to its names, methods and imports."""
     lines = [f"  {_code(report.path.relative_to(project_root))}"]
     lines.extend(f"    {_code(name)}: {', '.join(texts)}" for name, texts in _fixed_descriptions(report).items())
+    if report.self_methods:
+        lines.append("    1 method uses Self" if report.self_methods == 1 else f"    {report.self_methods} methods use Self")
     if report.lazy_imports:
         imports = "1 import" if report.lazy_imports == 1 else f"{report.lazy_imports} imports"
         lines.append(f"    {imports} made lazy")
