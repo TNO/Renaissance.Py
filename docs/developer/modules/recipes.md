@@ -57,8 +57,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
   rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
-- `src/rejuvenation/recipe_changes.py`: runs `SelfType` and `PrivateTypeParameterCheck` for the CLI and finds out what
-  they changed.
+- `src/rejuvenation/recipe_changes.py`: runs `SelfType`, `PrivateTypeParameterCheck` and `TypeCheckingToLazy` for the
+  CLI and finds out what they changed.
 
 ## Public entry points
 
@@ -100,9 +100,9 @@ pages describe what they change and refuse; this page says where it is decided.
   equal one `"unsafe"`, and a name that is left has the reason `PRIVATE_NAME_KEPT`. The outcome is the `renamed` phase
   of the report.
 
-- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
-  statements in those blocks. It is run with `cli.py refactor`, and by the CLI for `lazy-imports` when `--py`
-  is at least `PEP_810_MINIMUM`.
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. It is run with `cli.py refactor`. It reports
+  nothing: for `lazy-imports`, when `--py` is at least `PEP_810_MINIMUM`, the migration CLI calls `make_imports_lazy`,
+  which counts the lazy imports at module level before and after `run()`.
 
 - `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
   `Class.method`. It is run with `cli.py refactor`. For `self-type`, the migration CLI calls `convert_methods_to_self`,
@@ -228,7 +228,7 @@ placeholder captures, so `_can_be_lazy` matches each captured statement against 
 rejects a statement that matches `STAR_IMPORT`, or whose `$module` is `__future__`: a pattern
 `from __future__ import $$names` cannot be parsed, since Python checks the names of a `__future__` import. A block
 is rewritten when all its statements are accepted
-(`_lazy_import_count`) and none of them imports a name that is already bound. `_names_bound_before` takes those names
+(`_can_be_lazy_block`) and none of them imports a name that is already bound. `_names_bound_before` takes those names
 from the `builtins` module and from a `symtable` of the module's statements before the block.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it
 stays, and with `_make_lazy` as the transform of `$$includes`.
