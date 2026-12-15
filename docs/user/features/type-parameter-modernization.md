@@ -36,19 +36,21 @@ def first(items: list[T]) -> T: ...
 On xarray, the tool converted type parameters in 8 files
 ([pydata/xarray#11768](https://github.com/pydata/xarray/pull/11768/commits/bb6033218eee48be64aba921265e3dd4e5aea106)).
 
-The tool runs four phases on each file. Each phase is a rule, named in brackets, that `--select` and `--ignore` choose
+The tool runs five phases on each file. Each phase is a rule, named in brackets, that `--select` and `--ignore` choose
 (see *Rules*):
 
 1. **Localize** (`localize`). An import of a type parameter from another project file (`from shapes import T`) is
    replaced by a copy of its declaration. It runs only together with `pep695`.
-2. **Convert** (`pep695`). Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
+2. **Use `Self`** (`self-type`). `def copy(self: T) -> T` becomes `def copy(self) -> Self`, see
+   [Self type](self-type.md). It runs before `pep695`, which would give the method its own `[T]`.
+3. **Convert** (`pep695`). Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
    constraints and `default=` (`def f[T: str = str](...)`). Arguments that type checkers do not use are dropped:
    `covariant=` and `contravariant=`, `bound=` on a `ParamSpec` or `TypeVarTuple`, an unknown keyword and a
    `**mapping`. A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do
    methods of a class generic over `T` (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
-3. **Remove** (`orphans`). A module-level declaration that nothing uses any more is deleted, including one left
+4. **Remove** (`orphans`). A module-level declaration that nothing uses any more is deleted, including one left
    behind by `ruff`'s `UP046` or `UP047`.
-4. **Drop the underscore** (`private-names`). `def f[_T](x: _T)` becomes `def f[T](x: T)`, see
+5. **Drop the underscore** (`private-names`). `def f[_T](x: _T)` becomes `def f[T](x: T)`, see
    [Private type parameters](private-type-parameters.md).
 
 Files are processed origins first, and again while the names other files import from them change. A declaration left
@@ -348,9 +350,10 @@ The rules run in this order:
 | Rule            | Effect                                                                                          |
 | --------------- | ----------------------------------------------------------------------------------------------- |
 | `localize`      | Replace imports of project type parameters by a copy of their declaration (phase 1)             |
-| `pep695`        | Convert the functions to PEP 695 syntax (phase 2)                                               |
-| `orphans`       | Remove declarations that nothing uses (phase 3)                                                 |
-| `private-names` | Drop the leading underscore of PEP 695 type parameters (phase 4)                                |
+| `self-type`     | Replace a `TypeVar` that annotates `self` or `cls` by `Self` (phase 2)                          |
+| `pep695`        | Convert the functions to PEP 695 syntax (phase 3)                                               |
+| `orphans`       | Remove declarations that nothing uses (phase 4)                                                 |
+| `private-names` | Drop the leading underscore of PEP 695 type parameters (phase 5)                                |
 | `lazy-imports`  | Make the imports of `TYPE_CHECKING` blocks lazy, with `--py 3.15` or higher                     |
 | `ruff-imports`  | Remove unused imports and sort the imports of the modified files (see *The ruff rules*)         |
 | `ruff-format`   | Format the modified files (see *The ruff rules*)                                                |
@@ -434,16 +437,16 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 - The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
   it was also converted. The reasons table counts names, and is left out when nothing needs review.
 - `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
-  declaration removed, and leading underscore removed. A file with lazy imports also gets a line such as
-  `2 imports made lazy`.
+  declaration removed, and leading underscore removed. A file can also get a line such as `2 methods use Self` or
+  `2 imports made lazy`. A method that `self-type` leaves unchanged is not listed.
 - `EXCLUDED` lists the `--exclude` paths, a directory with its number of files. Their files are not counted as
   processed. With `--exclude` or `--ignore localize`, the kinds table gets an `Ignored` column: each name kept
   imported, once per importing file.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
   of a syntax error, follow in a code block.
 - `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
-  of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files` when a function was converted
-  and no import was made lazy, and with `Modernize N files` otherwise.
+  of methods that use `Self` and of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files`
+  when a function was converted and both numbers are zero, and with `Modernize N files` otherwise.
 
 ### Exit codes
 

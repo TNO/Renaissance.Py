@@ -57,7 +57,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
   rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
-- `src/rejuvenation/recipe_changes.py`: runs `PrivateTypeParameterCheck` for the CLI and finds out what it changed.
+- `src/rejuvenation/recipe_changes.py`: runs `SelfType` and `PrivateTypeParameterCheck` for the CLI and finds out what
+  they changed.
 
 ## Public entry points
 
@@ -104,7 +105,8 @@ pages describe what they change and refuse; this page says where it is decided.
   is at least `PEP_810_MINIMUM`.
 
 - `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
-  `Class.method`. It is run with `cli.py refactor`.
+  `Class.method`. It is run with `cli.py refactor`. For `self-type`, the migration CLI calls `convert_methods_to_self`,
+  which counts the methods with an annotated first parameter before and after `run()`.
 
 ## Internal structure
 
@@ -192,6 +194,10 @@ before the files importing from them (`processing_order`); the files of an impor
 the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project imports
 from it change. A name fixed the first time stays fixed in the report. A re-export through `pkg/__init__.py` is
 localized there first, so its importers copy it from that file.
+
+In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it would not convert a method that uses an
+imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695. When it changed the file,
+`process_file` creates a new `TypeParameterCheck`, since a recipe keeps the source it was created with.
 
 `TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
 imports as the project wrote them. Files that errored and excluded files are skipped.

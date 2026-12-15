@@ -92,8 +92,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_self_type.py`
     - `test/recipes/test_import_edits.py`
     - `test/python/ast/test_python_ast_util.py`
+    - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/self_type.py`, `src/renaissance/recipes/import_edits.py`,
-  `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`
+  `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`,
+  `src/rejuvenation/recipe_changes.py`
 
 ## 6. Private type parameters
 

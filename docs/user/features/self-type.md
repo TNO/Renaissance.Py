@@ -80,7 +80,7 @@ A `.py` file whose project targets Python 3.12 or later.
 
 - A method with a decorator other than `@classmethod`, such as `@overload` or `@property`, and an `async def` are
   not converted.
-- A `TypeVar` imported from another file is not converted.
+- A `TypeVar` imported from another file is only converted by the migration CLI, with its `localize` and `pep695` rules.
 - `T = typing.TypeVar(...)` is not read as a declaration.
 - A method that returns `self` with the class as return type (`-> Shape`) is not converted. With `Self`, a call on a
   subclass returns the subclass, which can break a caller: `[Circle().scale()]` becomes a `list[Circle]`, which
@@ -137,6 +137,7 @@ class C(A): ...
 - `test/recipes/test_self_type.py`
 - `test/recipes/test_import_edits.py`
 - `test/python/ast/test_python_ast_util.py`
+- `test/rejuvenation/test_migration_type_recipes.py`
 
 ## Implemented by code modules
 
@@ -144,6 +145,7 @@ class C(A): ...
 - `src/renaissance/recipes/self_type.py`
 - `src/renaissance/recipes/import_edits.py`
 - `src/renaissance/integrations/python/ast/util.py`
+- `src/rejuvenation/recipe_changes.py`
 
 ## API entry points
 
@@ -153,6 +155,9 @@ python src/rejuvenation/cli.py refactor SelfType [FILE]
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
 `__pycache__`.
+
+The rule `self-type` of the migration CLI runs it too, after copying the declarations of imported type parameters into the
+file, see [Type parameter modernization](type-parameter-modernization.md).
 
 ## Change considerations
 
