@@ -33,7 +33,7 @@ refuse; this page says where it is decided.
 - `src/renaissance/recipes/type_parameter_rules.py`: the reasons a type parameter is left unconverted, and the refusal
   rules.
 - `src/renaissance/recipes/type_parameter_declarations.py`: finds, reads and rewrites a declaration
-  (`T = TypeVar(...)`), also those a file imports from other project files (`imported_type_param_declarations`).
+  (`T = TypeVar(...)`), also those a file imports from other project files (`ImportedDeclarations`).
 - `src/renaissance/recipes/type_parameter_uses.py`: finds where a declared or imported name is used.
 - `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`, which drops the leading
   underscore from the type parameters of functions and classes and from every use they bind.
@@ -74,11 +74,11 @@ refuse; this page says where it is decided.
   `ConvertTypeParameters` as the `converted` phase, and `orphans` runs `RemoveOrphanedTypeParameters` as the
   `orphaned` phase. It first sets these attributes:
 
-    | Attribute                     | Recipe                         | Value                                                                    |
-    | ----------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
-    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                                                   |
-    | `imported_declarations`       | `ConvertTypeParameters`        | `imported_type_param_declarations` of the file, without excluded origins |
-    | `project_wide_imported_names` | both                           | `ProjectImportGraph.imported_names` of the file                          |
+    | Attribute                     | Recipe                  | Value                                                        |
+    | ----------------------------- | ----------------------- | ------------------------------------------------------------ |
+    | `min_python`                  | `ConvertTypeParameters` | `--py`                                                       |
+    | `imported_declarations`       | `ConvertTypeParameters` | `ImportedDeclarations.of` the file, without excluded origins |
+    | `project_wide_imported_names` | both                    | `ProjectImportGraph.imported_names` of the file              |
 
     `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
     with a reason `"unsafe"`, and a name left without a reason is not reported.
@@ -178,9 +178,9 @@ Parsing with libcst takes most of the time, so `RemoveOrphanedTypeParameters` ta
 imports as the project wrote them. Files that errored and excluded files are skipped.
 
 A converted importer no longer uses `from shapes import T`, which `ruff-imports` then removes. `_remove_newly_orphaned`
-reads the imports again into a new `ProjectImportGraph`, and runs `RemoveOrphanedTypeParameters` again on each file
-that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase, and `ruff-imports`
-runs on the files it changed. Without `ruff-imports` the imports stay, so this step is skipped.
+reads the imports of the changed files again (`ProjectImportGraph.refresh`), and runs `RemoveOrphanedTypeParameters`
+again on each file that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase, and
+`ruff-imports` runs on the files it changed. Without `ruff-imports` the imports stay, so this step is skipped.
 
 ### Private type parameters
 
@@ -280,7 +280,8 @@ Extensions that would convert more, without being defects.
 
 The feature pages show what each case does to the user's code, mostly under *Known limitations*.
 
-- Every file is parsed and analysed, with no caching.
+- Every file is parsed and analysed, with no caching between recipes. Only `ImportedDeclarations` keeps each origin
+  it read for the rest of the run.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
