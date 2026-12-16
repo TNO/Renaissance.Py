@@ -10,8 +10,10 @@ import textwrap
 lazy from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, contains_string, not_
+from hamcrest import assert_that, contains_string, equal_to, not_
+lazy from pytest_mock import MockerFixture
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_parameter_check import TypeParameterCheck
 
 
@@ -78,3 +80,18 @@ class TestTypeParameterCheck:
         assert_that(output, contains_string("def b[T](x: T) -> T:"))
         assert_that(output, not_(contains_string("T = TypeVar")))
         assert_that(output, not_(contains_string("from file_1 import T")))
+
+    @pytest.mark.parametrize(
+        ("source", "parses"),
+        [
+            pytest.param("x = 1\n", 1, id="nothing-to-change"),
+            pytest.param("from typing import TypeVar\nT = TypeVar('T')\ndef b(x: T) -> T:\n    return x\n", 3, id="converted"),
+        ],
+    )
+    def test_parses_the_file_once_and_after_each_commit(self, tmp_path: Path, mocker: MockerFixture, source: str, parses: int) -> None:
+        """Verify the file is parsed once, and again only when a recipe commits a change; each recipe reuses the tree before it."""
+        load = mocker.spy(PythonCstNode, "load")
+
+        _run(tmp_path / "x.py", source)
+
+        assert_that(load.call_count, equal_to(parses))

@@ -19,10 +19,10 @@ from hypothesis import strategies as st
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.integrations.python.ast.factory import PythonFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.syntax_tree.semantic_kind import SemanticKind
-lazy from renaissance.integrations.python.ast.factory import PythonFactory
 
 
 class TestPythonRefactoring:
@@ -309,3 +309,13 @@ class TestPythonRefactoring:
 
         assert_that(cast("PythonFactory", subject.factory).clazz, same_instance(node_class))
         assert_that(subject.apply_to_string(), equal_to("x = 3\ny = 2\n"))
+
+    def test_recipe_given_a_tree_does_not_parse_the_file(self, mocker: MockerFixture) -> None:
+        """Verify a recipe given the file already parsed works on that tree and does not read the file."""
+        tree = PythonCstNode.load_from_text("x = 1\n", "test_foo.py")
+        create = mocker.spy(PythonFactory, "create")
+
+        subject = PythonRefactoring(Path("test_foo.py"), node_class=PythonCstNode, tree=tree)
+
+        assert_that(create.call_count, equal_to(0))
+        assert_that(subject.typed_root, same_instance(tree))

@@ -23,6 +23,7 @@ from hamcrest import assert_that, contains_string, equal_to, matches_regexp, non
 lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 
@@ -95,6 +96,25 @@ class TestProcessFile:
         written = target.read_text()
         assert_that(written, contains_string("def identity[T](x: T) -> T:"))
         assert_that(written, contains_string('T = TypeVar("T")'))
+
+    @pytest.mark.parametrize(
+        ("source", "parses"),
+        [
+            pytest.param("x = 1\n", 1, id="nothing-to-change"),
+            pytest.param(LEGACY_TYPEVAR_SOURCE, 3, id="converted"),
+        ],
+    )
+    def test_parses_the_file_with_libcst_once_and_after_each_commit(
+        self, tmp_path: Path, mocker: MockerFixture, source: str, parses: int
+    ) -> None:
+        """The type parameter recipes share one libcst parse of the file, which a recipe only renews when it commits a change."""
+        target = tmp_path / "mod.py"
+        target.write_text(source)
+        load = mocker.spy(PythonCstNode, "load")
+
+        migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset[str]())
+
+        assert_that(load.call_count, equal_to(parses))
 
     def test_syntax_error_reported_as_error_not_raised(self, tmp_path: Path) -> None:
         """A file that fails to parse is reported on FileReport.error, not raised."""
