@@ -141,10 +141,11 @@ nav:
           - 9. Find: user/features/find.md
           - 10. Modify: user/features/modify.md
           - 11. Rewrite semantics: user/features/rewrite-semantics.md
-          - 12. Type parameter modernization: user/features/type-parameter-modernization.md
-          - 13. Private type parameters: user/features/private-type-parameters.md
-          - 14. TYPE_CHECKING to lazy imports: user/features/type-checking-to-lazy-imports.md
-          - 15. Self type: user/features/self-type.md
+          - 12. Typing modernisation: user/features/typing-modernisation.md
+          - 13. PEP 695 type parameters: user/features/pep-695-type-parameters.md
+          - 14. Self type: user/features/self-type.md
+          - 15. Private type parameters: user/features/private-type-parameters.md
+          - 16. TYPE_CHECKING to lazy imports: user/features/type-checking-to-lazy-imports.md
 
       - Workflows:
           - Overview: user/workflows/index.md

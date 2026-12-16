@@ -46,9 +46,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code files:** `src/renaissance/common/rewriter.py`, `src/renaissance/syntax_tree/ast_rewriter.py`,
   `src/renaissance/utils/ast_utils.py`
 
-## 3. Type parameter modernization
+## 3. PEP 695 type parameters
 
-- **Feature:** [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- **Feature:** [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md)
 - **Concepts:** [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
 - **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
 - **Test file(s):**
@@ -64,7 +64,6 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_python_refactoring.py`
     - `test/utils/test_cst_utils.py`
     - `test/utils/test_import_resolution.py`
-    - `test/utils/test_ruff_utils.py`
     - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`,
   `src/renaissance/recipes/localize_type_parameters.py`, `src/renaissance/recipes/convert_type_parameters.py`,
@@ -73,7 +72,6 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
   `src/renaissance/recipes/type_parameter_uses.py`,
   `src/renaissance/recipes/python_refactoring.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/utils/import_resolution.py`, `src/renaissance/utils/cst_utils.py`,
-  `src/renaissance/utils/ruff_utils.py`,
   `src/rejuvenation/migration_type_recipes.py`
 
 ## 4. TYPE_CHECKING to lazy imports
@@ -110,3 +108,15 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/integrations/python/ast/util.py`, `src/rejuvenation/migration_type_recipes.py`
+
+## 7. Typing modernisation
+
+- **Feature:** [Typing modernisation](../../user/features/typing-modernisation.md)
+- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Test file(s):**
+    - `test/rejuvenation/test_migration_type_recipes.py`
+    - `test/utils/test_import_resolution.py`
+    - `test/utils/test_ruff_utils.py`
+- **Code file(s):** `src/rejuvenation/migration_type_recipes.py`, `src/renaissance/recipes/outcome.py`,
+  `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/utils/import_resolution.py`,
+  `src/renaissance/utils/ruff_utils.py`

@@ -16,15 +16,16 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a time, for gaps `ruff` does not fully or
 safely cover. This page covers `TypeParameterCheck` and the three recipes it runs, behind
-[Type parameter modernization](../../user/features/type-parameter-modernization.md), `PrivateTypeParameterCheck`, the
+[PEP 695 type parameters](../../user/features/pep-695-type-parameters.md), `PrivateTypeParameterCheck`, the
 recipe behind [Private type parameters](../../user/features/private-type-parameters.md), `TypeCheckingToLazy`, the
-recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), and `SelfType`,
-the recipe behind [Self type](../../user/features/self-type.md). The feature
-pages describe what they change and refuse; this page says where it is decided.
+recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), `SelfType`, the
+recipe behind [Self type](../../user/features/self-type.md), and the migration CLI behind
+[Typing modernisation](../../user/features/typing-modernisation.md). The feature pages describe what they change and
+refuse; this page says where it is decided.
 
 ## Location
 
-- `src/renaissance/recipes/localize_type_parameters.py`: `LocalizeTypeParameters`, which writes the localizations
+- `src/renaissance/recipes/localize_type_parameters.py`: `LocalizeTypeParameters`, which writes the localisations
   that `plan_localizations` decides.
 - `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`, which adds PEP 695 type parameters to
   the functions that use a module-level declaration.
@@ -164,10 +165,10 @@ which the recipe can write code that fails or breaks the files that import the n
 A declaration with no uses left (`uses_of` is empty) is orphaned and removed, unless `REMOVAL_RULES` refuses.
 Conversion skips orphaned names too.
 
-### Localization
+### Localisation
 
 - The origin is parsed with `libcst.parse_module`, and its declaration is copied as written, with the comment trailing
-  it when it is alone on its line (`declaration_text`). All names localized from one import statement are handled
+  it when it is alone on its line (`declaration_text`). All names localised from one import statement are handled
   together.
 - `NAME_NOT_AT_MODULE_LEVEL` is returned when the origin binds a name the arguments use (`declaration_argument_names`)
   only inside a block, or this file binds it to something else (`from_import_sources`).
@@ -175,7 +176,7 @@ Conversion skips orphaned names too.
   (`from_import_binding`). A lazy import of a name the arguments use stays lazy; the constructor is always imported
   eagerly. `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the origin defines
   itself, or one whose module this file cannot name, is imported from the origin.
-- The import a localization replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
+- The import a localisation replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
   `DECLARED_TYPEVAR_EXPORTED` can refuse there, since the planner gets no `project_wide_imported_names`.
 - An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its trailing
   comment. The needed imports, once each, and then the declarations go after the last import that stays, so no import
@@ -190,7 +191,7 @@ The CLI reads the imports of every file, excluded files included, into a `Projec
 before the files importing from them (`processing_order`); the files of an import cycle form one group. After each file,
 the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project imports
 from it change. A name fixed the first time stays fixed in the report. A re-export through `pkg/__init__.py` is
-localized there first, so its importers copy it from that file.
+localised there first, so its importers copy it from that file.
 
 In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it would not convert a method that uses an
 imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695.
@@ -252,7 +253,8 @@ parameters, and each use of the name in the other annotations (`_annotation_uses
 
 ## Related features
 
-- [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- [Typing modernisation](../../user/features/typing-modernisation.md)
+- [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md)
 - [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
@@ -261,11 +263,12 @@ parameters, and each use of the name in the other annotations (`_annotation_uses
 
 - [Type parameters](../../user/concepts/type-parameters.md)
 - [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
-- [Python version gates](../../user/features/type-parameter-modernization.md#feature-type-parameter-modernization-version-gates)
+- [Python version gates](../../user/features/typing-modernisation.md#feature-typing-modernisation-version-gates)
 
 ## Validated by test modules
 
-See *Verified by test modules* in [Type parameter modernization](../../user/features/type-parameter-modernization.md),
+See *Verified by test modules* in [Typing modernisation](../../user/features/typing-modernisation.md),
+[PEP 695 type parameters](../../user/features/pep-695-type-parameters.md),
 [Private type parameters](../../user/features/private-type-parameters.md),
 [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md) and
 [Self type](../../user/features/self-type.md).
@@ -280,7 +283,8 @@ See *Verified by test modules* in [Type parameter modernization](../../user/feat
 - A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: carry it over
   in `type_param_text`. Until then it is dropped.
 - A new refusal rule: add an `UnsafeReason` member, a check function, a `RefusalRule` entry in the stage's tuple and
-  an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, and a section on the feature page.
+  an `UnsafeRule` message in `UNSAFE_RULES`, all in `type_parameter_rules.py`, a section on the recipe's feature page,
+  and a row in *Constraints* of [Typing modernisation](../../user/features/typing-modernisation.md).
 - A new version gate compares `min_python` with a constant holding the minimum Python from the syntax's own PEP, as
   `PEP_696_MINIMUM` and `PEP_810_MINIMUM` do.
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
@@ -288,12 +292,12 @@ See *Verified by test modules* in [Type parameter modernization](../../user/feat
 
 ## Non-goals
 
-The feature page shows what each case does to the user's code, mostly under *Known limitations*.
+The feature pages show what each case does to the user's code, mostly under *Known limitations*.
 
 - Every file is parsed and analysed, with no caching. An origin is parsed once per importing statement, and a file is
   processed again while the names imported from it change.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
-- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localized
+- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localised
   (`_Planner.run` reads only eager top-level `from` imports).
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
@@ -326,11 +330,11 @@ The feature page shows what each case does to the user's code, mostly under *Kno
 Temporary list of defects the code should fix, with their issue where one exists. Each entry moves out once it is
 fixed or accepted as a non-goal.
 
-- The comment lines above a localized declaration are not copied, because the rewriter handles a comment as one line
+- The comment lines above a localised declaration are not copied, because the rewriter handles a comment as one line
   ([issue 189](https://github.com/TNO/Renaissance.Py/issues/189)).
 - An existing type parameter bracket on a converted function is rebuilt on one line, losing its comments and line
   breaks (`_add_type_params`, [issue 279](https://github.com/TNO/Renaissance.Py/issues/279)).
-- A localized declaration whose constructor this file already imports from another module adds a second import that
+- A localised declaration whose constructor this file already imports from another module adds a second import that
   shadows the first ([issue 279](https://github.com/TNO/Renaissance.Py/issues/279)).
 - A file that starts with a UTF-8 byte order mark is corrupted: `def identity(x: T) -> T:` becomes
   `def ideidentity[T] T) -> T:` ([issue 153](https://github.com/TNO/Renaissance.Py/issues/153)).

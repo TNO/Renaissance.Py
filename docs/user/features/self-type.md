@@ -157,7 +157,7 @@ Without `FILE`, every Python source under the working directory is processed, ex
 `__pycache__`.
 
 The rule `self-type` of the migration CLI runs it too, after copying the declarations of imported type parameters into the
-file, see [Type parameter modernization](type-parameter-modernization.md).
+file, see [Typing modernisation](typing-modernisation.md).
 
 ## Change considerations
 

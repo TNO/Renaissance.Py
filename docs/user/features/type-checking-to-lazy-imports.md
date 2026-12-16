@@ -114,8 +114,8 @@ python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
 `__pycache__`.
 
-The migration CLI runs the recipe as its `lazy-imports` rule, after the
-[type parameter phases](type-parameter-modernization.md), when `--py` is 3.15 or higher:
+The [migration CLI](typing-modernisation.md) runs the recipe as its `lazy-imports` rule, after the type parameter
+rules, when `--py` is 3.15 or higher:
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py <path> --py 3.15

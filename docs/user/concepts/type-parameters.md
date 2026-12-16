@@ -18,8 +18,8 @@ Fixes the meaning of three terms that are easy to confuse: *type hint*, *type pa
 
 ## Scope
 
-The terms as used by [Type parameter modernization](../features/type-parameter-modernization.md). This page does not describe
-how the tool rewrites them.
+The terms as used by [PEP 695 type parameters](../features/pep-695-type-parameters.md). This page does not describe how
+the tool rewrites them.
 
 ## Definition
 
@@ -63,7 +63,8 @@ Three kinds of type parameter exist:
 
 ## Related features
 
-- [Type parameter modernization](../features/type-parameter-modernization.md)
+- [PEP 695 type parameters](../features/pep-695-type-parameters.md)
+- [Typing modernisation](../features/typing-modernisation.md)
 
 ## Notes
 
