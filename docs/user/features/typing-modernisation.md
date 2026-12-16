@@ -15,21 +15,18 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 The migration CLI modernises the type hints of a whole project with the typing recipes. Each recipe is a rule that
 `--select` and `--ignore` choose (see *Rules*):
 
-1. [PEP 695 type parameters](pep-695-type-parameters.md) (`localize`, `pep695`, `orphans`): legacy `TypeVar`,
-   `ParamSpec` and `TypeVarTuple` declarations become PEP 695 syntax, also when they are imported from another
-   project file.
+1. [PEP 695 type parameters](pep-695-type-parameters.md) (`pep695`, `orphans`): legacy `TypeVar`, `ParamSpec` and
+   `TypeVarTuple` declarations become PEP 695 syntax.
 1. [Self type](self-type.md) (`self-type`): `def copy(self: T) -> T` becomes `def copy(self) -> Self`.
 1. [Private type parameters](private-type-parameters.md) (`private-names`): `def f[_T](x: _T)` becomes
    `def f[T](x: T)`.
 1. [TYPE_CHECKING to lazy imports](type-checking-to-lazy-imports.md) (`lazy-imports`): with `--py 3.15` or higher,
    the imports of `if TYPE_CHECKING:` blocks become lazy.
 
-Unlike a recipe run on one file, the CLI resolves imports between the project's files, runs `ruff` on the files it
-changed, and writes a report with a commit message. On xarray, it converted type parameters in 8 files
+Unlike a recipe run on one file, the CLI resolves imports between the project's files, so a declaration that another
+file imports stays. It also runs `ruff` on the files it changed, and writes a report with a commit message. On
+xarray, it converted type parameters in 8 files
 ([pydata/xarray#11768](https://github.com/pydata/xarray/pull/11768/commits/bb6033218eee48be64aba921265e3dd4e5aea106)).
-
-Files are processed origins first, and again while the names other files import from them change. A declaration left
-unused by localisation is therefore removed in the same run.
 
 ## Inputs
 
@@ -40,21 +37,10 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`).
 
 The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
 lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. A directory
-stands for every Python file under it. The files are not processed, and files importing from them keep that import, so
-their functions using it are not converted.
+stands for every Python file under it. The files are not processed.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py,tests
-```
-
-### Disabling localisation { #feature-typing-modernisation-ignore-localize }
-
-A localised `T` is a copy, a different object from the original, so code that compares type parameters with `is`
-sees two objects. `--ignore localize` keeps every project import of a type parameter, so the functions using it are not
-converted. Unlike `--exclude`, every file is still processed.
-
-```shell
-python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --ignore localize
 ```
 
 ### Python version gates { #feature-typing-modernisation-version-gates }
@@ -95,8 +81,6 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 | Every function using it also uses a type variable that can't be converted                | [Shares a function with a refused one](pep-695-type-parameters.md#feature-pep-695-type-parameters-shares-function-with-unconvertible)         |
 | Exported via `__all__`                                                                   | [Exported via `__all__`](pep-695-type-parameters.md#feature-pep-695-type-parameters-declared-type-parameter-exported)                         |
 | Only used inside a class that is generic over it                                         | [Only used inside a generic class](pep-695-type-parameters.md#feature-pep-695-type-parameters-used-in-generic-class)                          |
-| Declaration uses a name that isn't available at module level …                           | [Name not available at module level](pep-695-type-parameters.md#feature-pep-695-type-parameters-name-not-at-module-level)                     |
-| Origin module imports `TypeVar`/`ParamSpec`/`TypeVarTuple` inside an `if`/`try` block, … | [Origin imports `TypeVar` conditionally](pep-695-type-parameters.md#feature-pep-695-type-parameters-origin-imports-constructor-conditionally) |
 | Imported directly by another file in the target project                                  | [Imported by another project file](pep-695-type-parameters.md#feature-pep-695-type-parameters-imported-elsewhere-in-project)                  |
 | Name without its leading underscore is already used …                                    | [New name not free](private-type-parameters.md#feature-private-type-parameters-new-name-not-free)                                             |
 | A use of it is written in a form the tool can't rewrite, …                               | [Use cannot be rewritten](private-type-parameters.md#feature-private-type-parameters-use-not-renameable)                                      |
@@ -145,7 +129,6 @@ The rules run in this order:
 
 | Rule            | Effect                                                                                  | Recipe                                                            |
 | --------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `localize`      | Replace imports of project type parameters by a copy of their declaration               | [PEP 695 type parameters](pep-695-type-parameters.md)             |
 | `self-type`     | Replace a `TypeVar` that annotates `self` or `cls` by `Self`                            | [Self type](self-type.md)                                         |
 | `pep695`        | Convert the functions to PEP 695 syntax                                                 | [PEP 695 type parameters](pep-695-type-parameters.md)             |
 | `orphans`       | Remove declarations that nothing uses                                                   | [PEP 695 type parameters](pep-695-type-parameters.md)             |
@@ -155,7 +138,7 @@ The rules run in this order:
 | `ruff-format`   | Format the modified files (see *The ruff rules*)                                        |                                                                   |
 
 `--select` and `--ignore` take a comma-separated list and can be repeated. A rule named in `--select` that cannot run
-is a usage error: `localize` without `pep695`, or `lazy-imports` below `--py 3.15`. With `ALL`, `lazy-imports` is
+is a usage error: `lazy-imports` below `--py 3.15`. With `ALL`, `lazy-imports` is
 skipped below 3.15.
 
 ```shell
@@ -177,54 +160,54 @@ The CLI runs two commands on the modified files:
 
 ### Output
 
-The CLI prints `File <path> checked.` per file, or `checked again.` when a file is processed again, and then
+The CLI prints `File <path> checked.` per file, and then
 `File <path> failed: <error>` for each file under `ERRORS`. It then prints the commit message if a file was modified,
 and otherwise only its last line, `N files left for manual review: ...`, if a file needs review. With `--report`, a run
-where `shapes.py` declares and uses `T`, `main.py` imports it and
-`box.py` has `class Box(Generic[T])` writes:
+where `shapes.py` declares and uses `T`, `main.py` imports it, and `box.py` declares its own `T` for
+`class Box(Generic[T])` writes:
 
 ````text
 Renaissance migration report
-Processed 3 files: 2 modified, 1 need manual review, 0 clean, 0 errors
+Processed 3 files: 1 modified, 2 need manual review, 1 clean, 0 errors
 
 **TYPE PARAMETERS BY KIND**
 
 | Kind           | Reported | Fixed | Needs review |
 | -------------- | -------- | ----- | ------------ |
-| `TypeVar`      | 3        | 2     | 1            |
+| `TypeVar`      | 2        | 0     | 2            |
 | `ParamSpec`    | 0        | 0     | 0            |
 | `TypeVarTuple` | 0        | 0     | 0            |
 
 **UNSAFE REASONS, MOST COMMON FIRST**
 
-| Reason                                           | Count |
-| ------------------------------------------------ | ----- |
-| only used inside a class that is generic over it | 1     |
+| Reason                                                  | Count |
+| ------------------------------------------------------- | ----- |
+| only used inside a class that is generic over it        | 1     |
+| imported directly by another file in the target project | 1     |
 
-**MODIFIED (2)**
-  `main.py`
-    `T`: import replaced by a local declaration, converted to PEP 695 in functions
-
+**MODIFIED (1)**
   `shapes.py`
     `T`: converted to PEP 695 in functions
 
-**NEEDS MANUAL REVIEW (1)**
+**NEEDS MANUAL REVIEW (2)**
   https://tno.github.io/Renaissance.Py/user/features/typing-modernisation/
 
 **Only used inside a class that is generic over it**
   `box.py`: `T`
+
+**Imported directly by another file in the target project**
+  `shapes.py`: `T`
 
 **ERRORS (0)**
 
 **COMMIT MESSAGE**
 
 ```text
-Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
+Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).
 
-- converted to PEP 695 in functions: T (2 files)
-- import replaced by a local declaration: T
+- converted to PEP 695 in functions: T
 
-1 file left for manual review: only used inside a class that is generic over it (1).
+2 files left for manual review: only used inside a class that is generic over it (1), imported directly by another file in the target project (1).
 ```
 ````
 
@@ -232,14 +215,13 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
   more than the total.
 - The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
   it was also converted. The reasons table counts names, and is left out when nothing needs review.
-- `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
-  declaration removed, and leading underscore removed. A file can also get a line such as `2 methods use Self` or
+- `MODIFIED` uses three actions: converted to PEP 695 in functions, unused declaration removed, and leading
+  underscore removed. A file can also get a line such as `2 methods use Self` or
   `2 imports made lazy`. A method that `self-type` leaves unchanged is not listed.
 - `EXCLUDED` lists the `--exclude` paths, a directory with its number of files. Their files are not counted as
-  processed. With `--exclude` or `--ignore localize`, the kinds table gets an `Ignored` column: each name kept
-  imported, once per importing file.
+  processed.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
-  of a syntax error, follow in a code block.
+  libcst gives for a syntax error, follow in a code block.
 - `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
   of methods that use `Self` and of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files`
   when a function was converted and both numbers are zero, and with `Modernise N files` otherwise.

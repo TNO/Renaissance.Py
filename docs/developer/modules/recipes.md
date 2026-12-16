@@ -15,7 +15,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 ## Responsibility
 
 Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a time, for gaps `ruff` does not fully or
-safely cover. This page covers `TypeParameterCheck` and the three recipes it runs, behind
+safely cover. This page covers `TypeParameterCheck` and the two recipes it runs, behind
 [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md), `PrivateTypeParameterCheck`, the
 recipe behind [Private type parameters](../../user/features/private-type-parameters.md), `TypeCheckingToLazy`, the
 recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), `SelfType`, the
@@ -25,18 +25,14 @@ refuse; this page says where it is decided.
 
 ## Location
 
-- `src/renaissance/recipes/localize_type_parameters.py`: `LocalizeTypeParameters`, which writes the localisations
-  that `plan_localizations` decides.
 - `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`, which adds PEP 695 type parameters to
   the functions that use a module-level declaration.
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`, which removes the
   declarations nothing uses.
-- `src/renaissance/recipes/type_parameter_check.py`: `TypeParameterCheck`, which runs the three recipes above in order.
+- `src/renaissance/recipes/type_parameter_check.py`: `TypeParameterCheck`, which runs the two recipes above in order.
 - `src/renaissance/recipes/type_parameter_rules.py`: the reasons a type parameter is left unconverted, and the refusal
   rules.
 - `src/renaissance/recipes/type_parameter_declarations.py`: reads and rewrites a declaration (`T = TypeVar(...)`).
-- `src/renaissance/recipes/type_parameter_localization.py`: decides which imported type parameters get a local
-  declaration, and the imports and text that replace them.
 - `src/renaissance/recipes/type_parameter_uses.py`: finds where a declared name is used.
 - `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`, which drops the leading
   underscore from the type parameters of functions and classes and from every use they bind.
@@ -65,34 +61,29 @@ refuse; this page says where it is decided.
 
 ## Public entry points
 
-- `LocalizeTypeParameters.run()`, `ConvertTypeParameters.run()` and `RemoveOrphanedTypeParameters.run()` each write
+- `ConvertTypeParameters.run()` and `RemoveOrphanedTypeParameters.run()` each write
   their change and commit when they changed something. Each gives an `Outcome` per name it decided on, with its kind
   (`"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`), and with an `UnsafeReason` when it refused (`outcomes_of`). A
-  converted name that a generic class still uses has `USED_IN_GENERIC_CLASS` too. A name that `LocalizeTypeParameters`
-  leaves imported on request, from an `--exclude` file or without the `localize` rule, is an `Outcome` that is not
-  changed and has no reason.
+  converted name that a generic class still uses has `USED_IN_GENERIC_CLASS` too.
 
-- `TypeParameterCheck.run()` runs the three recipes in that order and passes its own attributes on. Its `outcomes` are
+- `TypeParameterCheck.run()` runs the two recipes in that order and passes its own attributes on. Its `outcomes` are
   theirs, in the same order.
 
 - The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `pep695` runs
-  `LocalizeTypeParameters` as the `cross_file` phase and `ConvertTypeParameters` as the `converted` phase, and
-  `orphans` runs `RemoveOrphanedTypeParameters` as the `orphaned` phase. It first sets these attributes:
+  `ConvertTypeParameters` as the `converted` phase, and `orphans` runs `RemoveOrphanedTypeParameters` as the
+  `orphaned` phase. It first sets these attributes:
 
-    | Attribute                     | Recipe                         | Value                                                       |
-    | ----------------------------- | ------------------------------ | ----------------------------------------------------------- |
-    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                                      |
-    | `project_root`                | `LocalizeTypeParameters`       | `<path>`, or the file's folder for a single file            |
-    | `project_wide_imported_names` | `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file             |
-    | `ignore_localize_origins`     | `LocalizeTypeParameters`       | the absolute paths of the files under the `--exclude` paths |
-    | `localize_imports`            | `LocalizeTypeParameters`       | `False` without the `localize` rule                         |
+    | Attribute                     | Recipe                         | Value                                           |
+    | ----------------------------- | ------------------------------ | ----------------------------------------------- |
+    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                          |
+    | `project_wide_imported_names` | `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file |
 
     `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
-    with a reason `"unsafe"`, and a name left without a reason is ignored.
+    with a reason `"unsafe"`, and a name left without a reason is not reported.
 
 - `PythonRefactoring.process("TypeParameterCheck", file)`, used by `cli.py refactor`, sets none of these attributes.
   `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, and `project_wide_imported_names` stays empty,
-  so a declaration that other files import is removed. Each of the three recipes can also be run on its own this way.
+  so a declaration that other files import is removed. Each of the two recipes can also be run on its own this way.
 
 - `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. Each private type
   parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
@@ -111,7 +102,7 @@ refuse; this page says where it is decided.
 
 ### Common
 
-- The three type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`). Each edit replaces only
+- The two type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`). Each edit replaces only
   the node it changes, so formatting and comments elsewhere are kept.
 - `uses_of` takes a declaration's uses from libcst's scope analysis (`referenced_by`). A use inside a string annotation
   or `cast("T", x)` counts. A `T` that a PEP 695 type parameter of an enclosing function or class declares does not.
@@ -120,7 +111,7 @@ refuse; this page says where it is decided.
 
 ### Refusals
 
-`is_safe_to_remove`, `is_safe_to_localize` and `conversion_refusal` return an `UnsafeReason` or `None`. Each reason has
+`is_safe_to_remove` and `conversion_refusal` return an `UnsafeReason` or `None`. Each reason has
 a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BASE_URL` once.
 
 | Reason                                     | Decided by                                |
@@ -128,10 +119,8 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 | `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                        |
 | `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
 | `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
-| `ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY` | `LOCALIZATION_RULES`                      |
 | `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `ConvertTypeParameters`                   |
 | `USED_IN_GENERIC_CLASS`                    | `ConvertTypeParameters`                   |
-| `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                      |
 | `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
 | `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
 | `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`               |
@@ -165,43 +154,17 @@ which the recipe can write code that fails or breaks the files that import the n
 A declaration with no uses left (`uses_of` is empty) is orphaned and removed, unless `REMOVAL_RULES` refuses.
 Conversion skips orphaned names too.
 
-### Localisation
-
-- The origin is parsed with `libcst.parse_module`, and its declaration is copied as written, with the comment trailing
-  it when it is alone on its line (`declaration_text`). All names localised from one import statement are handled
-  together.
-- `NAME_NOT_AT_MODULE_LEVEL` is returned when the origin binds a name the arguments use (`declaration_argument_names`)
-  only inside a block, or this file binds it to something else (`from_import_sources`).
-- A name the origin imports, such as the constructor, is imported here from the same module, with its alias
-  (`from_import_binding`). A lazy import of a name the arguments use stays lazy; the constructor is always imported
-  eagerly. `rebase_relative_module` re-anchors a relative import of the origin on this file. A name the origin defines
-  itself, or one whose module this file cannot name, is imported from the origin.
-- The import a localisation replaces is this file's binding, so `is_safe_to_remove` checks it too. Only
-  `DECLARED_TYPEVAR_EXPORTED` can refuse there, since the planner gets no `project_wide_imported_names`.
-- An import whose names are now declared locally is narrowed, keeping its comments, or dropped with its trailing
-  comment. The needed imports, once each, and then the declarations go after the last import that stays, so no import
-  ends up below code (E402). If every import is dropped, they replace the last dropped import line (`_anchor_index`).
-  They go where the replaced import was when it is dropped from a line with other statements, or when a statement
-  between it and the last import reads one of its names. Merging, sorting and removing unused imports is left to the
-  CLI's `ruff-imports` rule.
-
 ### Processing order
 
-The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It processes origins
-before the files importing from them (`processing_order`); the files of an import cycle form one group. After each file,
-the graph reads its imports again, and a file is processed again (`_merge_reports`) while the names the project imports
-from it change. A name fixed the first time stays fixed in the report. A re-export through `pkg/__init__.py` is
-localised there first, so its importers copy it from that file.
+The CLI reads the imports of every file, excluded files included, into a `ProjectImportGraph`. It then processes each
+file that is not excluded once, in the order of `resolve_target_files`. In one file, `SelfType` runs before `converted`, so the report
+does not list a `TypeVar` that became `Self` as converted to PEP 695.
 
-In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it would not convert a method that uses an
-imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695.
+Parsing with libcst takes most of the time, so `RemoveOrphanedTypeParameters` takes the `root` of
+`ConvertTypeParameters` as its `tree`; a commit writes the file and parses it again, so that tree is always current.
+`TypeParameterCheck` passes the tree on the same way.
 
-Parsing with libcst takes most of the time, so the file is parsed once. Each of the three libcst recipes takes the
-`root` of the one before as its `tree`; a commit writes the file and parses it again, so that tree is always
-current. `SelfType` uses the RST backend, so after it changed the file `ConvertTypeParameters` parses it again.
-`TypeParameterCheck` passes the trees on the same way.
-
-`TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
+`TypeCheckingToLazy` runs once per file after the type parameter phases (`_make_imports_lazy`), so they see the
 imports as the project wrote them. Files that errored and excluded files are skipped.
 
 ### Private type parameters
@@ -294,11 +257,8 @@ See *Verified by test modules* in [Typing modernisation](../../user/features/typ
 
 The feature pages show what each case does to the user's code, mostly under *Known limitations*.
 
-- Every file is parsed and analysed, with no caching. An origin is parsed once per importing statement, and a file is
-  processed again while the names imported from it change.
+- Every file is parsed and analysed, with no caching.
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
-- Renamed imports (`from shapes import T as U`), lazy imports and imports inside blocks are not localised
-  (`_Planner.run` reads only eager top-level `from` imports).
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
 - Only declarations in the file can block a function. A legacy type parameter that stays imported, such as
@@ -308,7 +268,7 @@ The feature pages show what each case does to the user's code, mostly under *Kno
   projects import it; `--exclude` keeps such a file.
 - A name used only in the string value of a `TypeAlias` is not a use for `uses_of`, so its declaration is removed.
 - `Unpack[Ts]` → `*Ts` is left to `ruff`'s `UP044`, see [Rejected recipes](rejected-recipes.md).
-- A statement on the same line as a removed declaration or a replaced import (`T = TypeVar("T"); x = 1`) is written
+- A statement on the same line as a removed declaration (`T = TypeVar("T"); x = 1`) is written
   back wrongly, a syntax error. `ruff`'s `E702` flags such lines.
 - Without the `ruff-imports` rule (`--ignore ruff-imports`, or the recipe used as a library), the added imports are
   not merged or sorted.
@@ -316,7 +276,6 @@ The feature pages show what each case does to the user's code, mostly under *Kno
   places it inside, so the declaration looks unused and is removed.
 - Declarations that break the naming rule of [PEP 484](https://peps.python.org/pep-0484/) (`T = U = TypeVar("T")`,
   `V = TypeVar("W")`, `TypeVar(name)`) are not handled. `ruff`'s `PLC0132` flags a mismatched name.
-- A constructor from `from typing import *` is not imported with the copy (`ctor_source is None`).
 - A `default=` that names another declaration is carried over as is, so `def f[U = T]` can still mean the module-level
   `T`.
 - `type_param_text` does not look inside a `**mapping`. A `bound` in it is dropped, which pydantic, beartype and
@@ -330,12 +289,8 @@ The feature pages show what each case does to the user's code, mostly under *Kno
 Temporary list of defects the code should fix, with their issue where one exists. Each entry moves out once it is
 fixed or accepted as a non-goal.
 
-- The comment lines above a localised declaration are not copied, because the rewriter handles a comment as one line
-  ([issue 189](https://github.com/TNO/Renaissance.Py/issues/189)).
 - An existing type parameter bracket on a converted function is rebuilt on one line, losing its comments and line
   breaks (`_add_type_params`, [issue 279](https://github.com/TNO/Renaissance.Py/issues/279)).
-- A localised declaration whose constructor this file already imports from another module adds a second import that
-  shadows the first ([issue 279](https://github.com/TNO/Renaissance.Py/issues/279)).
 - A file that starts with a UTF-8 byte order mark is corrupted: `def identity(x: T) -> T:` becomes
   `def ideidentity[T] T) -> T:` ([issue 153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - The ruff rules run in the CLI's working directory and hide their output (`ruff_utils.py`). A project without a

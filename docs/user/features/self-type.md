@@ -80,7 +80,7 @@ A `.py` file whose project targets Python 3.12 or later.
 
 - A method with a decorator other than `@classmethod`, such as `@overload` or `@property`, and an `async def` are
   not converted.
-- A `TypeVar` imported from another file is only converted by the migration CLI, with its `localize` and `pep695` rules.
+- A `TypeVar` imported from another file is not converted.
 - `T = typing.TypeVar(...)` is not read as a declaration.
 - A method that returns `self` with the class as return type (`-> Shape`) is not converted. With `Self`, a call on a
   subclass returns the subclass, which can break a caller: `[Circle().scale()]` becomes a `list[Circle]`, which

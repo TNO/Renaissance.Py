@@ -14,8 +14,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 Rewrites legacy [type parameter](../concepts/type-parameters.md) declarations (`TypeVar`, `ParamSpec` and
 `TypeVarTuple`) to [PEP 695](https://peps.python.org/pep-0695/) syntax across a project. `ruff`'s `UP047` only does
-part of this: it skips imported type parameters, nested functions and (outside preview) `default=`, and keeps the old
-declaration.
+part of this: it skips nested functions and (outside preview) `default=`, and keeps the old declaration.
 
 **Before:**
 
@@ -25,19 +24,16 @@ from typing import TypeVar
 
 T = TypeVar("T", bound=int)
 
-# main.py
-from shapes import T
-
 
 def first(items: list[T]) -> T: ...
 ```
 
-**After:** `main.py` holds `def first[T: int](items: list[T]) -> T: ...`, and `shapes.py` no longer declares `T`.
+**After:** `shapes.py` holds `def first[T: int](items: list[T]) -> T: ...`, and no longer declares `T`. A type
+parameter that another project file imports keeps its declaration, and that file is left as it is (see *Imported by
+another project file*).
 
-Three recipes run in this order, each a rule of the [migration CLI](typing-modernisation.md), named in brackets:
+Two recipes run in this order, each a rule of the [migration CLI](typing-modernisation.md), named in brackets:
 
-1. **Localise** (`localize`, `LocalizeTypeParameters`). An import of a type parameter from another project file
-   (`from shapes import T`) is replaced by a copy of its declaration. The CLI runs it only together with `pep695`.
 1. **Convert** (`pep695`, `ConvertTypeParameters`). Every function whose signature uses a declared type parameter gets
    its own `[T]`, with bound, constraints and `default=` (`def f[T: str = str](...)`). Arguments that type checkers do
    not use are dropped: `covariant=` and `contravariant=`, `bound=` on a `ParamSpec` or `TypeVarTuple`, an unknown
@@ -46,28 +42,18 @@ Three recipes run in this order, each a rule of the [migration CLI](typing-moder
 1. **Remove** (`orphans`, `RemoveOrphanedTypeParameters`). A module-level declaration that nothing uses any more is
    deleted, including one left behind by `ruff`'s `UP046` or `UP047`.
 
-The CLI runs [Self type](self-type.md) between localising and converting, since converting would give
+The CLI runs [Self type](self-type.md) before converting, since converting would give
 `def copy(self: T) -> T` its own `[T]`.
 
 ## Inputs
 
 A `.py` file whose project targets Python 3.12 or later.
 
-Imports are resolved against `<path>` of the migration CLI, or against the file's own directory when the recipes run
-on their own. Only a module-level `from X import T`, where `X` is a file under that directory, is localised. These
-imports stay, and the origin keeps its declaration:
-
-- imports from outside that directory;
-- imports inside an `if` or `try` block, or inside a function;
-- a lazy import ([PEP 810](https://peps.python.org/pep-0810/), `lazy from shapes import T`);
-- a renamed import (`from shapes import T as U`);
-- a re-export through an `__init__.py` that keeps its own import, for example because its `__all__` lists `T`.
+The migration CLI resolves the imports of every file against `<path>`, to know which declarations other files import.
 
 ## Outputs / effects
 
 - The file is changed in place.
-- A localised declaration keeps its formatting and its trailing comment. The imports it needs, such as its
-  constructor, are added after the last import.
 - A converted function gets all its type parameters in one bracket, in declaration order with the defaulted ones
   last.
 
@@ -85,25 +71,23 @@ The report does not explain these cases, so check the result with `git diff`. Th
 | `__all__.append("T")` or `__all__.extend(["T"])`                                                        | Declaration removed, although it is exported                                     |
 | `A: TypeAlias = "list[T]"`                                                                              | Declaration removed, while the string still names `T`                            |
 | `from pkg.shapes import T`, with `<path>` above `src/`                                                  | Declaration removed: `ImportError` in the importer                               |
-| Origin with `from typing import *`, when the copy is kept (for a `Generic[T]` base)                     | Copy without a `TypeVar` import: `NameError`                                     |
 | `T = U = TypeVar("T")`                                                                                  | `U` is left undefined                                                            |
 | `V = TypeVar("W")`                                                                                      | `def f(x: V) -> V` becomes `def f[W](x: V) -> V`                                 |
 | `U = TypeVar("U", default=T)`, in a function that does not use `T`                                      | `def f[U = T]`, where `T` is still the module-level one                          |
 | `def f(a: AnyStr, b: T)`                                                                                | `def f[T](a: AnyStr, b: T)`, which type checkers reject for mixing both syntaxes |
 | `T = TypeVar("T", **options)`, with a `bound` in `options`                                              | `def f[T]`: pydantic, beartype and typeguard no longer check the bound           |
 | A file starting with a UTF-8 byte order mark ([#153](https://github.com/TNO/Renaissance.Py/issues/153)) | Code corrupted, file listed under `ERRORS`                                       |
-| `T = TypeVar("T"); x = 1` or `import os; from shapes import T`                                          | Invalid syntax written, file listed under `ERRORS`                               |
+| `T = TypeVar("T"); x = 1`                                                                               | Invalid syntax written, file listed under `ERRORS`                               |
 
 **Cosmetic or operational:**
 
-| Case                                                                                    | Result                                                                                                                                       |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `T = typing.TypeVar("T")`                                                               | Not recognised, the file counts as clean                                                                                                     |
-| `X = TypeVar(name)`                                                                     | File listed under `ERRORS`, nothing changed                                                                                                  |
-| `Unpack[Ts]`                                                                            | Left as it is. `ruff`'s `UP044` rewrites it to `*Ts` (see [Rejected recipes](../../developer/modules/rejected-recipes.md))                   |
-| Comment lines above a moved or removed declaration                                      | Not copied, or left behind ([#189](https://github.com/TNO/Renaissance.Py/issues/189)); a comment on the declaration's own line moves with it |
-| An existing type parameter bracket split over lines                                     | Rebuilt on one line, without its comments                                                                                                    |
-| A localised declaration whose constructor this file already imports from another module | A second import of the constructor shadows the first                                                                                         |
+| Case                                                | Result                                                                                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `T = typing.TypeVar("T")`                           | Not recognised, the file counts as clean                                                                                   |
+| `X = TypeVar(name)`                                 | File listed under `ERRORS`, nothing changed                                                                                |
+| `Unpack[Ts]`                                        | Left as it is. `ruff`'s `UP044` rewrites it to `*Ts` (see [Rejected recipes](../../developer/modules/rejected-recipes.md)) |
+| Comment lines above a removed declaration           | Left behind ([#189](https://github.com/TNO/Renaissance.Py/issues/189))                                                     |
+| An existing type parameter bracket split over lines | Rebuilt on one line, without its comments                                                                                  |
 
 ## Constraints
 
@@ -158,7 +142,7 @@ T = TypeVar("T")
 def first[T](items: list[T]) -> T: ...
 ```
 
-An imported `T` listed in `__all__` keeps its import. `__all__ += ["T"]` is read too, `__all__.append(...)` is not.
+`__all__ += ["T"]` is read too, `__all__.append(...)` is not.
 
 **What to do:** remove `T` from `__all__`, which breaks code that imports it, and run the tool again.
 
@@ -180,59 +164,22 @@ A standalone function that also uses `T` is converted, and `T` is then listed bo
 rewrites `class Box(Generic[T]):` to `class Box[T]:`, and run the tool again. `UP046` leaves `Protocol[T]` and other
 bases alone, so write `class Box[T](MutableSet[T]):` by hand.
 
-### Name not available at module level { #feature-pep-695-type-parameters-name-not-at-module-level }
-
-A copied declaration needs every name its arguments use (`bound=Shape`) as the same object in the importing file.
-The import stays when the origin binds the name only inside a block, such as `if TYPE_CHECKING:`, or when the
-importing file binds it to something else.
-
-```python
-# shapes.py
-if TYPE_CHECKING:
-    from geometry import Shape
-
-T = TypeVar("T", bound="Shape")
-```
-
-`shapes.py` is reported too, under *Imported by another project file*.
-
-**What to do:** import the name at module level in the origin, if that causes no import cycle, and run the tool again.
-If the importing file has another `Shape`, rename one of the two.
-
-### Origin imports `TypeVar` conditionally { #feature-pep-695-type-parameters-origin-imports-constructor-conditionally }
-
-The origin imports `TypeVar` inside an `if` or `try` block. A copy would use the importing file's `TypeVar`, which
-may differ at runtime or for the type checker.
-
-```python
-# shapes.py
-if TYPE_CHECKING:
-    from typing_extensions import TypeVar
-else:
-    from typing import TypeVar
-
-T = TypeVar("T")
-```
-
-The importing file keeps its import, and `shapes.py` is reported under *Imported by another project file*.
-
-**What to do:** add the same conditional import to the importing file, then copy the declaration by hand.
-
 ### Imported by another project file { #feature-pep-695-type-parameters-imported-elsewhere-in-project }
 
-After the run, another file still uses `T` from this module: it reads `shapes.T`, imports `T` under another name, or
-keeps its import because it is lazy, or because localising was refused or disabled. The functions are converted and the
-declaration stays. This is only checked when a directory is passed, and not for an `import *` of this module.
+Another file of the project imports `T` from this module, or reads it as `shapes.T`. The functions of this module are
+converted and the declaration stays; the importing file is left as it is. This is only checked when a directory is
+passed, and not for an `import *` of this module.
 
 ```python
-# other.py
-import shapes
+# main.py
+from shapes import T
 
 
-def last(items: list[shapes.T]) -> shapes.T: ...
+def first(items: list[T]) -> T: ...
 ```
 
-**What to do:** change the importer to `from shapes import T`, or drop the alias, and run the tool again.
+**What to do:** nothing if `T` is shared on purpose. Otherwise declare it in each file that uses it, and run the tool
+again.
 
 ## Related concepts
 
@@ -242,13 +189,10 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 ## Verified by test modules
 
 - `test/recipes/test_type_parameter_check.py`
-- `test/recipes/test_localize_type_parameters.py`
 - `test/recipes/test_convert_type_parameters.py`
 - `test/recipes/test_convert_type_parameters_variance.py`
 - `test/recipes/test_remove_orphaned_type_parameters.py`
 - `test/recipes/test_type_parameter_recipe_properties.py`
-- `test/recipes/test_type_parameter_declarations.py`
-- `test/recipes/test_type_parameter_localization.py`
 - `test/recipes/test_type_parameter_rules.py`
 - `test/recipes/test_python_refactoring.py`
 - `test/utils/test_cst_utils.py`
@@ -258,10 +202,9 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
-- `src/renaissance/recipes/type_parameter_check.py`, `localize_type_parameters.py`, `convert_type_parameters.py`,
+- `src/renaissance/recipes/type_parameter_check.py`, `convert_type_parameters.py`,
   `remove_orphaned_type_parameters.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`,
-  `python_refactoring.py` and `outcome.py`.
+  `type_parameter_uses.py`, `python_refactoring.py` and `outcome.py`.
 - `src/renaissance/utils/import_resolution.py` and `cst_utils.py`
 - `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
@@ -271,11 +214,11 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 python src/rejuvenation/cli.py refactor TypeParameterCheck [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed. `TypeParameterCheck` runs the three
+Without `FILE`, every Python source under the working directory is processed. `TypeParameterCheck` runs the two
 recipes in order; each can also be run on its own by its class name. This way `--py` is not set, so a `default=` is
 refused, and a declaration that other files import is removed.
 
-The migration CLI runs the recipes as its `localize`, `pep695` and `orphans` rules, see
+The migration CLI runs the recipes as its `pep695` and `orphans` rules, see
 [Typing modernisation](typing-modernisation.md).
 
 ## Change considerations
