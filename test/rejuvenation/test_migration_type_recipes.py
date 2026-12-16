@@ -60,8 +60,16 @@ _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n
 _STRING_REFUSED_FUNCTION = 'def joined[_T](x: "list[" "_T]") -> _T: ...\n'
 _RENAMEABLE_FUNCTION = "\n\ndef identity[_T](x: _T) -> _T:\n    return x\n"
 _RENAMED_FUNCTION = "\n\ndef identity[T](x: T) -> T:\n    return x\n"
-_KEPT_PRIVATE_NAME_MESSAGE = UNSAFE_RULES[UnsafeReason.PRIVATE_NAME_KEPT].message
-_KEPT_PRIVATE_NAME_ENTRY = f"**{_KEPT_PRIVATE_NAME_MESSAGE[:1].upper()}{_KEPT_PRIVATE_NAME_MESSAGE[1:]}**\n  `mod.py`: `_T`\n"
+
+
+def _review_entry(reason: UnsafeReason) -> str:
+    """Return the NEEDS MANUAL REVIEW entry that lists `_T` of `mod.py` under reason."""
+    message = UNSAFE_RULES[reason].message
+    return f"**{message[:1].upper()}{message[1:]}**\n  `mod.py`: `_T`\n"
+
+
+_NEW_NAME_NOT_FREE_ENTRY = _review_entry(UnsafeReason.NEW_NAME_NOT_FREE)
+_USE_NOT_RENAMEABLE_ENTRY = _review_entry(UnsafeReason.USE_NOT_RENAMEABLE)
 
 
 def _report_of(tmp_path: Path, *args: str) -> str:
@@ -405,7 +413,7 @@ class TestPrivateTypeParameterRename:
 
         assert_that(target.read_text(), equal_to(_REFUSED_RENAME_SOURCE))
         assert_that(output, contains_string("0 modified, 1 need manual review"))
-        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
+        assert_that(output, contains_string(_NEW_NAME_NOT_FREE_ENTRY))
 
     def test_name_refused_in_one_function_only_is_listed_as_modified_and_for_manual_review(self, tmp_path: Path) -> None:
         """A name renamed in one function and refused in another is in both sections, as the file did change."""
@@ -417,7 +425,7 @@ class TestPrivateTypeParameterRename:
         assert_that(target.read_text(), equal_to(_REFUSED_RENAME_SOURCE + _RENAMED_FUNCTION))
         assert_that(output, contains_string("1 modified, 1 need manual review"))
         assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
-        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
+        assert_that(output, contains_string(_NEW_NAME_NOT_FREE_ENTRY))
 
     def test_rename_is_still_listed_when_the_file_is_processed_again(self, tmp_path: Path) -> None:
         """A second pass, which only finds the refused `_T`, does not hide the rename of the first pass.
@@ -432,7 +440,7 @@ class TestPrivateTypeParameterRename:
 
         assert_that(target.read_text(), contains_string(_RENAMED_FUNCTION))
         assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
-        assert_that(output, contains_string(_KEPT_PRIVATE_NAME_ENTRY))
+        assert_that(output, contains_string(_USE_NOT_RENAMEABLE_ENTRY))
 
 
 def _table_cell(cell: str) -> str:
