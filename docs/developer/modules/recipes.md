@@ -55,7 +55,7 @@ refuse; this page says where it is decided.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they bind when the module runs
   (`runtime_module_names`), the names an expression reads, and the comment trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
-  `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
+  `run_ruff_format` (`ruff format`, returns the files it changed), which the CLI runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes from `ProjectImportGraph`, runs the phases of the selected rules, `TypeCheckingToLazy` and
   the ruff rules, removes the declarations that became unused (see *Processing order*), and writes the report.
@@ -326,5 +326,5 @@ fixed or accepted as a non-goal.
 - Type parameters of a `type` statement (`type A[_T] = list[_T]`) are neither renamed nor reported.
 - `T = U = TypeVar("T")` leaves `U` undefined, and `V = TypeVar("W")` writes `def f[W](x: V) -> V`, both without a
   warning.
-- The report writes "1 files" and "1 errors", and the reasons table counts names where the commit message counts
+- The report writes "1 files" and "1 errors", and the reasons table counts names where the manual review line counts
   files.

@@ -167,13 +167,25 @@ The CLI runs two commands on the modified files:
 
 The CLI prints `File <path> checked.` per file, and then
 `File <path> failed: <error>` for each file under `ERRORS`. It then prints the commit message if a file was modified,
-and otherwise only its last line, `N files left for manual review: ...`, if a file needs review. With `--report`, a run
+and `N files left for manual review: ...` if a file needs review. With `--report`, a run
 where `shapes.py` declares and uses `T`, and `main.py` and `box.py` import it, `box.py` for `class Box(Generic[T])`,
 writes:
 
 ````text
 Renaissance migration report
 Processed 3 files: 2 modified, 2 need manual review, 0 clean, 0 errors
+
+**COMMIT MESSAGE**
+
+```text
+Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
+
+- converted to PEP 695 in functions: T (2 files)
+
+PEP 695 (Python 3.12) declares type parameters in the function signature, so functions need no TypeVar, ParamSpec or TypeVarTuple declaration.
+
+https://github.com/TNO/Renaissance.Py was used to make all changes.
+```
 
 **TYPE PARAMETERS BY KIND**
 
@@ -207,16 +219,6 @@ Processed 3 files: 2 modified, 2 need manual review, 0 clean, 0 errors
   `shapes.py`: `T`
 
 **ERRORS (0)**
-
-**COMMIT MESSAGE**
-
-```text
-Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
-
-- converted to PEP 695 in functions: T (2 files)
-
-2 files left for manual review: only used inside a class that is generic over it (1), imported directly by another file in the target project (1).
-```
 ````
 
 - Paths are relative to `<path>`. A file can be both modified and in need of review, so the first line can add up to
@@ -233,6 +235,8 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 - `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
   of methods that use `Self` and of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files`
   when a function was converted and both numbers are zero, and with `Modernise N files` otherwise.
+- Each action that changed something gets one sentence explaining it, and so does `ruff format` when it changed a
+  file. The message ends with a line naming Renaissance.Py.
 
 ### Exit codes
 
