@@ -152,7 +152,9 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 | Declaration uses a name that isn't available at module level …                           | *Name not available at module level*     |
 | Origin module imports `TypeVar`/`ParamSpec`/`TypeVarTuple` inside an `if`/`try` block, … | *Origin imports `TypeVar` conditionally* |
 | Imported directly by another file in the target project                                  | *Imported by another project file*       |
-| Keeps its leading underscore in a function or class where renaming it is not safe        | *Private name kept*                      |
+| Name without its leading underscore is already used …                                    | *New name not free*                      |
+| A use of it is written in a form the tool can't rewrite, …                               | *Use cannot be rewritten*                |
+| Read by a decorator or parameter default of the function or class                        | *Read by a decorator or default*         |
 
 ### Python version gates { #feature-type-parameter-modernization-version-gates }
 
@@ -285,12 +287,52 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 
 **What to do:** change the importer to `from shapes import T`, or drop the alias, and run the tool again.
 
-### Private name kept { #feature-type-parameter-modernization-private-name-kept }
+### New name not free { #feature-type-parameter-modernization-new-name-not-free }
 
-Dropping the underscore in a function or class could change what the code means, so `_T` stays there. See *Constraints*
-in [Private type parameters](private-type-parameters.md) for each case.
+Dropping the underscore would clash: the function or class already uses the new name (it reads or assigns `T`, or has
+another type parameter `T`), or the new name is not valid (`_class` would become `class`).
 
-**What to do:** look up the case on that page, then change the code or rename the type parameter by hand.
+```python
+def f[_T](x: _T) -> _T:
+    return T
+```
+
+The type parameter keeps its leading underscore.
+
+**What to do:** rename the other name, or rename the type parameter by hand.
+
+### Use cannot be rewritten { #feature-type-parameter-modernization-use-not-renameable }
+
+A use is written in a form the tool cannot rewrite, such as an annotation split over concatenated strings.
+
+<!-- fmt:off -->
+
+```python
+def f[_T](x: "list[" "_T]") -> _T: ...
+```
+
+<!-- fmt:on -->
+
+The type parameter keeps its leading underscore.
+
+**What to do:** write the annotation as one string, or without quotes, and run the tool again.
+
+### Read by a decorator or default { #feature-type-parameter-modernization-read-by-decorator-or-default }
+
+A decorator or parameter default reads a name such as `_T`. See *Known limitations* in
+[Private type parameters](private-type-parameters.md).
+
+```python
+_T = 1
+
+
+@register(_T)
+def f[_T](x: _T) -> _T: ...
+```
+
+The type parameter keeps its leading underscore.
+
+**What to do:** rename the type parameter by hand.
 
 ## Related concepts
 
@@ -319,10 +361,10 @@ in [Private type parameters](private-type-parameters.md) for each case.
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and
-  `python_refactoring.py`.
+  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py`,
+  `python_refactoring.py` and `outcome.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`
-- `src/rejuvenation/migration_type_recipes.py` (the CLI) and `recipe_changes.py`
+- `src/rejuvenation/migration_type_recipes.py` (the CLI)
 
 ## API entry points
 

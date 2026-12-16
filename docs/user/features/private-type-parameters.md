@@ -149,7 +149,7 @@ def f[_T](x: _T) -> _T: ...
 - `src/renaissance/recipes/private_type_parameter_check.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/integrations/python/ast/util.py`
-- `src/rejuvenation/recipe_changes.py`
+- `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
 ## API entry points
 

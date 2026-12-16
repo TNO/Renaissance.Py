@@ -70,10 +70,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
   `src/renaissance/recipes/type_parameter_uses.py`, `src/renaissance/recipes/step_runner.py`,
-  `src/renaissance/recipes/python_refactoring.py`,
+  `src/renaissance/recipes/python_refactoring.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/utils/import_resolution.py`, `src/renaissance/utils/cst_utils.py`,
   `src/renaissance/utils/ruff_utils.py`,
-  `src/rejuvenation/migration_type_recipes.py`, `src/rejuvenation/recipe_changes.py`
+  `src/rejuvenation/migration_type_recipes.py`
 
 ## 4. TYPE_CHECKING to lazy imports
 
@@ -108,4 +108,4 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
-  `src/renaissance/integrations/python/ast/util.py`, `src/rejuvenation/recipe_changes.py`
+  `src/renaissance/integrations/python/ast/util.py`, `src/rejuvenation/migration_type_recipes.py`
