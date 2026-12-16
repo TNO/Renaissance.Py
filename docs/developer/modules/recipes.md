@@ -46,7 +46,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`, which add an import
   to the module of any recipe on the RST backend.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
-  class, and `outcomes` holds what the last `run()` decided about each subject.
+  class, and `outcomes` holds what the last `run()` decided about each subject. A recipe given a `tree` does not parse
+  the file.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
   not.
 - `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
@@ -71,8 +72,8 @@ pages describe what they change and refuse; this page says where it is decided.
   leaves imported on request, from an `--exclude` file or without the `localize` rule, is an `Outcome` that is not
   changed and has no reason.
 
-- `TypeParameterCheck.run()` runs the three recipes in that order, each on the file as the one before left it, and
-  passes its own attributes on. Its `outcomes` are theirs, in the same order.
+- `TypeParameterCheck.run()` runs the three recipes in that order and passes its own attributes on. Its `outcomes` are
+  theirs, in the same order.
 
 - The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `pep695` runs
   `LocalizeTypeParameters` as the `cross_file` phase and `ConvertTypeParameters` as the `converted` phase, and
@@ -193,8 +194,12 @@ from it change. A name fixed the first time stays fixed in the report. A re-expo
 localized there first, so its importers copy it from that file.
 
 In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it would not convert a method that uses an
-imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695. Each recipe parses the file
-when it is created, so it sees what the recipes before it changed.
+imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695.
+
+Parsing with libcst takes most of the time, so the file is parsed once. Each of the three libcst recipes takes the
+`typed_root` of the one before as its `tree`; a commit writes the file and parses it again, so that tree is always
+current. `SelfType` uses the RST backend, so after it changed the file `ConvertTypeParameters` parses it again.
+`TypeParameterCheck` passes the trees on the same way.
 
 `TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
 imports as the project wrote them. Files that errored and excluded files are skipped.
