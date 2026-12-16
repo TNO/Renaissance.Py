@@ -6,7 +6,7 @@
 
 """Tests that dropping `covariant=`/`contravariant=` is safe for functions and unsafe for classes.
 
-The type checker (pyright) and the interpreter judge the code before and after TypeParameterCheck.convert_declared_typevars.
+The type checker (pyright) and the interpreter judge the code before and after ConvertTypeParameters.
 """
 
 import importlib.util
@@ -22,7 +22,8 @@ import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_item, has_property, not_
 
 from renaissance.recipes.type_parameter_rules import UnsafeReason
-lazy from renaissance.recipes.type_parameter_check import TypeParameterCheck
+from test.recipes.outcomes_by_name import reasons, statuses
+lazy from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
 
 
 class _Diagnostic(NamedTuple):
@@ -125,15 +126,16 @@ class TestVarianceOfFunctions:
     )
     def test_function_behaves_the_same_without_the_variance(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         tmp_path: Path,
         declaration: str,
     ) -> None:
         """Verify the type checker accepts, rejects and infers exactly as before, and the function returns the same values."""
         before = _FUNCTION_TEMPLATE.format(declaration=declaration)
-        subject = create_type_parameter_check(before)
+        subject = create_convert(before)
 
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         after = subject.apply_to_string()
         assert_that(result, equal_to({"T": "fixed"}))
@@ -163,20 +165,21 @@ class TestVarianceOfClasses:
     )
     def test_class_keeps_its_variance_and_dropping_it_changes_the_type_checking(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         tmp_path: Path,
         class_definition: str,
         class_header: str,
     ) -> None:
         """Verify the class and its covariant declaration stay, the code still type checks, and dropping the variance does not."""
         covariant = _CLASS_TEMPLATE.format(covariant=", covariant=True", class_definition=class_definition)
-        subject = create_type_parameter_check(covariant)
+        subject = create_convert(covariant)
 
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         converted = subject.apply_to_string()
         assert_that(result, equal_to({"T_co": "fixed"}))
-        assert_that(subject.converted_unsafe_reasons, equal_to({"T_co": UnsafeReason.USED_IN_GENERIC_CLASS}))
+        assert_that(reasons(subject.outcomes), equal_to({"T_co": UnsafeReason.USED_IN_GENERIC_CLASS}))
         assert_that(converted, contains_string("def read_twice[T_co](reader: Reader[T_co])"))
         assert_that(converted, contains_string('T_co = TypeVar("T_co", covariant=True)'))
         assert_that(converted, contains_string(class_header))

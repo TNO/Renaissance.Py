@@ -4,7 +4,7 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests for how TypeParameterCheck.localize_imported_typevars writes the localizations that plan_localizations decides."""
+"""Tests for how LocalizeTypeParameters writes the localizations that plan_localizations decides."""
 
 import ast
 import runpy
@@ -12,12 +12,13 @@ import textwrap
 lazy from pathlib import Path
 
 import pytest
-from hamcrest import all_of, assert_that, contains_string, equal_to, has_entry, has_key, has_length, not_
+from hamcrest import assert_that, contains_string, equal_to, has_entry, has_key, has_length, not_
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.type_parameter_check import TypeParameterCheck
+from renaissance.recipes.localize_type_parameters import LocalizeTypeParameters
 from renaissance.recipes.type_parameter_rules import UnsafeReason
+from test.recipes.outcomes_by_name import reasons, statuses
 
 
 def _imports_after_code(module_text: str) -> list[str]:
@@ -27,7 +28,7 @@ def _imports_after_code(module_text: str) -> list[str]:
     return [ast.unparse(node) for node in body[first_code:] if isinstance(node, ast.Import | ast.ImportFrom)]
 
 
-class TestTypeParameterCheckLocalize:
+class TestLocalizeTypeParameters:
     """See module docstring."""
 
     def _create_cross_file(
@@ -37,8 +38,8 @@ class TestTypeParameterCheckLocalize:
         origin_text: str,
         importing_text: str,
         layout: tuple[str, str] = ("file_1.py", "file_2.py"),
-    ) -> TypeParameterCheck:
-        """Write origin_text to the origin file and return an in-memory TypeParameterCheck on the importing file holding importing_text.
+    ) -> LocalizeTypeParameters:
+        """Write origin_text to the origin file and return an in-memory LocalizeTypeParameters on the importing file holding importing_text.
 
         layout gives the (origin, importing) file paths, relative to tmp_path, which is the project root.
         """
@@ -53,21 +54,12 @@ class TestTypeParameterCheckLocalize:
             "renaissance.integrations.python.ast.factory.PythonFactory.create",
             return_value=PythonCstNode.load_from_text(importing_code, str(importing_file)),
         )
-        subject = TypeParameterCheck(importing_file)
+        subject = LocalizeTypeParameters(importing_file)
         subject.in_memory = True
         subject.project_root = tmp_path
         return subject
 
-    @pytest.mark.parametrize(
-        "imported_elsewhere",
-        [pytest.param(frozenset({"T"}), id="imported-from-here-elsewhere")],
-    )
-    def test_localizes_typevar_other_files_import_from_here(
-        self,
-        mocker: MockerFixture,
-        tmp_path: Path,
-        imported_elsewhere: frozenset[str],
-    ) -> None:
+    def test_localizes_typevar_other_files_import_from_here(self, mocker: MockerFixture, tmp_path: Path) -> None:
         """Verify an imported TypeVar is localized even when other files import it from this file."""
         subject = self._create_cross_file(
             mocker,
@@ -82,9 +74,9 @@ class TestTypeParameterCheckLocalize:
                 return x
             """,
         )
-        subject.project_wide_imported_names = imported_elsewhere
+        subject.run()
 
-        result = subject.localize_imported_typevars()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
@@ -115,10 +107,12 @@ class TestTypeParameterCheckLocalize:
             """,
         )
 
-        result = subject.localize_imported_typevars()
+        subject.run()
+
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "unsafe"}))
-        assert_that(subject.cross_file_unsafe_reasons, equal_to({"T": UnsafeReason.DECLARED_TYPEVAR_EXPORTED}))
+        assert_that(reasons(subject.outcomes), equal_to({"T": UnsafeReason.DECLARED_TYPEVAR_EXPORTED}))
         output = subject.apply_to_string()
         assert_that(output, contains_string("from file_1 import T"))
         assert_that(output, not_(contains_string("TypeVar")))
@@ -159,7 +153,8 @@ class TestTypeParameterCheckLocalize:
             f"{importing_import}\ndef b(x: T) -> T:\n    return x\n",
             layout,
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         output = subject.apply_to_string()
@@ -191,7 +186,8 @@ class TestTypeParameterCheckLocalize:
             'from typing import TypeVar\nT = TypeVar("T")\ndef helper() -> None:\n    pass\n',
             f"{importing_import}\ndef b(x: T) -> T:\n    helper()\n    return x\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         lines = subject.apply_to_string().splitlines()
@@ -244,7 +240,8 @@ class TestTypeParameterCheckLocalize:
             f"from typing import TypeVar\n{origin_extra}\n",
             f"{importing_import}\ndef b(x: T, y: U) -> T:\n    return x\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed", "U": "fixed"}))
         output = subject.apply_to_string()
@@ -277,7 +274,8 @@ class TestTypeParameterCheckLocalize:
             'from typing import TypeVar\nT = TypeVar("T")\ndef helper() -> None:\n    pass\n',
             f"{importing_text}def b(x: T) -> T:\n    return x\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
@@ -300,7 +298,8 @@ class TestTypeParameterCheckLocalize:
             'from typing import TypeVar\nT = TypeVar("T")\n',
             f"import os\n{dropped_import}\nimport sys\ndef b(x: T) -> T:\n    return x\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
@@ -332,7 +331,8 @@ class TestTypeParameterCheckLocalize:
             f"from typing import TypeVar\n{origin_extra}\n",
             "from file_1 import T\nfrom file_1 import U\ndef b(x: T, y: U) -> T:\n    return x\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed", "U": "fixed"}))
         output = subject.apply_to_string()
@@ -351,36 +351,11 @@ class TestTypeParameterCheckLocalize:
             'from typing import TypeVar\nT = TypeVar("T")\n',
             "from typing import Generic\nfrom file_1 import T\nclass Box(Generic[T]):\n    pass\nimport os\n",
         )
-        result = subject.localize_imported_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         importing = tmp_path / "importing.py"
         importing.write_text(subject.apply_to_string())
         # Running the module is what proves the declaration is bound before `Box` uses it.
         assert_that(runpy.run_path(str(importing)), has_key("Box"))
-
-    def test_check_localizes_then_converts(self, mocker: MockerFixture, tmp_path: Path) -> None:
-        """Verify check() localizes a cross-file TypeVar, then converts it."""
-        subject = self._create_cross_file(
-            mocker,
-            tmp_path,
-            """
-            from typing import TypeVar
-            T = TypeVar("T")
-            def a(x: T) -> T:
-                return x
-            """,
-            """
-            from file_1 import T
-            def b(x: T) -> T:
-                return x
-            """,
-        )
-        subject.run()
-
-        assert_that(subject.result["cross_file"], has_entry("T", "fixed"))
-        assert_that(subject.result["converted"], has_entry("T", "fixed"))
-        assert_that(
-            subject.apply_to_string(),
-            all_of(contains_string("def b[T](x: T) -> T:"), not_(contains_string("T = TypeVar"))),
-        )

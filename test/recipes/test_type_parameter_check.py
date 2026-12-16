@@ -4,64 +4,55 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""End-to-end tests for TypeParameterCheck.check() across its phases."""
+"""End-to-end tests for TypeParameterCheck, which runs the three type parameter recipes on a file."""
 
-lazy from collections.abc import Callable
+import textwrap
+lazy from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, not_
+from hamcrest import assert_that, contains_string, not_
 
-lazy from renaissance.recipes.type_parameter_check import TypeParameterCheck
+from renaissance.recipes.type_parameter_check import TypeParameterCheck
+
+
+def _run(path: Path, source: str) -> str:
+    """Write dedented source to path, run TypeParameterCheck on it, and return the file's new text."""
+    path.write_text(textwrap.dedent(source))
+    TypeParameterCheck(path).run()
+    return path.read_text()
 
 
 class TestTypeParameterCheck:
     """See module docstring."""
 
     @pytest.mark.parametrize(
-        ("signature", "expected_converted"),
+        "signature",
         [
-            pytest.param("def b(x: T) -> T:", {"T": "fixed"}, id="legacy-signature"),
-            pytest.param("def b[T](x: T) -> T:", {}, id="ruff-style-leftover"),
+            pytest.param("def b(x: T) -> T:", id="legacy-signature"),
+            pytest.param("def b[T](x: T) -> T:", id="ruff-style-leftover"),
         ],
     )
-    def test_check_converts_then_removes_the_declaration_end_to_end(
-        self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
-        signature: str,
-        expected_converted: dict[str, str],
-    ) -> None:
-        """Verify check() adds the type parameter where missing, then removes the now-orphaned declaration."""
-        subject = create_type_parameter_check(f"""
+    def test_converts_then_removes_the_declaration(self, tmp_path: Path, signature: str) -> None:
+        """Verify the type parameter is added where missing, then the now-orphaned declaration is removed."""
+        output = _run(
+            tmp_path / "x.py",
+            f"""
             from typing import TypeVar
             T = TypeVar('T')
 
             {signature}
                 return x
-        """)
-        subject.run()
+            """,
+        )
 
-        assert_that(subject.result, equal_to({"cross_file": {}, "converted": expected_converted, "orphaned": {"T": "fixed"}}))
-        output = subject.apply_to_string()
         assert_that(output, contains_string("def b[T](x: T) -> T:"))
         assert_that(output, not_(contains_string("T = TypeVar")))
 
-    def test_check_records_the_kind_of_every_declaration(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
-        """Verify check() exposes each declared name's constructor (TypeVar, ParamSpec or TypeVarTuple) on type_param_kinds."""
-        subject = create_type_parameter_check("""
-            from typing import ParamSpec, TypeVar, TypeVarTuple
-            T = TypeVar('T')
-            P = ParamSpec('P')
-            Ts = TypeVarTuple('Ts')
-        """)
-        subject.run()
-
-        assert_that(subject.type_param_kinds, equal_to({"T": "TypeVar", "P": "ParamSpec", "Ts": "TypeVarTuple"}))
-
-    def test_check_keeps_declaration_still_used_by_a_generic_class(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
-    ) -> None:
-        """Verify check() converts a standalone function but keeps the declaration a Generic[...] base still needs."""
-        subject = create_type_parameter_check("""
+    def test_keeps_declaration_still_used_by_a_generic_class(self, tmp_path: Path) -> None:
+        """Verify a standalone function is converted, and the declaration a Generic[...] base still needs is kept."""
+        output = _run(
+            tmp_path / "x.py",
+            """
             from typing import Generic, TypeVar
             T = TypeVar('T')
 
@@ -71,11 +62,19 @@ class TestTypeParameterCheck:
 
             def first(items: list[T]) -> T:
                 return items[0]
-        """)
-        subject.run()
+            """,
+        )
 
-        assert_that(subject.result, equal_to({"cross_file": {}, "converted": {"T": "fixed"}, "orphaned": {}}))
-        output = subject.apply_to_string()
         assert_that(output, contains_string("def first[T](items: list[T]) -> T:"))
         assert_that(output, contains_string("T = TypeVar('T')"))
         assert_that(output, contains_string("    def get(self, x: T) -> T:"))
+
+    def test_localizes_then_converts(self, tmp_path: Path) -> None:
+        """Verify an imported TypeVar is localized, then converted, and its local declaration removed."""
+        (tmp_path / "file_1.py").write_text('from typing import TypeVar\nT = TypeVar("T")\ndef a(x: T) -> T:\n    return x\n')
+
+        output = _run(tmp_path / "file_2.py", "from file_1 import T\ndef b(x: T) -> T:\n    return x\n")
+
+        assert_that(output, contains_string("def b[T](x: T) -> T:"))
+        assert_that(output, not_(contains_string("T = TypeVar")))
+        assert_that(output, not_(contains_string("from file_1 import T")))

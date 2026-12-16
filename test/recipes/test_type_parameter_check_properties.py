@@ -4,21 +4,23 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Property-based tests for the TypeParameterCheck phases on generated modules."""
+"""Property-based tests for the type parameter recipes on generated modules."""
 
 import ast
+import tempfile
 from pathlib import Path
 from typing import NamedTuple
-from unittest.mock import patch
-lazy from collections.abc import Callable
 
 import pytest
 from hamcrest import assert_that, equal_to
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
+from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.type_parameter_check import TypeParameterCheck
+lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
+lazy from renaissance.recipes.python_refactoring import PythonRefactoring
 
 
 class _Declaration(NamedTuple):
@@ -38,10 +40,12 @@ _DECLARATIONS = {
 }
 _PLAIN_PARAMETER = "x: int"
 
-_PHASES = [
-    pytest.param(TypeParameterCheck.check, id="check"),
-    pytest.param(TypeParameterCheck.convert_declared_typevars, id="convert"),
-    pytest.param(TypeParameterCheck.remove_orphaned_declarations, id="orphaned"),
+type _RecipeClass = type[PythonRefactoring[PythonCstNode]]
+
+_RECIPES = [
+    pytest.param(TypeParameterCheck, id="all"),
+    pytest.param(ConvertTypeParameters, id="convert"),
+    pytest.param(RemoveOrphanedTypeParameters, id="orphaned"),
 ]
 
 
@@ -71,35 +75,32 @@ def modules(draw: st.DrawFn, *, with_declarations: bool = True) -> str:
     return "\n\n\n".join(blocks) + "\n" if blocks else ""
 
 
-def _run(source: str, phase: Callable[[TypeParameterCheck], object]) -> str:
-    """Run one phase of TypeParameterCheck on source in memory and return the rewritten text."""
-    with patch(
-        "renaissance.integrations.python.ast.factory.PythonFactory.create",
-        return_value=PythonCstNode.load_from_text(source, "x.py"),
-    ):
-        subject = TypeParameterCheck(Path("x.py"))
-        subject.in_memory = True
-        phase(subject)
-        return subject.apply_to_string()
+def _run(source: str, recipe_class: _RecipeClass) -> str:
+    """Run recipe_class on source, written to a temporary file, and return the file's new text."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "x.py"
+        path.write_text(source)
+        recipe_class(path).run()
+        return path.read_text()
 
 
-class TestTypeParameterCheckProperties:
-    """Properties every phase must have on any module, whatever it converts or removes."""
+class TestTypeParameterRecipeProperties:
+    """Properties every type parameter recipe must have on any module, whatever it converts or removes."""
 
-    @pytest.mark.parametrize("phase", _PHASES)
+    @pytest.mark.parametrize("recipe_class", _RECIPES)
     @settings(max_examples=50, deadline=None)
     @given(source=modules())
     @example(source="")
-    def test_output_parses_and_a_second_run_changes_nothing(self, phase: Callable[[TypeParameterCheck], object], source: str) -> None:
-        """The phase leaves valid Python, and running it again on that result changes nothing."""
-        once = _run(source, phase)
+    def test_output_parses_and_a_second_run_changes_nothing(self, recipe_class: _RecipeClass, source: str) -> None:
+        """The recipe leaves valid Python, and running it again on that result changes nothing."""
+        once = _run(source, recipe_class)
 
         ast.parse(once)
-        assert_that(_run(once, phase), equal_to(once))
+        assert_that(_run(once, recipe_class), equal_to(once))
 
-    @pytest.mark.parametrize("phase", _PHASES)
+    @pytest.mark.parametrize("recipe_class", _RECIPES)
     @settings(max_examples=50, deadline=None)
     @given(source=modules(with_declarations=False))
-    def test_module_without_type_parameters_is_left_unchanged(self, phase: Callable[[TypeParameterCheck], object], source: str) -> None:
+    def test_module_without_type_parameters_is_left_unchanged(self, recipe_class: _RecipeClass, source: str) -> None:
         """A module that declares no type parameter comes out identical."""
-        assert_that(_run(source, phase), equal_to(source))
+        assert_that(_run(source, recipe_class), equal_to(source))

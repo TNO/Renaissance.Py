@@ -4,7 +4,7 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests for TypeParameterCheck.convert_declared_typevars."""
+"""Tests for ConvertTypeParameters."""
 
 import ast
 import textwrap
@@ -14,8 +14,10 @@ lazy from collections.abc import Callable
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_entry, not_
 
-from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
+from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_parameter_rules import PEP_696_MINIMUM, UnsafeReason
+from test.recipes.outcomes_by_name import reasons, statuses
 
 
 def _type_param_name(param: ast.type_param) -> str:
@@ -23,7 +25,7 @@ def _type_param_name(param: ast.type_param) -> str:
     return cast("ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple", param).name
 
 
-class TestTypeParameterCheckConvert:
+class TestConvertTypeParameters:
     """See module docstring."""
 
     @pytest.mark.parametrize(
@@ -42,11 +44,12 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_converts_typevar_shared_by_two_functions(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], functions: str, expected_signatures: list[str]
+        self, create_convert: Callable[[str], ConvertTypeParameters], functions: str, expected_signatures: list[str]
     ) -> None:
         """Verify a TypeVar shared by two functions, or two methods of one class, gives each its own [T]."""
-        subject = create_type_parameter_check(f'from typing import TypeVar\n\n{functions}\nT = TypeVar("T")\n')
-        result = subject.convert_declared_typevars()
+        subject = create_convert(f'from typing import TypeVar\n\n{functions}\nT = TypeVar("T")\n')
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
@@ -71,11 +74,12 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_leaves_function_with_its_own_type_parameter_alone(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], functions: str, converted: str, untouched: str
+        self, create_convert: Callable[[str], ConvertTypeParameters], functions: str, converted: str, untouched: str
     ) -> None:
         """Verify a function that already declares its own [T] is not rewritten, while another one using the module T is."""
-        subject = create_type_parameter_check(f'from typing import TypeVar\n\n{functions}\nT = TypeVar("T")\n')
-        result = subject.convert_declared_typevars()
+        subject = create_convert(f'from typing import TypeVar\n\n{functions}\nT = TypeVar("T")\n')
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
@@ -90,60 +94,46 @@ class TestTypeParameterCheckConvert:
             pytest.param('"""Produce a cast.\n\n.. seealso::\n\n    :ref:`tutorial_casts`\n"""', id="nested-block"),
         ],
     )
-    def test_converts_method_keeping_its_docstring(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], docstring: str
-    ) -> None:
+    def test_converts_method_keeping_its_docstring(self, create_convert: Callable[[str], ConvertTypeParameters], docstring: str) -> None:
         """Verify converting a method's signature keeps its docstring exactly, including any nested indentation."""
         body = textwrap.indent(f"{docstring}\nreturn x\n", " " * 8)
-        subject = create_type_parameter_check(
+        subject = create_convert(
             "from typing import TypeVar\n\nclass Foo:\n"
             f"    def cast(self, x: T) -> T:\n{body}"
             "    def other(self, y: T) -> T:\n        return y\n\n"
             'T = TypeVar("T")\n'
         )
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         assert_that(subject.apply_to_string(), contains_string(f"    def cast[T](self, x: T) -> T:\n{body}"))
 
-    @pytest.mark.parametrize(
-        ("extra_line", "imported_elsewhere"),
-        [
-            pytest.param('__all__ = ["T"]', frozenset[str](), id="exported-via-dunder-all"),
-            pytest.param("", frozenset({"T"}), id="imported-elsewhere"),
-        ],
-    )
     def test_converts_functions_using_a_typevar_whose_declaration_must_stay(
-        self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
-        extra_line: str,
-        imported_elsewhere: frozenset[str],
+        self, create_convert: Callable[[str], ConvertTypeParameters]
     ) -> None:
         """Verify functions get [T] even when T's declaration can't be removed, and the declaration is kept."""
-        subject = create_type_parameter_check(f"""
+        subject = create_convert("""
             from typing import TypeVar
 
-            {extra_line}
+            __all__ = ["T"]
 
             def a(x: T) -> T:
                 return x
 
             T = TypeVar("T")
         """)
-        subject.project_wide_imported_names = imported_elsewhere
-
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         output = subject.apply_to_string()
         assert_that(output, contains_string("def a[T](x: T) -> T:"))
         assert_that(output, contains_string('T = TypeVar("T")'))
 
-    def test_converts_function_preserving_unusual_body_formatting(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
-    ) -> None:
+    def test_converts_function_preserving_unusual_body_formatting(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """AI: Verify converting a signature never reformats or collapses its body's unusual formatting."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import TypeVar
 
             def b(x: T) -> T:
@@ -154,19 +144,18 @@ class TestTypeParameterCheckConvert:
 
             T = TypeVar("T")
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         output = subject.apply_to_string()
         assert_that(output, contains_string("def b[T](x: T) -> T:"))
         assert_that(output, contains_string("return foo(\n        x,\n        extra=1,\n    )"))
 
-    def test_does_not_add_redundant_type_param_to_nested_closure(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
-    ) -> None:
+    def test_does_not_add_redundant_type_param_to_nested_closure(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """AI: Verify a nested closure referencing an enclosing function's converted type param doesn't get its own copy."""
         # PEP 695 type parameters are already visible in nested scopes.
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import ParamSpec
             from collections.abc import Callable
 
@@ -178,7 +167,8 @@ class TestTypeParameterCheckConvert:
 
                 return wrapper
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("P", "fixed"))
         output = subject.apply_to_string()
@@ -217,13 +207,12 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_binds_typevar_to_the_outermost_function_whose_signature_uses_it(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], declarations: str, functions: str, expected_lines: list[str]
+        self, create_convert: Callable[[str], ConvertTypeParameters], declarations: str, functions: str, expected_lines: list[str]
     ) -> None:
         """Verify [T] goes on the outermost function whose own signature uses T, never on an enclosing one that doesn't."""
-        subject = create_type_parameter_check(
-            f"from collections.abc import Callable\nfrom typing import TypeVar\n\n{declarations}\n\n{functions}"
-        )
-        result = subject.convert_declared_typevars()
+        subject = create_convert(f"from collections.abc import Callable\nfrom typing import TypeVar\n\n{declarations}\n\n{functions}")
+        subject.run()
+        result = statuses(subject.outcomes)
 
         names = [declaration.split(" = ", maxsplit=1)[0] for declaration in declarations.splitlines()]
         assert_that(result, equal_to(dict.fromkeys(names, "fixed")))
@@ -239,19 +228,20 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_leaves_typevar_used_only_in_a_function_body_unattributed(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], body: str
+        self, create_convert: Callable[[str], ConvertTypeParameters], body: str
     ) -> None:
         """Verify a T that no enclosing signature uses gives no function a [T]."""
         source = f'from typing import TypeVar, cast\n\nT = TypeVar("T")\n\n\ndef f(x: int) -> None:\n{body}'
-        subject = create_type_parameter_check(source)
-        result = subject.convert_declared_typevars()
+        subject = create_convert(source)
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({}))
         assert_that(subject.apply_to_string(), equal_to(source))
 
-    def test_merges_into_an_existing_type_params_bracket(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
+    def test_merges_into_an_existing_type_params_bracket(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """AI: Verify converting a second TypeVar merges it into an existing PEP 695 bracket instead of adding a new one."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import TypeVar
 
             def f[U](x: U, y: T) -> T:
@@ -259,15 +249,16 @@ class TestTypeParameterCheckConvert:
 
             T = TypeVar("T")
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         output = subject.apply_to_string()
         assert_that(output, contains_string("def f[U, T](x: U, y: T) -> T:"))
 
-    def test_converts_a_decorated_overload(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
+    def test_converts_a_decorated_overload(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """AI: Verify converting a decorated @overload signature accounts for its non-zero-column indentation."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import TypeVar, overload
 
             class Config:
@@ -278,16 +269,17 @@ class TestTypeParameterCheckConvert:
 
             T = TypeVar("T")
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         output = subject.apply_to_string()
         assert_that(output, contains_string("@overload"))
         assert_that(output, contains_string("def get[T](self, key: str, default: T = ...) -> T: ..."))
 
-    def test_converts_function_using_two_new_type_params(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
+    def test_converts_function_using_two_new_type_params(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """Verify a function using two declared type parameters gets both in one bracket."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import ParamSpec, TypeVar
             from collections.abc import Callable
 
@@ -300,29 +292,50 @@ class TestTypeParameterCheckConvert:
             def identity(x: T) -> T:
                 return x
         """)
-        result = subject.check()
+        subject.run()
 
-        assert_that(result["converted"], has_entry("P", "fixed"))
-        assert_that(result["converted"], has_entry("T", "fixed"))
-        assert_that(result["orphaned"], equal_to({"P": "fixed", "T": "fixed"}))
+        assert_that(statuses(subject.outcomes), equal_to({"P": "fixed", "T": "fixed"}))
         functions = {node.name: node for node in ast.parse(subject.apply_to_string()).body if isinstance(node, ast.FunctionDef)}
         assert_that([_type_param_name(param) for param in functions["run_in_threadpool"].type_params], equal_to(["P", "T"]))
         assert_that([_type_param_name(param) for param in functions["identity"].type_params], equal_to(["T"]))
 
-    def test_orders_type_params_by_declaration(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
+    def test_outcomes_hold_the_kind_of_each_converted_name(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
+        """Verify each converted name is one changed outcome with its constructor: TypeVar, ParamSpec or TypeVarTuple."""
+        subject = create_convert("""
+            from collections.abc import Callable
+            from typing import ParamSpec, TypeVar, TypeVarTuple
+            T = TypeVar('T')
+            P = ParamSpec('P')
+            Ts = TypeVarTuple('Ts')
+
+            def f(x: T, g: Callable[P, int], *args: *Ts) -> T:
+                return x
+        """)
+        subject.run()
+
+        assert_that(
+            subject.outcomes,
+            equal_to(
+                [
+                    Outcome("T", changed=True, kind="TypeVar"),
+                    Outcome("P", changed=True, kind="ParamSpec"),
+                    Outcome("Ts", changed=True, kind="TypeVarTuple"),
+                ]
+            ),
+        )
+
+    def test_orders_type_params_by_declaration(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """Verify the added type parameters follow the order their declarations appear in the file."""
         names = ["A", "B", "C", "D", "E", "F"]
         declarations = "\n".join(f'{name} = TypeVar("{name}")' for name in names)
         parameters = ", ".join(f"{name.lower()}: {name}" for name in names)
-        subject = create_type_parameter_check(f"from typing import TypeVar\n{declarations}\ndef f({parameters}) -> None: ...\n")
+        subject = create_convert(f"from typing import TypeVar\n{declarations}\ndef f({parameters}) -> None: ...\n")
 
-        subject.convert_declared_typevars()
+        subject.run()
 
         assert_that(subject.apply_to_string(), contains_string(f"def f[{', '.join(names)}]({parameters}) -> None: ..."))
 
-    def test_converts_function_preserving_multiline_string_literal(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
-    ) -> None:
+    def test_converts_function_preserving_multiline_string_literal(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """Verify converting a function keeps a multi-line string literal whose continuation line is at column 0."""
         # Built line by line: textwrap.dedent in the fixture would otherwise be blocked by the column-0 line.
         source_lines = [
@@ -334,8 +347,9 @@ class TestTypeParameterCheckConvert:
             '    third"""',
             "    return x",
         ]
-        subject = create_type_parameter_check("\n".join(source_lines) + "\n")
-        result = subject.convert_declared_typevars()
+        subject = create_convert("\n".join(source_lines) + "\n")
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         output = subject.apply_to_string()
@@ -356,12 +370,12 @@ class TestTypeParameterCheckConvert:
     )
     def test_converts_function_but_not_methods_of_a_generic_class(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         class_header: str,
         expected_reasons: dict[str, UnsafeReason],
     ) -> None:
         """Verify a standalone function gets [T] while the methods of a class generic over T keep using the class's T."""
-        subject = create_type_parameter_check(f"""
+        subject = create_convert(f"""
             from typing import Generic, Protocol, TypeVar
             T = TypeVar('T')
 
@@ -372,17 +386,18 @@ class TestTypeParameterCheckConvert:
             def first(items: list[T]) -> T:
                 return items[0]
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
-        assert_that(subject.converted_unsafe_reasons, equal_to(expected_reasons))
+        assert_that(reasons(subject.outcomes), equal_to(expected_reasons))
         output = subject.apply_to_string()
         assert_that(output, contains_string("def first[T](items: list[T]) -> T:"))
         assert_that(output, contains_string("    def get(self, x: T) -> T:"))
 
-    def test_reports_typevar_used_only_in_a_generic_class(self, create_type_parameter_check: Callable[[str], TypeParameterCheck]) -> None:
+    def test_reports_typevar_used_only_in_a_generic_class(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """Verify a TypeVar only a generic class uses is reported unsafe with its reason and left as it is."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import Generic, TypeVar
             T = TypeVar('T')
 
@@ -390,17 +405,16 @@ class TestTypeParameterCheckConvert:
                 def get(self, x: T) -> T:
                     return x
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "unsafe"}))
-        assert_that(subject.converted_unsafe_reasons, equal_to({"T": UnsafeReason.USED_IN_GENERIC_CLASS}))
+        assert_that(reasons(subject.outcomes), equal_to({"T": UnsafeReason.USED_IN_GENERIC_CLASS}))
         assert_that(subject.apply_to_string(), contains_string("    def get(self, x: T) -> T:"))
 
-    def test_ignores_methods_using_their_class_type_parameter(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
-    ) -> None:
+    def test_ignores_methods_using_their_class_type_parameter(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
         """Verify a T that is the class's own type parameter (`class Box[T]`) is not a use of the module-level T."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import TypeVar
             T = TypeVar('T')
 
@@ -408,10 +422,11 @@ class TestTypeParameterCheckConvert:
                 def get(self, x: T) -> T:
                     return x
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({}))
-        assert_that(subject.converted_unsafe_reasons, equal_to({}))
+        assert_that(reasons(subject.outcomes), equal_to({}))
         assert_that(subject.apply_to_string(), contains_string("    def get(self, x: T) -> T:"))
 
     @pytest.mark.parametrize(
@@ -423,10 +438,10 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_converts_method_of_a_class_not_generic_over_the_name(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], class_header: str
+        self, create_convert: Callable[[str], ConvertTypeParameters], class_header: str
     ) -> None:
         """Verify a method gets [T] when its class isn't generic over T."""
-        subject = create_type_parameter_check(f"""
+        subject = create_convert(f"""
             from typing import Generic, TypeVar
             T = TypeVar('T')
             U = TypeVar('U')
@@ -435,7 +450,8 @@ class TestTypeParameterCheckConvert:
                 def get(self, x: T) -> T:
                     return x
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("T", "fixed"))
         assert_that(subject.apply_to_string(), contains_string("    def get[T](self, x: T) -> T:"))
@@ -459,16 +475,15 @@ class TestTypeParameterCheckConvert:
     )
     def test_converts_only_functions_free_of_unconvertible_typevars(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         functions: str,
         expected_converted: str,
         expected_unchanged: str,
     ) -> None:
         """Verify a function that also uses an unconvertible TypeVar is left whole, while the others using U get [U]."""
-        subject = create_type_parameter_check(
-            f'from typing import TypeVar\n\nBad = TypeVar("Bad", default=int)\nU = TypeVar("U")\n\n{functions}'
-        )
-        result = subject.convert_declared_typevars()
+        subject = create_convert(f'from typing import TypeVar\n\nBad = TypeVar("Bad", default=int)\nU = TypeVar("U")\n\n{functions}')
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"Bad": "unsafe", "U": "fixed"}))
         output = subject.apply_to_string()
@@ -483,23 +498,24 @@ class TestTypeParameterCheckConvert:
         ],
     )
     def test_converts_method_mixing_with_its_class_type_parameter(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck], class_declaration: str
+        self, create_convert: Callable[[str], ConvertTypeParameters], class_declaration: str
     ) -> None:
         """Verify a method of a class generic over T gets [U] while keeping the class's legacy T."""
-        subject = create_type_parameter_check(
+        subject = create_convert(
             f'from typing import Generic, TypeVar\n\n{class_declaration}\nU = TypeVar("U")\n\n'
             "class Box(Generic[T]):\n    def pair(self, x: T, y: U) -> tuple[T, U]:\n        return x, y\n"
         )
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry("U", "fixed"))
         assert_that(subject.apply_to_string(), contains_string("    def pair[U](self, x: T, y: U) -> tuple[T, U]:"))
 
     def test_converts_function_when_typevar_is_also_used_outside_functions(
-        self, create_type_parameter_check: Callable[[str], TypeParameterCheck]
+        self, create_convert: Callable[[str], ConvertTypeParameters]
     ) -> None:
         """Verify a function using T is converted even though a module-level alias also uses T."""
-        subject = create_type_parameter_check("""
+        subject = create_convert("""
             from typing import TypeVar
             T = TypeVar('T')
 
@@ -511,7 +527,8 @@ class TestTypeParameterCheckConvert:
             def same(x: T) -> T:
                 return x
         """)
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to({"T": "fixed"}))
         assert_that(subject.apply_to_string(), contains_string("def same[T](x: T) -> T:"))
@@ -528,7 +545,7 @@ def _source(declarations: str, signature: str) -> str:
     return f"{_HEADER}{declarations}\n\n\n{signature}\n    ...\n"
 
 
-class TestTypeParameterCheckConvertArguments:
+class TestConvertTypeParametersArguments:
     """Every constructor argument that PEP 695 syntax can write is carried over; the others are dropped."""
 
     @pytest.mark.parametrize(
@@ -608,17 +625,18 @@ class TestTypeParameterCheckConvertArguments:
     )
     def test_converts_keeping_every_expressible_argument(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         declaration: str,
         signature: str,
         expected_signature: str,
     ) -> None:
         """Verify bounds and constraints of a TypeVar and defaults are carried over, and every other argument is dropped."""
         name = declaration.split(" = ", maxsplit=1)[0]
-        subject = create_type_parameter_check(_source(declaration, signature))
+        subject = create_convert(_source(declaration, signature))
         subject.min_python = PEP_696_MINIMUM
 
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry(name, "fixed"))
         output = subject.apply_to_string()
@@ -653,7 +671,7 @@ class TestTypeParameterCheckConvertArguments:
     )
     def test_refuses_argument_it_cannot_carry_over(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         declaration: str,
         signature: str,
         min_python: tuple[int, int],
@@ -662,13 +680,14 @@ class TestTypeParameterCheckConvertArguments:
         """Verify an argument the target Python can't run is reported unsafe with its reason and the file is left unchanged."""
         name = declaration.split(" = ", maxsplit=1)[0]
         source = _source(declaration, signature)
-        subject = create_type_parameter_check(source)
+        subject = create_convert(source)
         subject.min_python = min_python
 
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, has_entry(name, "unsafe"))
-        assert_that(subject.converted_unsafe_reasons, has_entry(name, expected_reason))
+        assert_that(reasons(subject.outcomes), has_entry(name, expected_reason))
         assert_that(subject.apply_to_string(), equal_to(source))
 
     @pytest.mark.parametrize(
@@ -699,7 +718,7 @@ class TestTypeParameterCheckConvertArguments:
     )
     def test_leaves_function_using_an_unconvertible_typevar_unchanged(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         declarations: str,
         signature: str,
         min_python: tuple[int, int],
@@ -707,13 +726,14 @@ class TestTypeParameterCheckConvertArguments:
     ) -> None:
         """Verify a function using one unconvertible TypeVar gets none of its TypeVars converted, so it never mixes syntaxes."""
         source = _source(declarations, signature)
-        subject = create_type_parameter_check(source)
+        subject = create_convert(source)
         subject.min_python = min_python
 
-        result = subject.convert_declared_typevars()
+        subject.run()
+        result = statuses(subject.outcomes)
 
         assert_that(result, equal_to(dict.fromkeys(expected_reasons, "unsafe")))
-        assert_that(subject.converted_unsafe_reasons, equal_to(expected_reasons))
+        assert_that(reasons(subject.outcomes), equal_to(expected_reasons))
         assert_that(subject.apply_to_string(), equal_to(source))
 
     @pytest.mark.parametrize(
@@ -741,16 +761,16 @@ class TestTypeParameterCheckConvertArguments:
     )
     def test_places_defaulted_type_params_last(
         self,
-        create_type_parameter_check: Callable[[str], TypeParameterCheck],
+        create_convert: Callable[[str], ConvertTypeParameters],
         declarations: str,
         signature: str,
         expected_signature: str,
     ) -> None:
         """Verify type parameters with a default come after those without one, which Python requires."""
-        subject = create_type_parameter_check(_source(declarations, signature))
+        subject = create_convert(_source(declarations, signature))
         subject.min_python = PEP_696_MINIMUM
 
-        subject.convert_declared_typevars()
+        subject.run()
 
         output = subject.apply_to_string()
         ast.parse(output)

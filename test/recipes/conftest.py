@@ -4,9 +4,10 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Shared fixture for the TypeParameterCheck tests."""
+"""Shared fixtures for the tests of the type parameter recipes."""
 
 import textwrap
+from functools import partial
 from pathlib import Path
 lazy from collections.abc import Callable
 
@@ -14,23 +15,29 @@ import pytest
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.type_parameter_check import TypeParameterCheck
+from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
+from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
+
+
+def _in_memory[R: PythonRefactoring[PythonCstNode]](mocker: MockerFixture, recipe_class: type[R], text: str) -> R:
+    """Return a recipe_class for in-memory, dedented source text; `PythonFactory.create` is mocked to parse it."""
+    mocker.patch(
+        "renaissance.integrations.python.ast.factory.PythonFactory.create",
+        return_value=PythonCstNode.load_from_text(textwrap.dedent(text), "x.py"),
+    )
+    recipe = recipe_class(Path("x.py"))
+    recipe.in_memory = True
+    return recipe
 
 
 @pytest.fixture
-def create_type_parameter_check(mocker: MockerFixture) -> Callable[[str], TypeParameterCheck]:
-    """Build a TypeParameterCheck for in-memory, dedented source text.
+def create_convert(mocker: MockerFixture) -> Callable[[str], ConvertTypeParameters]:
+    """Build a ConvertTypeParameters for in-memory, dedented source text."""
+    return partial(_in_memory, mocker, ConvertTypeParameters)
 
-    `PythonFactory.create` is mocked so nothing touches the filesystem.
-    """
 
-    def _create(text: str) -> TypeParameterCheck:
-        mocker.patch(
-            "renaissance.integrations.python.ast.factory.PythonFactory.create",
-            return_value=PythonCstNode.load_from_text(textwrap.dedent(text), "x.py"),
-        )
-        subject = TypeParameterCheck(Path("x.py"))
-        subject.in_memory = True
-        return subject
-
-    return _create
+@pytest.fixture
+def create_remove_orphaned(mocker: MockerFixture) -> Callable[[str], RemoveOrphanedTypeParameters]:
+    """Build a RemoveOrphanedTypeParameters for in-memory, dedented source text."""
+    return partial(_in_memory, mocker, RemoveOrphanedTypeParameters)
