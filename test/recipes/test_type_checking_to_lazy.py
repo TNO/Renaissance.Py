@@ -14,6 +14,7 @@ from hamcrest import assert_that, equal_to, same_instance
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.utils.ruff_utils import run_ruff_format
 
@@ -127,6 +128,23 @@ class TestTypeCheckingToLazy:
     def test_converts_the_block_to_lazy_imports(self, mocker: MockerFixture, source: str, expected: str) -> None:
         """Each import of a module-level TYPE_CHECKING block becomes a lazy import, and the if is removed."""
         assert_that(run_recipe(mocker, source), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    lazy import sys\nif False:\n    from a import b, c\n",
+                [Outcome("import os", changed=True), Outcome("import sys", changed=True), Outcome("from a import b, c", changed=True)],
+                id="two-blocks",
+            ),
+            pytest.param("if TYPE_CHECKING:\n    import os\n    X = int\n", [], id="block-left-unchanged"),
+        ],
+    )
+    def test_outcomes_list_each_import_made_lazy(self, mocker: MockerFixture, source: str, expected: list[Outcome]) -> None:
+        """Each import statement of a converted block is one changed outcome, without its `lazy` keyword."""
+        recipe = create_recipe(mocker, source)
+        recipe.run()
+        assert_that(recipe.outcomes, equal_to(expected))
 
     @pytest.mark.parametrize("converted", [pytest.param(case.values[1], id=case.id) for case in CONVERTED])
     def test_converted_code_compiles_and_stays_unchanged(self, mocker: MockerFixture, converted: str) -> None:
