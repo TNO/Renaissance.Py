@@ -57,8 +57,7 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
   rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
-- `src/rejuvenation/recipe_changes.py`: runs `SelfType` and `PrivateTypeParameterCheck` for the CLI and finds out what
-  they changed.
+- `src/rejuvenation/recipe_changes.py`: runs `PrivateTypeParameterCheck` for the CLI and finds out what it changed.
 
 ## Public entry points
 
@@ -105,8 +104,8 @@ pages describe what they change and refuse; this page says where it is decided.
   least `PEP_810_MINIMUM`; the CLI reports the number of changed outcomes.
 
 - `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
-  `Class.method`. It is run with `cli.py refactor`. For `self-type`, the migration CLI calls `convert_methods_to_self`,
-  which counts the methods with an annotated first parameter before and after `run()`.
+  `Class.method`. It is run with `cli.py refactor`, and by the migration CLI for `self-type`, which reports the number
+  of changed outcomes.
 
 ## Internal structure
 
