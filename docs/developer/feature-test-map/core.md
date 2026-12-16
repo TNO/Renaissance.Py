@@ -54,6 +54,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/recipes/test_type_parameter_check.py`
     - `test/recipes/test_convert_type_parameters.py`
+    - `test/recipes/test_type_parameter_declarations.py`
     - `test/recipes/test_convert_type_parameters_variance.py`
     - `test/recipes/test_remove_orphaned_type_parameters.py`
     - `test/recipes/test_type_parameter_recipe_properties.py`

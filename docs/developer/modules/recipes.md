@@ -26,14 +26,15 @@ refuse; this page says where it is decided.
 ## Location
 
 - `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`, which adds PEP 695 type parameters to
-  the functions that use a module-level declaration.
+  the functions that use a module-level declaration of the file, or one it imports from another project file.
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`, which removes the
   declarations nothing uses.
 - `src/renaissance/recipes/type_parameter_check.py`: `TypeParameterCheck`, which runs the two recipes above in order.
 - `src/renaissance/recipes/type_parameter_rules.py`: the reasons a type parameter is left unconverted, and the refusal
   rules.
-- `src/renaissance/recipes/type_parameter_declarations.py`: reads and rewrites a declaration (`T = TypeVar(...)`).
-- `src/renaissance/recipes/type_parameter_uses.py`: finds where a declared name is used.
+- `src/renaissance/recipes/type_parameter_declarations.py`: finds, reads and rewrites a declaration
+  (`T = TypeVar(...)`), also those a file imports from other project files (`imported_type_param_declarations`).
+- `src/renaissance/recipes/type_parameter_uses.py`: finds where a declared or imported name is used.
 - `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`, which drops the leading
   underscore from the type parameters of functions and classes and from every use they bind.
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`, which replaces module-level
@@ -47,17 +48,17 @@ refuse; this page says where it is decided.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
   not.
 - `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
-  `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, the re-anchoring of a
-  relative import on another file, and `ProjectImportGraph`, the names each project file imports from the others.
+  `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, and
+  `ProjectImportGraph`, the names each project file imports from the others.
 - `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, shared by
   `PrivateTypeParameterCheck` and `SelfType`.
-- `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
-  trailing a statement's line.
+- `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they bind when the module runs
+  (`runtime_module_names`), the names an expression reads, and the comment trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
   `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
-  sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
-  rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
+  sets the recipe attributes from `ProjectImportGraph`, runs the phases of the selected rules, `TypeCheckingToLazy` and
+  the ruff rules, removes the declarations that became unused (see *Processing order*), and writes the report.
 
 ## Public entry points
 
@@ -73,17 +74,19 @@ refuse; this page says where it is decided.
   `ConvertTypeParameters` as the `converted` phase, and `orphans` runs `RemoveOrphanedTypeParameters` as the
   `orphaned` phase. It first sets these attributes:
 
-    | Attribute                     | Recipe                         | Value                                           |
-    | ----------------------------- | ------------------------------ | ----------------------------------------------- |
-    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                          |
-    | `project_wide_imported_names` | `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file |
+    | Attribute                     | Recipe                         | Value                                                                    |
+    | ----------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                                                   |
+    | `imported_declarations`       | `ConvertTypeParameters`        | `imported_type_param_declarations` of the file, without excluded origins |
+    | `project_wide_imported_names` | both                           | `ProjectImportGraph.imported_names` of the file                          |
 
     `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
     with a reason `"unsafe"`, and a name left without a reason is not reported.
 
 - `PythonRefactoring.process("TypeParameterCheck", file)`, used by `cli.py refactor`, sets none of these attributes.
-  `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, and `project_wide_imported_names` stays empty,
-  so a declaration that other files import is removed. Each of the two recipes can also be run on its own this way.
+  `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, `imported_declarations` stays empty, so an
+  imported type parameter is not converted, and `project_wide_imported_names` stays empty, so a declaration that other
+  files import is removed. Each of the two recipes can also be run on its own this way.
 
 - `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. Each private type
   parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
@@ -104,26 +107,28 @@ refuse; this page says where it is decided.
 
 - The two type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`). Each edit replaces only
   the node it changes, so formatting and comments elsewhere are kept.
-- `uses_of` takes a declaration's uses from libcst's scope analysis (`referenced_by`). A use inside a string annotation
+- `uses_of` takes the uses of a declaration or of a `from X import T` from libcst's scope analysis (`referenced_by`).
+  libcst binds every name of an import to the statement, so the uses are filtered by name. A use inside a string annotation
   or `cast("T", x)` counts. A `T` that a PEP 695 type parameter of an enclosing function or class declares does not.
 - Files are read with universal newlines, and a modified file is written back with LF, also on the lines the recipe did
   not change. A file the recipe does not modify is not rewritten.
 
 ### Refusals
 
-`is_safe_to_remove` and `conversion_refusal` return an `UnsafeReason` or `None`. Each reason has
+`is_safe_to_remove`, `conversion_refusal` and `imported_conversion_refusal` return an `UnsafeReason` or `None`. Each reason has
 a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BASE_URL` once.
 
-| Reason                                     | Decided by                                |
-| ------------------------------------------ | ----------------------------------------- |
-| `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                        |
-| `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
-| `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
-| `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `ConvertTypeParameters`                   |
-| `USED_IN_GENERIC_CLASS`                    | `ConvertTypeParameters`                   |
-| `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
-| `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
-| `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`               |
+| Reason                               | Decided by                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `PEP696_VERSION_GATE`                | `CONVERSION_RULES`                                                       |
+| `DECLARED_TYPEVAR_EXPORTED`          | `REMOVAL_RULES`                                                          |
+| `IMPORTED_ELSEWHERE_IN_PROJECT`      | `REMOVAL_RULES`, and for an importing file `imported_conversion_refusal` |
+| `TYPE_NAME_NOT_IN_IMPORTER`          | `IMPORTED_CONVERSION_RULES`                                              |
+| `SHARES_FUNCTION_WITH_UNCONVERTIBLE` | `ConvertTypeParameters`                                                  |
+| `USED_IN_GENERIC_CLASS`              | `ConvertTypeParameters`                                                  |
+| `NEW_NAME_NOT_FREE`                  | `PrivateTypeParameterCheck`                                              |
+| `USE_NOT_RENAMEABLE`                 | `PrivateTypeParameterCheck`                                              |
+| `READ_BY_DECORATOR_OR_DEFAULT`       | `PrivateTypeParameterCheck`                                              |
 
 In a rules tuple, the first rule that refuses decides the reason. Commenting out an entry switches its rule off, after
 which the recipe can write code that fails or breaks the files that import the name.
@@ -141,6 +146,11 @@ which the recipe can write code that fails or breaks the files that import the n
   A use outside every such signature, such as `y: list[T] = []` in a function whose signature does not use `T`, goes
   to no function.
 - Functions inside a class with the name in a base (`generic_classes`) are skipped.
+- An imported name is converted from the declaration in its origin (`imported_declarations`), written with the origin's
+  module. `imported_conversion_refusal` refuses it when another project file imports the name from this file, since
+  ruff would remove the import, and when a name of its arguments (`declaration_argument_names`) is not among the
+  importer's `runtime_module_names`, since a PEP 695 bound, constraint or default is evaluated in the importer.
+  `conversion_refusal` applies too. A declaration of the file hides an imported one of the same name.
 - A function using a declaration that `conversion_refusal` rejects gets none of its type parameters, since PEP 695
   forbids mixing them with legacy ones. All refusals are therefore collected (`_plan_conversions`) before any
   parameter is added.
@@ -166,6 +176,11 @@ Parsing with libcst takes most of the time, so `RemoveOrphanedTypeParameters` ta
 
 `TypeCheckingToLazy` runs once per file after the type parameter phases (`_make_imports_lazy`), so they see the
 imports as the project wrote them. Files that errored and excluded files are skipped.
+
+A converted importer no longer uses `from shapes import T`, which `ruff-imports` then removes. `_remove_newly_orphaned`
+reads the imports again into a new `ProjectImportGraph`, and runs `RemoveOrphanedTypeParameters` again on each file
+that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase, and `ruff-imports`
+runs on the files it changed. Without `ruff-imports` the imports stay, so this step is skipped.
 
 ### Private type parameters
 
@@ -253,6 +268,14 @@ See *Verified by test modules* in [Typing modernisation](../../user/features/typ
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
 
+## Could be improved
+
+Extensions that would convert more, without being defects.
+
+- An importing file without a name of the declaration's bound, constraints or default is refused
+  (`TYPE_NAME_NOT_IN_IMPORTER`). The tool could add the import, from the origin or from where the origin imports it.
+- An imported name is converted from `from shapes import T` only, not from `from shapes import T as U` or `shapes.T`.
+
 ## Non-goals
 
 The feature pages show what each case does to the user's code, mostly under *Known limitations*.
@@ -261,8 +284,10 @@ The feature pages show what each case does to the user's code, mostly under *Kno
 - The target's minimum Python is not read from `requires-python`; `--py` sets `min_python`.
 - A file importing with `from origin import *` is not an importer: `imported_project_names` records `"*"`, so the
   origin's declaration is removed once the origin itself no longer uses it.
-- Only declarations in the file can block a function. A legacy type parameter that stays imported, such as
+- Only declarations of the project can block a function. A legacy type parameter imported from elsewhere, such as
   `typing.AnyStr`, does not, so the function mixes both syntaxes.
+- For an imported declaration, only the existence of each name of its arguments in the importer is checked. An importer
+  with another `Shape` than the origin gets `def f[T: Shape]` with its own `Shape`.
 - `__all__.extend(...)` and `__all__.append(...)` are not read by `_is_exported`.
 - Only `__all__` marks a declaration as public. One that nothing in the project uses is removed, even if other
   projects import it; `--exclude` keeps such a file.

@@ -23,8 +23,9 @@ The migration CLI modernises the type hints of a whole project with the typing r
 1. [TYPE_CHECKING to lazy imports](type-checking-to-lazy-imports.md) (`lazy-imports`): with `--py 3.15` or higher,
    the imports of `if TYPE_CHECKING:` blocks become lazy.
 
-Unlike a recipe run on one file, the CLI resolves imports between the project's files, so a declaration that another
-file imports stays. It also runs `ruff` on the files it changed, and writes a report with a commit message. On
+Unlike a recipe run on one file, the CLI resolves imports between the project's files: a file that imports a type
+parameter from another file is converted too, and a declaration that another file still imports stays. It also runs
+`ruff` on the files it changed, and writes a report with a commit message. On
 xarray, it converted type parameters in 8 files
 ([pydata/xarray#11768](https://github.com/pydata/xarray/pull/11768/commits/bb6033218eee48be64aba921265e3dd4e5aea106)).
 
@@ -37,7 +38,8 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`).
 
 The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
 lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. A directory
-stands for every Python file under it. The files are not processed.
+stands for every Python file under it. The files are not processed, and a type parameter imported from one of them
+is not converted in the importing files.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py,tests
@@ -64,27 +66,29 @@ only written when `--py` allows it: `default=` from 3.13 (see
 The report does not explain these cases, so check the result with `git diff`. The limitations of each recipe are on its
 own page.
 
-| Case                                                | Result                                                                                       |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `requires-python` in `pyproject.toml`               | Not read: `--py` decides which syntax is written                                             |
-| `_T` refused in one function of a file              | Renamed in the file's other functions; the report lists `_T` both as modified and for review |
-| `--ignore ruff-imports,ruff-format`                 | Added imports are not merged or sorted; unused imports and extra blank lines stay            |
-| CRLF line endings                                   | A changed file is written back with LF                                                       |
+| Case                                   | Result                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `requires-python` in `pyproject.toml`  | Not read: `--py` decides which syntax is written                                             |
+| `_T` refused in one function of a file | Renamed in the file's other functions; the report lists `_T` both as modified and for review |
+| `--ignore ruff-imports,ruff-format`    | Added imports are not merged or sorted; unused imports and extra blank lines stay            |
+| `--ignore ruff-imports`                | A converted file keeps `from shapes import T`, so `shapes.py` keeps its declaration          |
+| CRLF line endings                      | A changed file is written back with LF                                                       |
 
 ## Constraints
 
 Each case below stops one change. With `--report`, it is listed under `NEEDS MANUAL REVIEW` with this message:
 
-| Report message                                                                           | Section                                                                                                                                       |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Declares a `default=` (PEP 696), …                                                       | [PEP 696 version gate](pep-695-type-parameters.md#feature-pep-695-type-parameters-pep696-version-gate)                                        |
-| Every function using it also uses a type variable that can't be converted                | [Shares a function with a refused one](pep-695-type-parameters.md#feature-pep-695-type-parameters-shares-function-with-unconvertible)         |
-| Exported via `__all__`                                                                   | [Exported via `__all__`](pep-695-type-parameters.md#feature-pep-695-type-parameters-declared-type-parameter-exported)                         |
-| Only used inside a class that is generic over it                                         | [Only used inside a generic class](pep-695-type-parameters.md#feature-pep-695-type-parameters-used-in-generic-class)                          |
-| Imported directly by another file in the target project                                  | [Imported by another project file](pep-695-type-parameters.md#feature-pep-695-type-parameters-imported-elsewhere-in-project)                  |
-| Name without its leading underscore is already used …                                    | [New name not free](private-type-parameters.md#feature-private-type-parameters-new-name-not-free)                                             |
-| A use of it is written in a form the tool can't rewrite, …                               | [Use cannot be rewritten](private-type-parameters.md#feature-private-type-parameters-use-not-renameable)                                      |
-| Read by a decorator or parameter default of the function or class                        | [Read by a decorator or default](private-type-parameters.md#feature-private-type-parameters-read-by-decorator-or-default)                     |
+| Report message                                                                         | Section                                                                                                                               |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Declares a `default=` (PEP 696), …                                                     | [PEP 696 version gate](pep-695-type-parameters.md#feature-pep-695-type-parameters-pep696-version-gate)                                |
+| Every function using it also uses a type variable that can't be converted              | [Shares a function with a refused one](pep-695-type-parameters.md#feature-pep-695-type-parameters-shares-function-with-unconvertible) |
+| Exported via `__all__`                                                                 | [Exported via `__all__`](pep-695-type-parameters.md#feature-pep-695-type-parameters-declared-type-parameter-exported)                 |
+| Only used inside a class that is generic over it                                       | [Only used inside a generic class](pep-695-type-parameters.md#feature-pep-695-type-parameters-used-in-generic-class)                  |
+| Imported directly by another file in the target project                                | [Imported by another project file](pep-695-type-parameters.md#feature-pep-695-type-parameters-imported-elsewhere-in-project)          |
+| Imported, and its bound, constraints or default use a name this file does not import … | [Type name not in the importing file](pep-695-type-parameters.md#feature-pep-695-type-parameters-type-name-not-in-importer)           |
+| Name without its leading underscore is already used …                                  | [New name not free](private-type-parameters.md#feature-private-type-parameters-new-name-not-free)                                     |
+| A use of it is written in a form the tool can't rewrite, …                             | [Use cannot be rewritten](private-type-parameters.md#feature-private-type-parameters-use-not-renameable)                              |
+| Read by a decorator or parameter default of the function or class                      | [Read by a decorator or default](private-type-parameters.md#feature-private-type-parameters-read-by-decorator-or-default)             |
 
 ## Related concepts
 
@@ -150,7 +154,8 @@ python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --select
 The CLI runs two commands on the modified files:
 
 1. `ruff-imports`: `ruff check --fix --select F401,I001` removes unused imports, such as `TYPE_CHECKING`, and sorts
-   the imports.
+   the imports. A declaration that no file imports any more after this is removed by `orphans`, and that file is
+   cleaned up the same way.
 1. `ruff-format`: `ruff format` formats the files.
 
 - Both change whole files, including imports and lines the tool did not touch.
@@ -163,18 +168,18 @@ The CLI runs two commands on the modified files:
 The CLI prints `File <path> checked.` per file, and then
 `File <path> failed: <error>` for each file under `ERRORS`. It then prints the commit message if a file was modified,
 and otherwise only its last line, `N files left for manual review: ...`, if a file needs review. With `--report`, a run
-where `shapes.py` declares and uses `T`, `main.py` imports it, and `box.py` declares its own `T` for
-`class Box(Generic[T])` writes:
+where `shapes.py` declares and uses `T`, and `main.py` and `box.py` import it, `box.py` for `class Box(Generic[T])`,
+writes:
 
 ````text
 Renaissance migration report
-Processed 3 files: 1 modified, 2 need manual review, 1 clean, 0 errors
+Processed 3 files: 2 modified, 2 need manual review, 0 clean, 0 errors
 
 **TYPE PARAMETERS BY KIND**
 
 | Kind           | Reported | Fixed | Needs review |
 | -------------- | -------- | ----- | ------------ |
-| `TypeVar`      | 2        | 0     | 2            |
+| `TypeVar`      | 3        | 1     | 2            |
 | `ParamSpec`    | 0        | 0     | 0            |
 | `TypeVarTuple` | 0        | 0     | 0            |
 
@@ -185,7 +190,10 @@ Processed 3 files: 1 modified, 2 need manual review, 1 clean, 0 errors
 | only used inside a class that is generic over it        | 1     |
 | imported directly by another file in the target project | 1     |
 
-**MODIFIED (1)**
+**MODIFIED (2)**
+  `main.py`
+    `T`: converted to PEP 695 in functions
+
   `shapes.py`
     `T`: converted to PEP 695 in functions
 
@@ -203,9 +211,9 @@ Processed 3 files: 1 modified, 2 need manual review, 1 clean, 0 errors
 **COMMIT MESSAGE**
 
 ```text
-Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).
+Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 
-- converted to PEP 695 in functions: T
+- converted to PEP 695 in functions: T (2 files)
 
 2 files left for manual review: only used inside a class that is generic over it (1), imported directly by another file in the target project (1).
 ```
