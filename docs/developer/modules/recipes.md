@@ -42,7 +42,7 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
-  class. `outcomes` holds what the last `run()` decided about each subject.
+  class, and `outcomes` holds what the last `run()` decided about each subject.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
   not.
 - `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
@@ -57,8 +57,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the phases of the selected
   rules, `TypeCheckingToLazy` and the ruff rules, and writes the report.
-- `src/rejuvenation/recipe_changes.py`: runs `SelfType`, `PrivateTypeParameterCheck` and `TypeCheckingToLazy` for the
-  CLI and finds out what they changed.
+- `src/rejuvenation/recipe_changes.py`: runs `SelfType` and `PrivateTypeParameterCheck` for the CLI and finds out what
+  they changed.
 
 ## Public entry points
 
@@ -100,9 +100,9 @@ pages describe what they change and refuse; this page says where it is decided.
   equal one `"unsafe"`, and a name that is left has the reason `PRIVATE_NAME_KEPT`. The outcome is the `renamed` phase
   of the report.
 
-- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. It is run with `cli.py refactor`. It reports
-  nothing: for `lazy-imports`, when `--py` is at least `PEP_810_MINIMUM`, the migration CLI calls `make_imports_lazy`,
-  which counts the lazy imports at module level before and after `run()`.
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits. Each import statement of a rewritten block is
+  a changed `Outcome`. It is run with `cli.py refactor`, and by the migration CLI for `lazy-imports` when `--py` is at
+  least `PEP_810_MINIMUM`; the CLI reports the number of changed outcomes.
 
 - `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
   `Class.method`. It is run with `cli.py refactor`. For `self-type`, the migration CLI calls `convert_methods_to_self`,

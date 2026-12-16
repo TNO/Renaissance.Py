@@ -103,7 +103,7 @@ A lazy import still runs, when its name is first used. Under `TYPE_CHECKING`, it
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_checking_to_lazy.py`
-- `src/rejuvenation/migration_type_recipes.py` (the migration CLI) and `recipe_changes.py`
+- `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
 ## API entry points
 
