@@ -45,9 +45,8 @@ pages describe what they change and refuse; this page says where it is decided.
   `Self`.
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`, which add an import
   to the module of any recipe on the RST backend.
-- `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
-  class, and `outcomes` holds what the last `run()` decided about each subject. A recipe given a `tree` does not parse
-  the file.
+- `src/renaissance/recipes/python_refactoring.py`: the base class. `outcomes` holds what the last `run()` decided
+  about each subject. A recipe given a `tree` does not parse the file.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
   not.
 - `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
@@ -111,8 +110,8 @@ pages describe what they change and refuse; this page says where it is decided.
 
 ### Common
 
-- The three type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`) and read the tree through
-  `typed_root`. Each edit replaces only the node it changes, so formatting and comments elsewhere are kept.
+- The three type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`). Each edit replaces only
+  the node it changes, so formatting and comments elsewhere are kept.
 - `uses_of` takes a declaration's uses from libcst's scope analysis (`referenced_by`). A use inside a string annotation
   or `cast("T", x)` counts. A `T` that a PEP 695 type parameter of an enclosing function or class declares does not.
 - Files are read with universal newlines, and a modified file is written back with LF, also on the lines the recipe did
@@ -197,7 +196,7 @@ In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it w
 imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695.
 
 Parsing with libcst takes most of the time, so the file is parsed once. Each of the three libcst recipes takes the
-`typed_root` of the one before as its `tree`; a commit writes the file and parses it again, so that tree is always
+`root` of the one before as its `tree`; a commit writes the file and parses it again, so that tree is always
 current. `SelfType` uses the RST backend, so after it changed the file `ConvertTypeParameters` parses it again.
 `TypeParameterCheck` passes the trees on the same way.
 
@@ -275,7 +274,7 @@ See *Verified by test modules* in [Type parameter modernization](../../user/feat
 
 - A new recipe is a `PythonRefactoring` subclass in a module named after the class in `snake_case`, in
   `src/renaissance/recipes/`. `cli.py refactor` finds it by name. A CST recipe subclasses
-  `PythonRefactoring[PythonCstNode]` and reads the tree through `typed_root`.
+  `PythonRefactoring[PythonCstNode]`.
 - A new declaring constructor: add it to `_CONSTRUCTORS` and write its syntax in `type_param_text`, both in
   `type_parameter_declarations.py`.
 - A keyword added by a later Python, or future PEP 695 syntax for variance or a bound on `**P`/`*Ts`: carry it over

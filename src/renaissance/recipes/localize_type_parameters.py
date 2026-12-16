@@ -54,7 +54,7 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
         """
         project_root = self.project_root if self.project_root is not None else Path(self.filename).parent
         plan = plan_localizations(
-            self.typed_root.translation_unit.atu,
+            self.root.translation_unit.atu,
             Path(self.filename),
             project_root,
             localize_imports=self.localize_imports,
@@ -74,8 +74,8 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
         statements and would be dropped, when no import remains to go after, or when a statement in between reads one
         of its names.
         """
-        body = self.typed_root.translation_unit.atu.body
-        wrappers = self.typed_root.translation_unit.wrappers
+        body = self.root.translation_unit.atu.body
+        wrappers = self.root.translation_unit.wrappers
         dropped = {id(item.line) for item in localizations if not item.kept}
         anchor, replaces_anchor = self._anchor_index(body, dropped)
         if anchor is None:
@@ -131,7 +131,7 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
 
     def _write_in_place(self, item: Localization) -> None:
         """Replace the names of item where its import is: its needed imports and declarations follow the kept names, if any."""
-        wrappers = self.typed_root.translation_unit.wrappers
+        wrappers = self.root.translation_unit.wrappers
         text = "\n".join([*item.imports, *item.declarations])
         if not item.kept:
             self.replace(text, wrappers[item.raw], include_whitespace=False, include_comments=False)
@@ -141,7 +141,7 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
 
     def _drop(self, item: Localization) -> None:
         """Remove the import of item, with the comment trailing it, from its line."""
-        wrappers = self.typed_root.translation_unit.wrappers
+        wrappers = self.root.translation_unit.wrappers
         targets = [wrappers[item.raw]]
         comment = item.line.trailing_whitespace.comment
         if comment is not None:
@@ -150,9 +150,9 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
 
     def _narrow(self, item: Localization) -> None:
         """Replace the import of item with one that only imports its kept names, keeping its comments."""
-        module = self.typed_root.translation_unit.atu
+        module = self.root.translation_unit.atu
         narrowed = module.code_for_node(item.raw.with_changes(names=item.kept, semicolon=cst.MaybeSentinel.DEFAULT))
-        self.replace(narrowed, self.typed_root.translation_unit.wrappers[item.raw], include_whitespace=False, include_comments=False)
+        self.replace(narrowed, self.root.translation_unit.wrappers[item.raw], include_whitespace=False, include_comments=False)
 
     def _goes_after_last_import(self, item: Localization, body: Sequence[cst.BaseStatement], anchor: int) -> bool:
         """Return True if item can be written after body[anchor], the last import that stays.

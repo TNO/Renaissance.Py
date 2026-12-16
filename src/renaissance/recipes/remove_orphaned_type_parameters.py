@@ -39,7 +39,7 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
 
         Each unused declaration becomes an Outcome with its kind: changed if removed, else with its UnsafeReason.
         """
-        root = self.typed_root
+        root = self.root
         module = root.translation_unit.atu
 
         results: dict[str, str] = {}
@@ -64,7 +64,7 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
 
     def _remove_declaration(self, decl_stmt: cst.Assign) -> None:
         """Remove decl_stmt's statement from the file, with the comment trailing it when it is alone on its line."""
-        unit = self.typed_root.translation_unit
+        unit = self.root.translation_unit
         targets: list[cst.CSTNode] = [decl_stmt]
         trailing = trailing_of_sole_statement(unit.atu, decl_stmt)
         if trailing is not None and trailing.comment is not None:

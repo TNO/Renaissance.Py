@@ -318,4 +318,4 @@ class TestPythonRefactoring:
         subject = PythonRefactoring(Path("test_foo.py"), node_class=PythonCstNode, tree=tree)
 
         assert_that(create.call_count, equal_to(0))
-        assert_that(subject.typed_root, same_instance(tree))
+        assert_that(subject.root, same_instance(tree))

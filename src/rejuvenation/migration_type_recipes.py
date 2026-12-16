@@ -269,7 +269,7 @@ def process_file(
             localize.ignore_localize_origins = selection.excluded_files
             localize.localize_imports = Rule.LOCALIZE in selection.rules
             phases["cross_file"] = _run(localize)
-            tree = localize.typed_root
+            tree = localize.root
         self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
         if self_methods:
             tree = None
@@ -277,7 +277,7 @@ def process_file(
             convert = ConvertTypeParameters(path, tree)
             convert.min_python = min_python
             phases["converted"] = _run(convert)
-            tree = convert.typed_root
+            tree = convert.root
         if Rule.ORPHANS in selection.rules:
             remove = RemoveOrphanedTypeParameters(path, tree)
             remove.project_wide_imported_names = project_wide_imported_names

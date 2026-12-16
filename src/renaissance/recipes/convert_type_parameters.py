@@ -54,7 +54,7 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
         Each name a function uses becomes an Outcome with its kind: changed if converted, else with its UnsafeReason. A
         converted name that a generic class still uses has USED_IN_GENERIC_CLASS too.
         """
-        root = self.typed_root
+        root = self.root
         module = root.translation_unit.atu
 
         statuses: _Statuses = ({}, {}, {})
