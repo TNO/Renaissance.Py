@@ -28,7 +28,6 @@ from termcolor import cprint
 
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
-from renaissance.recipes.localize_type_parameters import LocalizeTypeParameters
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.self_type import SelfType
@@ -47,7 +46,6 @@ _TYPE_PARAM_KINDS = ("TypeVar", "ParamSpec", "TypeVarTuple")
 _FIXED_DESCRIPTIONS = {
     "converted": "converted to PEP 695 in functions",
     "orphaned": "unused declaration removed",
-    "cross_file": "import replaced by a local declaration",
     "renamed": "leading underscore removed",
 }
 _MAX_LISTED_NAMES = 10
@@ -57,7 +55,6 @@ _ALL = "ALL"
 class Rule(StrEnum):
     """A step of the migration, chosen by name with --select and --ignore; listed in the order the steps run."""
 
-    LOCALIZE = "localize"
     SELF_TYPE = "self-type"
     PEP695 = "pep695"
     ORPHANS = "orphans"
@@ -69,7 +66,6 @@ class Rule(StrEnum):
 
 _ALL_RULES = frozenset(Rule)
 _RULE_DESCRIPTIONS = {
-    Rule.LOCALIZE: "copy the declarations of imported project type parameters into the importing file (needs pep695)",
     Rule.SELF_TYPE: "replace a TypeVar that annotates self or cls by Self",
     Rule.PEP695: "convert TypeVar, ParamSpec and TypeVarTuple usage in functions to PEP 695 syntax",
     Rule.ORPHANS: "remove type parameter declarations that nothing uses",
@@ -89,19 +85,17 @@ class FileReport:
     error: str | None
     reasons: dict[str, dict[str, UnsafeReason]] | None = None
     kinds: dict[str, str] | None = None
-    ignored: frozenset[str] = frozenset()
     self_methods: int = 0
     lazy_imports: int = 0
 
 
 @dataclass
 class KindCount:
-    """How many type parameters of one kind a run reported, and how many were fixed, need manual review or were ignored."""
+    """How many type parameters of one kind a run reported, and how many were fixed or need manual review."""
 
     reported: int = 0
     fixed: int = 0
     needs_review: int = 0
-    ignored: int = 0
 
 
 @dataclass(frozen=True)
@@ -115,7 +109,7 @@ class ExcludedPath:
 
 @dataclass(frozen=True)
 class Selection:
-    """The rules to run, and the paths left untouched, whose type parameters are never copied into their importers."""
+    """The rules to run, and the paths left untouched."""
 
     rules: frozenset[Rule] = _ALL_RULES
     excluded: tuple[ExcludedPath, ...] = ()
@@ -215,14 +209,12 @@ class NameChanges:
             reason.
         reasons: The reason of an outcome that left the name unchanged; a fixed name has one too if it was also kept.
         kinds: Maps each name to its kind, such as "TypeVar".
-        ignored: The names that outcomes left unchanged without a reason, as they asked.
 
     """
 
     statuses: dict[str, str]
     reasons: dict[str, UnsafeReason]
     kinds: dict[str, str]
-    ignored: frozenset[str]
 
 
 def _by_name(outcomes: Sequence[Outcome]) -> NameChanges:
@@ -233,7 +225,6 @@ def _by_name(outcomes: Sequence[Outcome]) -> NameChanges:
         statuses={outcome.subject: "fixed" if outcome.subject in changed else "unsafe" for outcome in reported},
         reasons={outcome.subject: outcome.reason for outcome in outcomes if isinstance(outcome.reason, UnsafeReason)},
         kinds={outcome.subject: outcome.kind for outcome in outcomes if outcome.kind is not None},
-        ignored=frozenset(outcome.subject for outcome in outcomes if outcome not in reported),
     )
 
 
@@ -247,34 +238,24 @@ def process_file(
     path: Path,
     *,
     min_python: tuple[int, int],
-    project_root: Path,
     project_wide_imported_names: frozenset[str],
     selection: Selection = _DEFAULT_SELECTION,
 ) -> FileReport:
     """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
-    pep695 runs LocalizeTypeParameters as the cross_file phase and ConvertTypeParameters as the converted phase, orphans
-    RemoveOrphanedTypeParameters as the orphaned phase, and private-names PrivateTypeParameterCheck as the renamed
-    phase. self-type runs SelfType between cross_file and converted, so a method gets Self and not a type parameter.
+    pep695 runs ConvertTypeParameters as the converted phase, orphans RemoveOrphanedTypeParameters as the orphaned
+    phase, and private-names PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType before converted,
+    so a method gets Self and not a type parameter.
     The FileReport holds only the phases that ran. Any exception is caught, logged at debug level and stored on
     FileReport.error, so one bad file never aborts a batch run.
     """
     try:
         phases: dict[str, NameChanges] = {}
-        # Each libcst recipe takes the tree of the one before, which a commit parses again.
+        self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
+        # RemoveOrphanedTypeParameters takes the tree of ConvertTypeParameters, which a commit parses again.
         tree: PythonCstNode | None = None
         if Rule.PEP695 in selection.rules:
-            localize = LocalizeTypeParameters(path)
-            localize.project_root = project_root
-            localize.ignore_localize_origins = selection.excluded_files
-            localize.localize_imports = Rule.LOCALIZE in selection.rules
-            phases["cross_file"] = _run(localize)
-            tree = localize.root
-        self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
-        if self_methods:
-            tree = None
-        if Rule.PEP695 in selection.rules:
-            convert = ConvertTypeParameters(path, tree)
+            convert = ConvertTypeParameters(path)
             convert.min_python = min_python
             phases["converted"] = _run(convert)
             tree = convert.root
@@ -293,76 +274,20 @@ def process_file(
         error=None,
         reasons={phase: changes.reasons for phase, changes in phases.items()},
         kinds={name: kind for changes in phases.values() for name, kind in changes.kinds.items()},
-        ignored=frozenset(name for changes in phases.values() for name in changes.ignored),
         self_methods=self_methods,
     )
 
 
-def _merge_reports(first: FileReport, second: FileReport) -> FileReport:
-    """Return the report of a file processed twice: second's names replace first's, and first's other names stay.
-
-    The methods that use Self are added up. A name that first fixed stays fixed. A reason from first is dropped when
-    second evaluated the same name again. A second that errored is returned as it is.
-    """
-    if second.error is not None or first.result is None or second.result is None:
-        return second
-    first_reasons = first.reasons or {}
-    second_reasons = second.reasons or {}
-    return FileReport(
-        path=first.path,
-        result={
-            phase: names | second.result.get(phase, {}) | {name: status for name, status in names.items() if status == "fixed"}
-            for phase, names in first.result.items()
-        },
-        error=None,
-        reasons={
-            phase: {name: reason for name, reason in reasons.items() if name not in second.result.get(phase, {})}
-            | second_reasons.get(phase, {})
-            for phase, reasons in first_reasons.items()
-        },
-        kinds={**(first.kinds or {}), **(second.kinds or {})},
-        ignored=first.ignored | second.ignored,
-        self_methods=first.self_methods + second.self_methods,
-    )
-
-
 def _process_files(
-    files: Sequence[Path],
-    graph: ProjectImportGraph,
-    *,
-    min_python: tuple[int, int],
-    project_root: Path,
-    selection: Selection,
-) -> dict[Path, FileReport]:
-    """Process files in order with selection, each with the names graph says the project imports from it, again while those names change.
-
-    graph re-reads each file's imports after it is processed. A file processed more than once gets one merged report.
-    """
-    reports: dict[Path, FileReport] = {}
-    processed_with: dict[Path, frozenset[str]] = {}
-    changed = True
-    while changed:
-        changed = False
-        for path in files:
-            imported_names = graph.imported_names(path)
-            if processed_with.get(path) == imported_names:
-                continue
-            report = process_file(
-                path,
-                min_python=min_python,
-                project_root=project_root,
-                project_wide_imported_names=imported_names,
-                selection=selection,
-            )
-            graph.refresh(path)
-            if path in reports:
-                reports[path] = _merge_reports(reports[path], report)
-                cprint(f"File {path} checked again.")
-            else:
-                reports[path] = report
-                cprint(f"File {path} checked.")
-            processed_with[path] = imported_names
-            changed = True
+    files: Sequence[Path], graph: ProjectImportGraph, *, min_python: tuple[int, int], selection: Selection
+) -> list[FileReport]:
+    """Process files in order with selection, each with the names graph says the project imports from it."""
+    reports: list[FileReport] = []
+    for path in files:
+        reports.append(
+            process_file(path, min_python=min_python, project_wide_imported_names=graph.imported_names(path), selection=selection)
+        )
+        cprint(f"File {path} checked.")
     return reports
 
 
@@ -459,15 +384,12 @@ def _name_statuses(report: FileReport) -> dict[str, str]:
 def count_by_kind(reports: Sequence[FileReport]) -> dict[str, KindCount]:
     """Count the type parameters the reports list, per kind (TypeVar, ParamSpec, TypeVarTuple).
 
-    A name counts once per file, as needing review if any phase left it unsafe and as fixed otherwise. A name
-    the file imports from an ignored file counts as ignored. Files that errored are skipped.
+    A name counts once per file, as needing review if any phase left it unsafe and as fixed otherwise. Files that
+    errored are skipped.
     """
     counts = {kind: KindCount() for kind in _TYPE_PARAM_KINDS}
     for report in reports:
         kinds = report.kinds or {}
-        for name in report.ignored:
-            counts[kinds[name]].reported += 1
-            counts[kinds[name]].ignored += 1
         for name, status in _name_statuses(report).items():
             count = counts[kinds[name]]
             count.reported += 1
@@ -509,16 +431,13 @@ def _format_table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> list
     return [_table_row(headers, widths), _table_row(["-" * width for width in widths], widths), *(_table_row(row, widths) for row in rows)]
 
 
-def _summary_tables(reports: Sequence[FileReport], *, show_ignored: bool) -> list[str]:
+def _summary_tables(reports: Sequence[FileReport]) -> list[str]:
     """Return the report's summary tables: type parameters per kind, then the unsafe reasons by frequency.
 
-    The Ignored column is only there when show_ignored is True. The reasons table is left out when no reason was hit.
+    The reasons table is left out when no reason was hit.
     """
-    headers = ["Kind", "Reported", "Fixed", "Needs review", *(["Ignored"] if show_ignored else [])]
-    kind_rows = [
-        [_code(kind), str(c.reported), str(c.fixed), str(c.needs_review), *([str(c.ignored)] if show_ignored else [])]
-        for kind, c in count_by_kind(reports).items()
-    ]
+    headers = ["Kind", "Reported", "Fixed", "Needs review"]
+    kind_rows = [[_code(kind), str(c.reported), str(c.fixed), str(c.needs_review)] for kind, c in count_by_kind(reports).items()]
     lines = ["", _heading("TYPE PARAMETERS BY KIND"), "", *_format_table(headers, kind_rows)]
     ranking = rank_reasons(reports)
     if ranking:
@@ -540,16 +459,14 @@ def _join_with_blank_lines(entries: list[list[str]]) -> list[str]:
 def _fixed_descriptions(report: FileReport) -> dict[str, list[str]]:
     """Return {name: [what was done to it]} for the names report.result fixed.
 
-    A converted name isn't described as removed, because its declaration is always removed afterwards,
-    and a removed name isn't described as localized.
+    A converted name isn't described as removed, because its declaration is always removed afterwards.
     """
     result = report.result or {}
     converted = {name for name, status in result.get("converted", {}).items() if status == "fixed"}
-    removed = {name for name, status in result.get("orphaned", {}).items() if status == "fixed"} - converted
     descriptions: dict[str, list[str]] = {}
     for phase, names in result.items():
         for name, status in names.items():
-            if status == "fixed" and not (phase == "orphaned" and name in converted) and not (phase == "cross_file" and name in removed):
+            if status == "fixed" and not (phase == "orphaned" and name in converted):
                 descriptions.setdefault(name, []).append(_FIXED_DESCRIPTIONS[phase])
     return descriptions
 
@@ -628,9 +545,8 @@ def _format_report(
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
     its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
     files (nothing to change or review) are only counted, not listed, so the report shows what needs
-    attention. The EXCLUDED section is only included when selection.excluded is not empty,
-    and the Ignored column when it is not empty or the localize rule is not selected. The COMMIT MESSAGE section,
-    with commit_summary in a code block, is only included when commit_summary is not None.
+    attention. The EXCLUDED section is only included when selection.excluded is not empty. The COMMIT MESSAGE
+    section, with commit_summary in a code block, is only included when commit_summary is not None.
     """
     modified = [report for report in reports if has_fixed(report)]
     needs_review = [report for report in reports if has_unsafe(report)]
@@ -646,8 +562,7 @@ def _format_report(
     ]
     if selection.excluded:
         lines.extend(_excluded_lines(selection.excluded, len(selection.excluded_files)))
-    show_ignored = bool(selection.excluded) or Rule.LOCALIZE not in selection.rules
-    lines.extend(_summary_tables(reports, show_ignored=show_ignored))
+    lines.extend(_summary_tables(reports))
     lines.extend(["", _heading(f"MODIFIED ({len(modified)})")])
     lines.extend(_join_with_blank_lines([_modified_entry(report, project_root) for report in modified]))
 
@@ -714,10 +629,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=_parse_paths,
         default=[],
         metavar="PATH",
-        help=(
-            "Comma-separated list of files and directories, relative to the scanned directory, that are left untouched; "
-            "their type parameters are not copied into the files importing them, which keep those imports."
-        ),
+        help=("Comma-separated list of files and directories, relative to the scanned directory, that are left untouched."),
     )
     return parser
 
@@ -725,15 +637,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def _selected_rules(parser: argparse.ArgumentParser, args: argparse.Namespace) -> frozenset[Rule]:
     """Return the rules of --select, every rule without it, minus the rules of --ignore.
 
-    Calls parser.error, which exits with code 2, for a rule named in --select that cannot run as selected: localize
-    without pep695, or lazy-imports with --py below PEP_810_MINIMUM.
+    Calls parser.error, which exits with code 2, for a rule named in --select that cannot run as selected:
+    lazy-imports with --py below PEP_810_MINIMUM.
     """
     named = set(args.select or [_ALL])
     ignored = set(args.ignore)
     selected = _ALL_RULES if _ALL in named else frozenset(map(Rule, named))
     rules = frozenset[Rule]() if _ALL in ignored else selected - frozenset(map(Rule, ignored))
-    if Rule.LOCALIZE in named and Rule.LOCALIZE in rules and Rule.PEP695 not in rules:
-        parser.error(f"{Rule.LOCALIZE} requires {Rule.PEP695}")
     if Rule.LAZY_IMPORTS in named and Rule.LAZY_IMPORTS in rules and args.py < PEP_810_MINIMUM:
         minimum = ".".join(map(str, PEP_810_MINIMUM))
         parser.error(f"{Rule.LAZY_IMPORTS} requires --py {minimum} or higher")
@@ -792,9 +702,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     selection = _selection(parser, args, project_root, rules)
 
-    processed = [path for group in graph.processing_order() for path in group if path not in selection.excluded_files]
-    reports_by_path = _process_files(processed, graph, min_python=args.py, project_root=project_root, selection=selection)
-    reports = [reports_by_path[path] for path in files if path in reports_by_path]
+    processed = [path for path in files if path not in selection.excluded_files]
+    reports = _process_files(processed, graph, min_python=args.py, selection=selection)
     if Rule.LAZY_IMPORTS in rules:
         # Only once every type parameter phase is done, so those phases see the imports as the project wrote them.
         reports = [_make_imports_lazy(report, args.py) for report in reports]

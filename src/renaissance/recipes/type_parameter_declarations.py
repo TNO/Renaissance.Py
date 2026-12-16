@@ -6,13 +6,12 @@
 
 """Read and rewrite the declaration of a TypeVar/ParamSpec/TypeVarTuple: `NAME = TypeVar(...)`."""
 
-import builtins
 from typing import cast
 lazy from collections.abc import Iterable
 
 import libcst as cst
 
-from renaissance.utils.cst_utils import module_statements, names_read_by, trailing_of_sole_statement
+from renaissance.utils.cst_utils import module_statements
 
 _CONSTRUCTORS = frozenset({"TypeVar", "ParamSpec", "TypeVarTuple"})
 
@@ -33,19 +32,6 @@ def find_type_param_declarations(module: cst.Module) -> dict[str, cst.Assign]:
     return declarations
 
 
-def declaration_text(module: cst.Module, decl_stmt: cst.Assign) -> str:
-    """Return decl_stmt as written in module, without its `;`.
-
-    The comment trailing its line follows it when it is the only statement there, since on a shared
-    line the comment may belong to another statement.
-    """
-    text = module.code_for_node(decl_stmt.with_changes(semicolon=cst.MaybeSentinel.DEFAULT))
-    trailing = trailing_of_sole_statement(module, decl_stmt)
-    if trailing is not None and trailing.comment is not None:
-        text += module.code_for_node(trailing.whitespace) + module.code_for_node(trailing.comment)
-    return text
-
-
 def _call(decl_stmt: cst.Assign) -> cst.Call:
     """Return the TypeVar/ParamSpec/TypeVarTuple call a declaration assigns."""
     return cast("cst.Call", decl_stmt.value)
@@ -64,26 +50,6 @@ def _keyword_value(call: cst.Call, keyword: str) -> cst.BaseExpression | None:
 def type_param_constructor_name(decl_stmt: cst.Assign) -> str:
     """Return the name of the call a declaration uses, e.g. "TypeVar" for `T = TypeVar("T")`."""
     return cast("cst.Name", _call(decl_stmt).func).value
-
-
-def declaration_argument_names(decl_stmt: cst.Assign) -> set[str]:
-    """Return the non-builtin names a declaration's arguments use, e.g. {"Shape"} for `TypeVar("T", bound=Shape)`.
-
-    The first positional argument (the type parameter's own name) is skipped; a string argument is read as a
-    forward reference (`bound="Shape"`). A string that isn't a valid expression contributes no names.
-    """
-    call = _call(decl_stmt)
-    keyword_arguments = [argument for argument in call.args if argument.keyword is not None or argument.star == "**"]
-    names: set[str] = set()
-    for argument in [*_positional_arguments(call)[1:], *keyword_arguments]:
-        expression = argument.value
-        if isinstance(expression, cst.SimpleString | cst.ConcatenatedString) and isinstance(text := expression.evaluated_value, str):
-            try:
-                expression = cst.parse_expression(text)
-            except cst.ParserSyntaxError:
-                continue
-        names |= names_read_by(expression)
-    return names - set(dir(builtins))
 
 
 def declared_default(decl_stmt: cst.Assign) -> cst.BaseExpression | None:

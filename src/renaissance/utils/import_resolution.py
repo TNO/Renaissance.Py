@@ -15,8 +15,6 @@ from libcst import matchers
 from libcst.helpers import get_full_name_for_node
 lazy import networkx as nx
 
-from renaissance.utils.cst_utils import assigned_names, module_statements
-
 # libcst's lazy import nodes (PEP 810) are not subclasses of its eager ones.
 AnyImport = cst.Import | cst.LazyImport
 AnyImportFrom = cst.ImportFrom | cst.LazyImportFrom
@@ -32,67 +30,10 @@ def imported_name(alias: cst.ImportAlias) -> str:
     return alias.evaluated_alias or alias.evaluated_name
 
 
-def import_from_text(statement: AnyImportFrom) -> str:
-    """Return what follows `from` in an import-from: its leading dots and dotted module, e.g. "..pkg.mod"."""
-    return "." * len(statement.relative) + (import_from_module(statement) or "")
-
-
-def is_import_line(statement: cst.BaseStatement) -> bool:
-    """Return True if statement is a line made only of import statements."""
-    return isinstance(statement, cst.SimpleStatementLine) and all(isinstance(small, AnyImport | AnyImportFrom) for small in statement.body)
-
-
-def from_import_sources(module: cst.Module) -> dict[str, tuple[str, int] | None]:
-    """Map every name bound at module level to its `from` import's (module, level), or None if bound otherwise.
-
-    Names bound by a class, function, assignment or plain `import` map to None.
-    """
-    sources: dict[str, tuple[str, int] | None] = {}
-    for statement in module_statements(module):
-        if isinstance(statement, AnyImportFrom):
-            source = (import_from_module(statement) or "", len(statement.relative))
-            if isinstance(statement.names, cst.ImportStar):
-                sources["*"] = source
-            else:
-                for alias in statement.names:
-                    sources[imported_name(alias)] = source
-        elif isinstance(statement, AnyImport):
-            for alias in statement.names:
-                sources[imported_name(alias).split(".")[0]] = None
-        elif isinstance(statement, cst.ClassDef | cst.FunctionDef):
-            sources[statement.name.value] = None
-        elif isinstance(statement, cst.Assign | cst.AnnAssign):
-            sources.update(dict.fromkeys(assigned_names(statement)))
-    return sources
-
-
-def from_import_binding(module: cst.Module, name: str) -> tuple[AnyImportFrom, cst.ImportAlias] | None:
-    """Return the module-level `from` import and the alias that bind name, or None if another statement binds it last."""
-    if from_import_sources(module).get(name) is None:
-        return None
-    binding: tuple[AnyImportFrom, cst.ImportAlias] | None = None
-    for statement in module_statements(module):
-        if isinstance(statement, AnyImportFrom) and not isinstance(statement.names, cst.ImportStar):
-            binding = next(((statement, alias) for alias in statement.names if imported_name(alias) == name), binding)
-    return binding
-
-
 def _import_statements(node: cst.CSTNode) -> Sequence[AnyImport | AnyImportFrom]:
     """Return every import statement inside node, lazy and nested ones included."""
     any_import = matchers.OneOf(matchers.Import(), matchers.ImportFrom(), matchers.LazyImport(), matchers.LazyImportFrom())
     return cast("Sequence[AnyImport | AnyImportFrom]", matchers.findall(node, any_import))
-
-
-def imports_name_conditionally(module: cst.Module, name: str) -> bool:
-    """Return True if an import inside a module-level `if`/`try` block binds `name`."""
-    for statement in module.body:
-        if not isinstance(statement, cst.If | cst.Try | cst.TryStar):
-            continue
-        for node in _import_statements(statement):
-            names = node.names
-            if not isinstance(names, cst.ImportStar) and any(imported_name(alias).split(".")[0] == name for alias in names):
-                return True
-    return False
 
 
 def resolve_project_module(importing_file: Path, project_root: Path, module: str | None, level: int) -> Path | None:
@@ -130,37 +71,6 @@ def resolve_project_module(importing_file: Path, project_root: Path, module: str
     return None
 
 
-def rebase_relative_module(via_module: str | None, via_level: int, origin_file: Path, module: str | None, level: int) -> str | None:
-    """Rewrite an import target of the origin module so that the importing file names the same module.
-
-    The importing file reaches the origin (`origin_file`) with `from <via> import ...`, where `via` is
-    `via_level` dots followed by `via_module`. The origin's own `from <module> import ...` with `level`
-    dots is re-anchored on that same path, e.g. via ".sub.file_1" and "._compat" give ".sub._compat".
-    An absolute import (`level == 0`) is returned unchanged.
-
-    Returns the text that follows `from`, or None if the importing file can't name the module: an
-    absolute `via` to a top-level origin leaves no package for the relative import to start from.
-    """
-    if level == 0:
-        return module
-    parts = via_module.split(".") if via_module is not None else []
-    if origin_file.name != "__init__.py":
-        parts = parts[:-1]
-    dots = via_level
-    for _ in range(level - 1):
-        if parts:
-            parts.pop()
-        elif dots > 0:
-            dots += 1
-        else:
-            return None
-    if dots == 0 and not parts:
-        return None
-    if module is not None:
-        parts.append(module)
-    return "." * dots + ".".join(parts)
-
-
 def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozenset[str]]:
     """Map each project file to the names `file` imports or reads from it.
 
@@ -193,22 +103,20 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
 
 
 class ProjectImportGraph:
-    """Which project files import which names from which others, kept up to date as files are rewritten."""
+    """Which project files import which names from which others."""
 
     def __init__(self, files: Sequence[Path], project_root: Path) -> None:
         """Read the imports of every file in `files` into a graph with an edge from each importer to each origin."""
-        self._files = list(files)
         self._project_root = project_root
         self._imports: dict[Path, dict[Path, frozenset[str]]] = {}
         self._graph: nx.DiGraph[Path] = nx.DiGraph()
-        self._graph.add_nodes_from(self._files)
-        for file in self._files:
-            self.refresh(file)
+        self._graph.add_nodes_from(files)
+        for file in files:
+            self._read_imports(file)
 
-    def refresh(self, file: Path) -> None:
-        """Read the imports of `file` again, replacing the edges that leave it."""
+    def _read_imports(self, file: Path) -> None:
+        """Read the imports of `file` into the graph, as edges from `file` to each file it imports from."""
         self._imports[file] = imported_project_names(file, self._project_root)
-        self._graph.remove_edges_from(list(self._graph.out_edges(file)))
         self._graph.add_edges_from((file, origin) for origin in self._imports[file])
 
     def imported_names(self, file: Path) -> frozenset[str]:
@@ -216,18 +124,6 @@ class ProjectImportGraph:
         if file not in self._graph:
             return frozenset()
         return frozenset[str]().union(*(self._imports[importer][file] for importer in self._graph.predecessors(file)))
-
-    def processing_order(self) -> list[list[Path]]:
-        """Return the files in groups, each group before every file that imports from it.
-
-        The files of an import cycle form one group, in the order of `files`.
-        """
-        position = {file: index for index, file in enumerate(self._files)}
-        condensed = nx.condensation(self._graph)
-        origins_first = reversed(list(nx.topological_sort(condensed)))
-        groups = (condensed.nodes[node]["members"] for node in origins_first)
-        sorted_groups = (sorted((file for file in group if file in position), key=position.__getitem__) for group in groups)
-        return [group for group in sorted_groups if group]
 
 
 def _record_from_import(

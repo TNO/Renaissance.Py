@@ -17,10 +17,7 @@ lazy import libcst as cst
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_parameter_declarations import (
     declared_default,
-    find_type_param_declarations,
-    type_param_constructor_name,
 )
-from renaissance.utils.import_resolution import imports_name_conditionally
 
 PEP_696_MINIMUM = (3, 13)
 DOCS_BASE_URL = "https://tno.github.io/Renaissance.Py/user/features/typing-modernisation/"
@@ -36,9 +33,7 @@ class UnsafeReason(StrEnum):
     DECLARED_TYPEVAR_EXPORTED = "declared_typevar_exported"
     USED_IN_GENERIC_CLASS = "used_in_generic_class"
     SHARES_FUNCTION_WITH_UNCONVERTIBLE = "shares_function_with_unconvertible"
-    NAME_NOT_AT_MODULE_LEVEL = "name_not_at_module_level"
     IMPORTED_ELSEWHERE_IN_PROJECT = "imported_elsewhere_in_project"
-    ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY = "origin_imports_constructor_conditionally"
     NEW_NAME_NOT_FREE = "new_name_not_free"
     USE_NOT_RENAMEABLE = "use_not_renameable"
     READ_BY_DECORATOR_OR_DEFAULT = "read_by_decorator_or_default"
@@ -64,15 +59,8 @@ UNSAFE_RULES: dict[UnsafeReason, UnsafeRule] = {
     UnsafeReason.SHARES_FUNCTION_WITH_UNCONVERTIBLE: UnsafeRule(
         "every function using it also uses a type variable that can't be converted",
     ),
-    UnsafeReason.NAME_NOT_AT_MODULE_LEVEL: UnsafeRule(
-        "declaration uses a name that isn't available at module level as the same object",
-    ),
     UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT: UnsafeRule(
         "imported directly by another file in the target project",
-    ),
-    UnsafeReason.ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY: UnsafeRule(
-        "origin module imports `TypeVar`/`ParamSpec`/`TypeVarTuple` inside an `if`/`try` block, e.g. under `TYPE_CHECKING` or per"
-        " Python version",
     ),
     UnsafeReason.NEW_NAME_NOT_FREE: UnsafeRule(
         "name without its leading underscore is already used in the function or class, or is not a valid name",
@@ -125,28 +113,15 @@ def _is_imported_elsewhere(_module: cst.Module, name: str, project_wide_imported
     return name in project_wide_imported_names
 
 
-def _origin_imports_constructor_conditionally(origin: cst.Module, name: str) -> bool:
-    """Return True if the origin imports the constructor of `name` inside a module-level `if`/`try` block.
-
-    Which implementation the constructor binds then depends on the runtime or the type checker, e.g.
-    `typing_extensions` below 3.13 or under `TYPE_CHECKING`.
-    """
-    declaration = find_type_param_declarations(origin).get(name)
-    return declaration is not None and imports_name_conditionally(origin, type_param_constructor_name(declaration))
-
-
 # Each stage reports the first rule that refuses, so the order is the order of precedence. Commenting out
 # a rule switches it off; the rules a pipeline step enforces by its own structure are not listed here
-# (USED_IN_GENERIC_CLASS, SHARES_FUNCTION_WITH_UNCONVERTIBLE, NAME_NOT_AT_MODULE_LEVEL).
+# (USED_IN_GENERIC_CLASS, SHARES_FUNCTION_WITH_UNCONVERTIBLE).
 CONVERSION_RULES: tuple[RefusalRule[[cst.Assign, tuple[int, int]]], ...] = (
     RefusalRule(UnsafeReason.PEP696_VERSION_GATE, _needs_newer_python),
 )
 REMOVAL_RULES: tuple[RefusalRule[[cst.Module, str, frozenset[str]]], ...] = (
     RefusalRule(UnsafeReason.DECLARED_TYPEVAR_EXPORTED, _is_exported),
     RefusalRule(UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, _is_imported_elsewhere),
-)
-LOCALIZATION_RULES: tuple[RefusalRule[[cst.Module, str]], ...] = (
-    RefusalRule(UnsafeReason.ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY, _origin_imports_constructor_conditionally),
 )
 
 
@@ -155,17 +130,12 @@ def conversion_refusal(declaration: cst.Assign, min_python: tuple[int, int]) -> 
     return _first_refusal(CONVERSION_RULES, declaration, min_python)
 
 
-def is_safe_to_localize(origin: cst.Module, name: str) -> UnsafeReason | None:
-    """Return None if `name` is safe to duplicate as a local declaration, else the reason it isn't."""
-    return _first_refusal(LOCALIZATION_RULES, origin, name)
-
-
 def is_safe_to_remove(
     module: cst.Module,
     name: str,
-    project_wide_imported_names: frozenset[str] = frozenset(),
+    project_wide_imported_names: frozenset[str],
 ) -> UnsafeReason | None:
-    """Return None if this file's own binding of `name` may be removed or replaced, else the reason it may not.
+    """Return None if this file's own binding of `name` may be removed, else the reason it may not.
 
     `project_wide_imported_names` holds the names other files of the target project import from this one.
     """
