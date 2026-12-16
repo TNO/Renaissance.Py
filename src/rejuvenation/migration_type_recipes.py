@@ -20,22 +20,26 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from functools import cached_property, partial
+from functools import cached_property
 from pathlib import Path
 lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
 from renaissance.project.project_scanner import PythonScanner
+from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
+from renaissance.recipes.localize_type_parameters import LocalizeTypeParameters
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
+from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.self_type import SelfType
-from renaissance.recipes.step_runner import Step, run_steps
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
-from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
+lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
+lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
 lazy from renaissance.recipes.outcome import Outcome
+lazy from renaissance.recipes.python_refactoring import PythonRefactoring
 
 _LOGGER = logging.getLogger(__name__)
 _MAJOR_MINOR_PART_COUNT = 2
@@ -195,24 +199,6 @@ def is_clean(report: FileReport) -> bool:
     return not has_fixed(report) and not any(phase for phase in report.result.values())
 
 
-def _type_parameter_check(
-    path: Path,
-    *,
-    min_python: tuple[int, int],
-    project_root: Path,
-    project_wide_imported_names: frozenset[str],
-    selection: Selection,
-) -> TypeParameterCheck:
-    """Return TypeParameterCheck for the file as it is now on disk, set up for this run."""
-    recipe = TypeParameterCheck(path)
-    recipe.min_python = min_python
-    recipe.project_root = project_root
-    recipe.project_wide_imported_names = project_wide_imported_names
-    recipe.ignore_localize_origins = selection.excluded_files
-    recipe.localize_imports = Rule.LOCALIZE in selection.rules
-    return recipe
-
-
 def _convert_methods_to_self(path: Path) -> int:
     """Run SelfType on a file, and return how many methods it converted."""
     recipe = SelfType(path)
@@ -225,30 +211,34 @@ class NameChanges:
     """The outcomes of a recipe, by name.
 
     Attributes:
-        statuses: Maps each name to "fixed" if an outcome changed it, and to "unsafe" otherwise.
+        statuses: Maps each name to "fixed" if an outcome changed it, and to "unsafe" if outcomes only left it with a
+            reason.
         reasons: The reason of an outcome that left the name unchanged; a fixed name has one too if it was also kept.
         kinds: Maps each name to its kind, such as "TypeVar".
+        ignored: The names that outcomes left unchanged without a reason, as they asked.
 
     """
 
     statuses: dict[str, str]
     reasons: dict[str, UnsafeReason]
     kinds: dict[str, str]
+    ignored: frozenset[str]
 
 
 def _by_name(outcomes: Sequence[Outcome]) -> NameChanges:
     """Return the outcomes by name."""
     changed = {outcome.subject for outcome in outcomes if outcome.changed}
+    reported = [outcome for outcome in outcomes if outcome.changed or outcome.reason is not None]
     return NameChanges(
-        statuses={outcome.subject: "fixed" if outcome.subject in changed else "unsafe" for outcome in outcomes},
+        statuses={outcome.subject: "fixed" if outcome.subject in changed else "unsafe" for outcome in reported},
         reasons={outcome.subject: outcome.reason for outcome in outcomes if isinstance(outcome.reason, UnsafeReason)},
         kinds={outcome.subject: outcome.kind for outcome in outcomes if outcome.kind is not None},
+        ignored=frozenset(outcome.subject for outcome in outcomes if outcome not in reported),
     )
 
 
-def _rename_private_type_parameters(path: Path) -> NameChanges:
-    """Run PrivateTypeParameterCheck on a file, and return its outcomes by name."""
-    recipe = PrivateTypeParameterCheck(path)
+def _run(recipe: PythonRefactoring[PythonCstNode] | PythonRefactoring[PythonRstNode]) -> NameChanges:
+    """Run recipe, and return its outcomes by name."""
     recipe.run()
     return _by_name(recipe.outcomes)
 
@@ -263,55 +253,41 @@ def process_file(
 ) -> FileReport:
     """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
-    pep695 runs TypeParameterCheck's cross_file and converted phases, orphans its orphaned phase, and private-names
-    PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType between cross_file and converted, so a
-    method gets Self and not a type parameter. The FileReport holds only the phases that ran. Any exception is caught,
-    logged at debug level and stored on FileReport.error, so one bad file never aborts a batch run.
+    pep695 runs LocalizeTypeParameters as the cross_file phase and ConvertTypeParameters as the converted phase, orphans
+    RemoveOrphanedTypeParameters as the orphaned phase, and private-names PrivateTypeParameterCheck as the renamed
+    phase. self-type runs SelfType between cross_file and converted, so a method gets Self and not a type parameter.
+    The FileReport holds only the phases that ran. Any exception is caught, logged at debug level and stored on
+    FileReport.error, so one bad file never aborts a batch run.
     """
     try:
-        new_recipe = partial(
-            _type_parameter_check,
-            path,
-            min_python=min_python,
-            project_root=project_root,
-            project_wide_imported_names=project_wide_imported_names,
-            selection=selection,
-        )
-        result: dict[str, dict[str, str]] = {}
-        reasons: dict[str, dict[str, UnsafeReason]] = {}
-        kinds: dict[str, str] = {}
-        ignored: set[str] = set()
-        recipe = new_recipe()
+        phases: dict[str, NameChanges] = {}
         if Rule.PEP695 in selection.rules:
-            result |= run_steps([Step("cross_file", recipe, recipe.localize_imported_typevars)])
-            reasons["cross_file"] = recipe.cross_file_unsafe_reasons
-            kinds |= recipe.type_param_kinds
-            ignored = recipe.ignored_names
+            localize = LocalizeTypeParameters(path)
+            localize.project_root = project_root
+            localize.ignore_localize_origins = selection.excluded_files
+            localize.localize_imports = Rule.LOCALIZE in selection.rules
+            phases["cross_file"] = _run(localize)
         self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
-        if self_methods:
-            recipe = new_recipe()
         if Rule.PEP695 in selection.rules:
-            result |= run_steps([Step("converted", recipe, recipe.convert_declared_typevars)])
-            reasons["converted"] = recipe.converted_unsafe_reasons
+            convert = ConvertTypeParameters(path)
+            convert.min_python = min_python
+            phases["converted"] = _run(convert)
         if Rule.ORPHANS in selection.rules:
-            result |= run_steps([Step("orphaned", recipe, recipe.remove_orphaned_declarations)])
-            reasons["orphaned"] = recipe.orphaned_unsafe_reasons
-        kinds |= recipe.type_param_kinds
+            remove = RemoveOrphanedTypeParameters(path)
+            remove.project_wide_imported_names = project_wide_imported_names
+            phases["orphaned"] = _run(remove)
         if Rule.PRIVATE_NAMES in selection.rules:
-            renamed = _rename_private_type_parameters(path)
-            result["renamed"] = renamed.statuses
-            reasons["renamed"] = renamed.reasons
-            kinds |= renamed.kinds
+            phases["renamed"] = _run(PrivateTypeParameterCheck(path))
     except Exception as exc:
         _LOGGER.debug("%s failed", path, exc_info=True)
         return FileReport(path=path, result=None, error=f"{type(exc).__name__}: {exc}")
     return FileReport(
         path=path,
-        result=result,
+        result={phase: changes.statuses for phase, changes in phases.items()},
         error=None,
-        reasons=reasons,
-        kinds=kinds,
-        ignored=frozenset(ignored),
+        reasons={phase: changes.reasons for phase, changes in phases.items()},
+        kinds={name: kind for changes in phases.values() for name, kind in changes.kinds.items()},
+        ignored=frozenset(name for changes in phases.values() for name in changes.ignored),
         self_methods=self_methods,
     )
 

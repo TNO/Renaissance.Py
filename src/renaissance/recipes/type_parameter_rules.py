@@ -14,6 +14,7 @@ from libcst.codemod import CodemodContext
 from libcst.codemod.visitors import GatherExportsVisitor
 lazy import libcst as cst
 
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_parameter_declarations import (
     declared_default,
     find_type_param_declarations,
@@ -175,3 +176,8 @@ def mark_unsafe(results: dict[str, str], reasons: dict[str, UnsafeReason], name:
     """Record `name` as unsafe with `reason` in both `results` (status) and `reasons` (why)."""
     results[name] = "unsafe"
     reasons[name] = reason
+
+
+def outcomes_of(results: dict[str, str], reasons: dict[str, UnsafeReason], kinds: dict[str, str]) -> list[Outcome]:
+    """Return an Outcome per name of results, changed if it is "fixed", with its reason and its kind."""
+    return [Outcome(name, changed=status == "fixed", reason=reasons.get(name), kind=kinds.get(name)) for name, status in results.items()]
