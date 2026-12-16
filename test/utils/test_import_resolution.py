@@ -201,3 +201,25 @@ class TestProjectImportGraph:
         graph = ProjectImportGraph([tmp_path / "origin.py", tmp_path / "consumer.py", tmp_path / "other.py"], tmp_path)
 
         assert_that(graph.imported_names(tmp_path / file), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("consumer_source", "expected"),
+        [
+            pytest.param("", frozenset({"Y"}), id="import-removed"),
+            pytest.param("from origin import Y\n", frozenset({"Y"}), id="import-changed"),
+            pytest.param("from origin import X\nfrom origin import Y\n", frozenset({"X", "Y"}), id="import-added"),
+        ],
+    )
+    def test_refresh_reads_the_imports_of_a_changed_file_again(
+        self, tmp_path: Path, consumer_source: str, expected: frozenset[str]
+    ) -> None:
+        """After consumer.py changes, refresh replaces what the graph knew of its imports with what it imports now."""
+        (tmp_path / "origin.py").write_text("X = 1\nY = 2\n")
+        (tmp_path / "consumer.py").write_text("from origin import X\n")
+        (tmp_path / "other.py").write_text("from origin import Y\n")
+        graph = ProjectImportGraph([tmp_path / "origin.py", tmp_path / "consumer.py", tmp_path / "other.py"], tmp_path)
+        (tmp_path / "consumer.py").write_text(consumer_source)
+
+        graph.refresh(tmp_path / "consumer.py")
+
+        assert_that(graph.imported_names(tmp_path / "origin.py"), equal_to(expected))

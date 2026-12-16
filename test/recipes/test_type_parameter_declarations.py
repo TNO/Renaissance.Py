@@ -13,7 +13,7 @@ import libcst as cst
 import pytest
 from hamcrest import assert_that, equal_to
 
-from renaissance.recipes.type_parameter_declarations import declaration_argument_names, imported_type_param_declarations
+from renaissance.recipes.type_parameter_declarations import ImportedDeclarations, declaration_argument_names
 
 
 class TestDeclarationArgumentNames:
@@ -39,8 +39,8 @@ class TestDeclarationArgumentNames:
         assert_that(declaration_argument_names(cast("cst.Assign", line.body[0])), equal_to(expected))
 
 
-class TestImportedTypeParamDeclarations:
-    """Tests for imported_type_param_declarations."""
+class TestImportedDeclarations:
+    """Tests for ImportedDeclarations."""
 
     @pytest.mark.parametrize(
         ("main_source", "excluded", "expected"),
@@ -61,7 +61,7 @@ class TestImportedTypeParamDeclarations:
         (tmp_path / "shapes.py").write_text('from typing import TypeVar\n\nNumber = int\nT = TypeVar("T", bound=int)\n')
         (tmp_path / "main.py").write_text(main_source)
 
-        declarations = imported_type_param_declarations(tmp_path / "main.py", tmp_path, frozenset(tmp_path / name for name in excluded))
+        declarations = ImportedDeclarations(tmp_path, frozenset(tmp_path / name for name in excluded)).of(tmp_path / "main.py")
 
         assert_that(list(declarations), equal_to(expected))
         for module, declaration in declarations.values():
