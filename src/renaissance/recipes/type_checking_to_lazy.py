@@ -13,6 +13,7 @@ import symtable
 from typing import NamedTuple
 lazy from collections.abc import Sequence
 
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 lazy from renaissance.integrations.python.ast.factory import PythonPattern
@@ -50,7 +51,11 @@ class TypeCheckingToLazy(PythonRefactoring):
     """
 
     def run(self) -> None:
-        """Rewrite every eligible block, then commit the result."""
+        """Rewrite every eligible block, then commit the result.
+
+        Each import statement of a rewritten block becomes a changed Outcome, without its `lazy` keyword.
+        """
+        self.outcomes = []
         create = self.pattern_factory.create_statements
         import_patterns = _ImportPatterns(
             imports=[create(text) for text in IMPORTS],
@@ -59,8 +64,10 @@ class TypeCheckingToLazy(PythonRefactoring):
         )
         for block in TYPE_CHECKING_BLOCKS:
             for match in match_pattern(self.body, create(block), recursive=False):
-                if _can_be_lazy_block(match.expansions["$$includes"], self.body, import_patterns):
+                statements = match.expansions["$$includes"]
+                if _can_be_lazy_block(statements, self.body, import_patterns):
                     self.replace("$$includes", match, include_comments=False, transforms={"$$includes": _make_lazy})
+                    self.outcomes += [Outcome(_without_lazy(statement.node), changed=True) for statement in statements]
         self.commit()
 
 
@@ -105,6 +112,12 @@ def _can_be_lazy(statement: PythonRstNode, import_patterns: _ImportPatterns) -> 
         return False
     modules = [match["$module"] for pattern in import_patterns.from_imports for match in matches(pattern)]
     return any(matches(pattern) for pattern in import_patterns.imports) or any(module != "__future__" for module in modules)
+
+
+def _without_lazy(statement: ast.AST) -> str:
+    """Return the import statement as text, without the `lazy` keyword."""
+    text = ast.unparse(statement)
+    return text.removeprefix("lazy ")
 
 
 def _make_lazy(statement: str) -> str:

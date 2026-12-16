@@ -13,7 +13,6 @@ lazy from pathlib import Path
 
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.self_type import SelfType
-from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 
 
@@ -85,16 +84,3 @@ def convert_methods_to_self(path: Path) -> int:
     before = _annotated_self_count(path)
     SelfType(path).run()
     return before - _annotated_self_count(path)
-
-
-def _module_lazy_import_count(path: Path) -> int:
-    """Return how many lazy imports a file has at module level."""
-    statements = ast.parse(path.read_bytes()).body
-    return sum(isinstance(statement, ast.Import | ast.ImportFrom) and statement.is_lazy for statement in statements)
-
-
-def make_imports_lazy(path: Path) -> int:
-    """Run TypeCheckingToLazy on a file, and return how many imports it moved out of a block as lazy imports."""
-    before = _module_lazy_import_count(path)
-    TypeCheckingToLazy(path).run()
-    return _module_lazy_import_count(path) - before
