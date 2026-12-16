@@ -49,6 +49,21 @@ _FIXED_DESCRIPTIONS = {
     "orphaned": "unused declaration removed",
     "renamed": "leading underscore removed",
 }
+_FIXED_NOTES = {
+    "converted": (
+        "PEP 695 (Python 3.12) declares type parameters in the function signature, "
+        "so functions need no TypeVar, ParamSpec or TypeVarTuple declaration."
+    ),
+    "orphaned": "A TypeVar, ParamSpec or TypeVarTuple declaration that nothing uses is removed.",
+    "renamed": "A PEP 695 type parameter is local to its function or class, so it needs no leading underscore to be private.",
+}
+_SELF_NOTE = "PEP 673 (Python 3.11) adds Self, which replaces a TypeVar that annotates self or cls and the return value of a method."
+_LAZY_NOTE = (
+    "PEP 810 (Python 3.15) lazy imports are loaded on first use, "
+    "so imports needed only for annotations no longer need an if TYPE_CHECKING: block."
+)
+_RUFF_FORMAT_NOTE = "The modified files were formatted with ruff format, which also changes lines that were not modernised."
+_CREDIT_LINE = "https://github.com/TNO/Renaissance.Py was used to make all changes."
 _MAX_LISTED_NAMES = 10
 _ALL = "ALL"
 
@@ -391,12 +406,13 @@ def _format_manual_review_line(reports: Sequence[FileReport]) -> str | None:
     return f"{_files(needs_review)} left for manual review: {reasons}."
 
 
-def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int, int]) -> str:
-    """Build the copy-pasteable commit message: what was done to which names, and what is left for manual review.
+def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int, int], *, reformatted: int) -> str:
+    """Build the copy-pasteable commit message: what was done to which names, why, and which tool did it.
 
     Names are grouped by action with the number of files they were fixed in, followed by the number of methods that use
     Self and of imports made lazy. The subject names PEP 695 when a function was converted and both numbers are zero,
-    and is "Modernise N files" otherwise. The manual review line is left out when no file needs review.
+    and is "Modernise N files" otherwise. Each action that changed something gets a paragraph explaining it, and ruff
+    format gets one when reformatted, the number of files it changed, is not zero. The message ends with a credit line.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -406,22 +422,24 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
                 names_by_action[action][name] += 1
     version = ".".join(map(str, min_python))
     changes = [f"- {action}: {_format_names(file_counts)}" for action, file_counts in names_by_action.items() if file_counts]
+    notes = [_FIXED_NOTES[phase] for phase, action in _FIXED_DESCRIPTIONS.items() if names_by_action[action]]
     self_methods = sum(report.self_methods for report in reports)
     if self_methods:
         changes.append(f"- methods that use Self: {self_methods}")
+        notes.append(_SELF_NOTE)
     lazy_imports = sum(report.lazy_imports for report in reports)
     if lazy_imports:
         changes.append(f"- TYPE_CHECKING imports made lazy: {lazy_imports}")
+        notes.append(_LAZY_NOTE)
+    if reformatted:
+        notes.append(_RUFF_FORMAT_NOTE)
     converted = names_by_action[_FIXED_DESCRIPTIONS["converted"]]
     if converted and not self_methods and not lazy_imports:
         subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
     else:
         subject = f"Modernise {_files(len(modified))}"
-    lines = [f"{subject} (Python {version}+).", "", *changes]
-    review_line = _format_manual_review_line(reports)
-    if review_line is not None:
-        lines.extend(["", review_line])
-    return "\n".join(lines)
+    paragraphs = [f"{subject} (Python {version}+).", "\n".join(changes), *notes, _CREDIT_LINE]
+    return "\n\n".join(paragraphs)
 
 
 def _name_statuses(report: FileReport) -> dict[str, str]:
@@ -600,8 +618,8 @@ def _format_report(
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
     its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
     files (nothing to change or review) are only counted, not listed, so the report shows what needs
-    attention. The EXCLUDED section is only included when selection.excluded is not empty. The COMMIT MESSAGE
-    section, with commit_summary in a code block, is only included when commit_summary is not None.
+    attention. The COMMIT MESSAGE section, with commit_summary in a code block, follows the header lines and is only
+    included when commit_summary is not None. The EXCLUDED section is only included when selection.excluded is not empty.
     """
     modified = [report for report in reports if has_fixed(report)]
     needs_review = [report for report in reports if has_unsafe(report)]
@@ -615,6 +633,8 @@ def _format_report(
             f"manual review, {clean_count} clean, {len(errors)} errors"
         ),
     ]
+    if commit_summary is not None:
+        lines.extend(["", _heading("COMMIT MESSAGE"), "", "```text", commit_summary, "```"])
     if selection.excluded:
         lines.extend(_excluded_lines(selection.excluded, len(selection.excluded_files)))
     lines.extend(_summary_tables(reports))
@@ -628,10 +648,6 @@ def _format_report(
 
     lines.extend(["", _heading(f"ERRORS ({len(errors)})")])
     lines.extend(_join_with_blank_lines([_error_entry(report, project_root) for report in errors]))
-
-    if commit_summary is not None:
-        lines.extend(["", _heading("COMMIT MESSAGE"), "", "```text", commit_summary, "```"])
-
     return "\n".join(lines)
 
 
@@ -738,8 +754,8 @@ def _check_paths(parser: argparse.ArgumentParser, args: argparse.Namespace) -> N
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments, run the selected rules across the target, print progress and the commit message, return an exit code.
 
-    Each file that raised an exception is printed with its error after the progress lines. Without a modified file,
-    the manual review line is printed instead of the commit message. The report is written only if --report is given.
+    Each file that raised an exception is printed with its error after the progress lines. The manual review line is
+    printed after the commit message, or alone without a modified file. The report is written only if --report is given.
 
     Exit codes: 0 on normal completion (files needing manual review are informational, not a
     failure), 2 on a usage error (bad path/argument), 3 if any file hit an unhandled exception.
@@ -777,15 +793,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     for report in reports:
         if report.error is not None:
             cprint(f"File {report.path} failed: {report.error}", "red")
-    if Rule.RUFF_FORMAT in rules:
-        run_ruff_format(modified_paths)
+    reformatted = run_ruff_format(modified_paths) if Rule.RUFF_FORMAT in rules else []
 
-    commit_summary = _format_commit_summary(reports, args.py) if modified_paths else None
+    commit_summary = _format_commit_summary(reports, args.py, reformatted=len(reformatted)) if modified_paths else None
     review_line = _format_manual_review_line(reports)
     if commit_summary is not None:
         cprint("")
         cprint(commit_summary, "green", attrs=["bold"])
-    elif review_line is not None:
+    if review_line is not None:
         cprint("")
         cprint(review_line, "yellow", attrs=["bold"])
 
