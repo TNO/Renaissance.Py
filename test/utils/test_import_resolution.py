@@ -6,22 +6,14 @@
 
 """Tests for renaissance.utils.import_resolution."""
 
-import ast
 from pathlib import Path
-from typing import cast
 
-import libcst as cst
 import pytest
-from hamcrest import assert_that, equal_to, has_item, has_key, none, not_, not_none
+from hamcrest import assert_that, equal_to, has_item, has_key, not_
 
 from renaissance.utils.import_resolution import (
     ProjectImportGraph,
-    from_import_binding,
-    from_import_sources,
-    import_from_module,
     imported_project_names,
-    imports_name_conditionally,
-    rebase_relative_module,
     resolve_project_module,
 )
 
@@ -85,34 +77,6 @@ class TestResolveProjectModule:
         monkeypatch.chdir(tmp_path)
 
         assert_that(resolve_project_module(Path("top.py"), Path(), module, level), equal_to(None))
-
-
-class TestRebaseRelativeModule:
-    """Tests for rebase_relative_module."""
-
-    @pytest.mark.parametrize(
-        ("via", "origin_file", "origin_import", "expected"),
-        [
-            pytest.param("from .file_1 import T", "file_1.py", "from ._compat import X", "._compat", id="same-dir"),
-            pytest.param("from .sub.file_1 import T", "sub/file_1.py", "from ._compat import X", ".sub._compat", id="origin-in-subpackage"),
-            pytest.param("from .sub.file_1 import T", "sub/file_1.py", "from .._compat import X", "._compat", id="origin-climbs-back"),
-            pytest.param("from .file_1 import T", "file_1.py", "from .._compat import X", ".._compat", id="origin-climbs-above-via"),
-            pytest.param("from .sub import T", "sub/__init__.py", "from ._compat import X", ".sub._compat", id="origin-is-package"),
-            pytest.param("from . import T", "__init__.py", "from ._compat import X", "._compat", id="origin-is-current-package"),
-            pytest.param("from pkg.file_1 import T", "pkg/file_1.py", "from ._compat import X", "pkg._compat", id="absolute-via"),
-            pytest.param("from .file_1 import T", "file_1.py", "from typing import X", "typing", id="absolute-import"),
-            pytest.param("from .file_1 import T", "file_1.py", "from . import X", ".", id="origin-imports-its-own-package"),
-            pytest.param("from file_1 import T", "file_1.py", "from ._compat import X", None, id="origin-at-top-level"),
-        ],
-    )
-    def test_rebase(self, via: str, origin_file: str, origin_import: str, expected: str | None) -> None:
-        """The origin's `from <module> import` is rewritten to name the same module from the importing file, or None."""
-        via_stmt = cast("ast.ImportFrom", ast.parse(via).body[0])
-        origin_stmt = cast("ast.ImportFrom", ast.parse(origin_import).body[0])
-
-        rebased = rebase_relative_module(via_stmt.module, via_stmt.level, Path(origin_file), origin_stmt.module, origin_stmt.level)
-
-        assert_that(rebased, equal_to(expected))
 
 
 class TestImportedProjectNames:
@@ -220,127 +184,20 @@ class TestImportedModuleAttributeAccess:
 
 
 class TestProjectImportGraph:
-    """ProjectImportGraph: the order origins and importers are processed in, and the names imported from each file."""
+    """ProjectImportGraph: the names the project imports from each file."""
 
     @pytest.mark.parametrize(
-        ("sources", "expected"),
+        ("file", "expected"),
         [
-            pytest.param(
-                {"a.py": "from b import X\n", "b.py": "from c import X\n", "c.py": "from d import X\n", "d.py": "X = 1\n"},
-                [["d.py"], ["c.py"], ["b.py"], ["a.py"]],
-                id="chain",
-            ),
-            pytest.param(
-                {"a.py": "from b import X\n", "b.py": "from c import Y\nX = 1\n", "c.py": "from b import X\nY = 1\n"},
-                [["b.py", "c.py"], ["a.py"]],
-                id="cycle-grouped-before-its-importer",
-            ),
+            pytest.param("consumer.py", frozenset[str](), id="imported-by-no-file"),
+            pytest.param("origin.py", frozenset({"X", "Y"}), id="names-of-every-importer"),
         ],
     )
-    def test_processing_order_puts_origins_before_their_importers(
-        self,
-        tmp_path: Path,
-        sources: dict[str, str],
-        expected: list[list[str]],
-    ) -> None:
-        """Each group of files comes before every file importing from it, and a cycle forms one group in file order."""
-        for name, source in sources.items():
-            (tmp_path / name).write_text(source)
-
-        graph = ProjectImportGraph([tmp_path / name for name in sources], tmp_path)
-
-        assert_that(graph.processing_order(), equal_to([[tmp_path / name for name in group] for group in expected]))
-
-    @pytest.mark.parametrize(
-        ("rewritten_consumer", "expected"),
-        [
-            pytest.param("from origin import X\n", frozenset({"X", "Y"}), id="unchanged"),
-            pytest.param("X = 1\n", frozenset({"Y"}), id="import-dropped"),
-        ],
-    )
-    def test_imported_names_follow_a_refreshed_importer(self, tmp_path: Path, rewritten_consumer: str, expected: frozenset[str]) -> None:
-        """After an importer is rewritten and refreshed, the names imported from its origin are read from its new source."""
+    def test_imported_names_are_those_the_other_files_import(self, tmp_path: Path, file: str, expected: frozenset[str]) -> None:
+        """The names imported from a file are the union of what each other file of the graph imports from it."""
         (tmp_path / "origin.py").write_text("X = 1\nY = 2\n")
         (tmp_path / "consumer.py").write_text("from origin import X\n")
         (tmp_path / "other.py").write_text("from origin import Y\n")
         graph = ProjectImportGraph([tmp_path / "origin.py", tmp_path / "consumer.py", tmp_path / "other.py"], tmp_path)
 
-        (tmp_path / "consumer.py").write_text(rewritten_consumer)
-        graph.refresh(tmp_path / "consumer.py")
-
-        assert_that(graph.imported_names(tmp_path / "origin.py"), equal_to(expected))
-
-
-class TestFromImportSources:
-    """See module docstring."""
-
-    @pytest.mark.parametrize(
-        ("source", "expected"),
-        [
-            pytest.param("from a.b import X\n", {"X": ("a.b", 0)}, id="absolute"),
-            pytest.param("from ..pkg import X as Y\n", {"Y": ("pkg", 2)}, id="relative-alias-keys-the-bound-name"),
-            pytest.param("from . import x\n", {"x": ("", 1)}, id="bare-relative"),
-            pytest.param("import os.path\n", {"os": None}, id="plain-import-binds-the-top-package"),
-            pytest.param("lazy from a.b import X\n", {"X": ("a.b", 0)}, id="lazy-from"),
-            pytest.param("lazy import os.path\n", {"os": None}, id="lazy-plain-import"),
-            pytest.param("class C: ...\n", {"C": None}, id="class"),
-            pytest.param("from a import X\nX = 1\n", {"X": None}, id="later-assignment-rebinds"),
-        ],
-    )
-    def test_maps_each_bound_name_to_its_from_import(self, source: str, expected: dict[str, tuple[str, int] | None]) -> None:
-        """Verify a name maps to its `from` import's (module, level), or to None when anything else binds it last."""
-        assert_that(from_import_sources(cst.parse_module(source)), equal_to(expected))
-
-
-class TestFromImportBinding:
-    """See module docstring."""
-
-    @pytest.mark.parametrize(
-        "source",
-        [
-            pytest.param("from a import X as Y\n", id="eager"),
-            pytest.param("lazy from a import X as Y\n", id="lazy"),
-        ],
-    )
-    def test_returns_the_import_and_alias_binding_the_name(self, source: str) -> None:
-        """Verify the alias that binds an aliased name is returned with its import statement."""
-        binding = from_import_binding(cst.parse_module(source), "Y")
-
-        assert_that(binding, not_none())
-        statement, alias = cast("tuple[cst.ImportFrom, cst.ImportAlias]", binding)
-        assert_that(alias.evaluated_name, equal_to("X"))
-        assert_that(import_from_module(statement), equal_to("a"))
-
-    @pytest.mark.parametrize(
-        "source",
-        [
-            pytest.param("from a import X\nX = 1\n", id="rebound-by-assignment"),
-            pytest.param("import X\n", id="plain-import"),
-            pytest.param("A = 1\n", id="not-imported"),
-        ],
-    )
-    def test_is_none_when_no_from_import_binds_the_name_last(self, source: str) -> None:
-        """Verify None is returned when another statement binds the name, or nothing does."""
-        assert_that(from_import_binding(cst.parse_module(source), "X"), none())
-
-
-class TestImportsNameConditionally:
-    """See module docstring."""
-
-    @pytest.mark.parametrize(
-        ("source", "expected"),
-        [
-            pytest.param("if TYPE_CHECKING:\n    from typing import TypeVar\n", True, id="under-if"),
-            pytest.param(
-                "try:\n    from typing import TypeVar\nexcept ImportError:\n    from typing_extensions import TypeVar\n",
-                True,
-                id="under-try",
-            ),
-            pytest.param("if sys.version_info >= (3, 15):\n    lazy from typing import TypeVar\n", True, id="lazy-under-if"),
-            pytest.param("from typing import TypeVar\n", False, id="unconditional"),
-            pytest.param("if TYPE_CHECKING:\n    from typing import ParamSpec\n", False, id="other-name"),
-        ],
-    )
-    def test_detects_an_import_of_the_name_inside_a_module_level_if_or_try(self, source: str, *, expected: bool) -> None:
-        """Verify only an import of the name inside a module-level `if` or `try` counts."""
-        assert_that(imports_name_conditionally(cst.parse_module(source), "TypeVar"), equal_to(expected))
+        assert_that(graph.imported_names(tmp_path / file), equal_to(expected))

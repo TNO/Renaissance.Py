@@ -12,45 +12,7 @@ import libcst as cst
 import pytest
 from hamcrest import assert_that, equal_to, same_instance
 
-from renaissance.utils.cst_utils import assigned_names, module_statements, names_read_by, trailing_of_sole_statement
-
-
-class TestNamesReadBy:
-    """Tests for names_read_by."""
-
-    @pytest.mark.parametrize(
-        ("expression", "expected"),
-        [
-            pytest.param("x", {"x"}, id="name"),
-            pytest.param("f(a, key=b)", {"f", "a", "b"}, id="keyword-argument-name-is-not-a-read"),
-            pytest.param("np.integer", {"np"}, id="attribute-name-is-not-a-read"),
-            pytest.param("a.b.c(d)", {"a", "d"}, id="attribute-chain-reads-only-its-root"),
-            pytest.param("int | str", {"int", "str"}, id="built-ins-are-included"),
-        ],
-    )
-    def test_returns_the_names_an_expression_reads(self, expression: str, expected: set[str]) -> None:
-        """Verify every name read is returned, but neither an attribute's own name nor a keyword argument's name."""
-        assert_that(names_read_by(cst.parse_expression(expression)), equal_to(expected))
-
-
-class TestAssignedNames:
-    """Tests for assigned_names."""
-
-    @pytest.mark.parametrize(
-        ("statement", "expected"),
-        [
-            pytest.param("x = 1", {"x"}, id="plain"),
-            pytest.param("x = y = 1", {"x", "y"}, id="chained"),
-            pytest.param("x: int = 1", {"x"}, id="annotated-leaves-the-annotation-out"),
-            pytest.param("a, b = 1, 2", {"a", "b"}, id="tuple-target"),
-            pytest.param("[a, (b, c)] = value", {"a", "b", "c"}, id="nested-targets"),
-        ],
-    )
-    def test_returns_the_names_the_targets_bind(self, statement: str, expected: set[str]) -> None:
-        """Verify every name in the targets is returned, including inside tuple or list targets."""
-        line = cast("cst.SimpleStatementLine", cst.parse_statement(statement))
-
-        assert_that(assigned_names(cast("cst.Assign | cst.AnnAssign", line.body[0])), equal_to(expected))
+from renaissance.utils.cst_utils import module_statements, trailing_of_sole_statement
 
 
 class TestModuleStatements:

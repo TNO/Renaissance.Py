@@ -19,7 +19,7 @@ lazy from pathlib import Path
 
 import libcst as cst
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, matches_regexp, none, not_, not_none, same_instance
+from hamcrest import assert_that, contains_string, equal_to, none, not_, not_none, same_instance
 lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
@@ -58,7 +58,6 @@ _SELF_CONVERTED = _SELF_METHOD.format(brackets="", annotation="", returns="Self"
 
 # Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
-_STRING_REFUSED_FUNCTION = 'def joined[_T](x: "list[" "_T]") -> _T: ...\n'
 _RENAMEABLE_FUNCTION = "\n\ndef identity[_T](x: _T) -> _T:\n    return x\n"
 _RENAMED_FUNCTION = "\n\ndef identity[T](x: T) -> T:\n    return x\n"
 
@@ -70,7 +69,6 @@ def _review_entry(reason: UnsafeReason) -> str:
 
 
 _NEW_NAME_NOT_FREE_ENTRY = _review_entry(UnsafeReason.NEW_NAME_NOT_FREE)
-_USE_NOT_RENAMEABLE_ENTRY = _review_entry(UnsafeReason.USE_NOT_RENAMEABLE)
 
 
 def _report_of(tmp_path: Path, *args: str) -> str:
@@ -88,7 +86,7 @@ class TestProcessFile:
         target = tmp_path / "mod.py"
         target.write_text(LEGACY_TYPEVAR_SOURCE)
 
-        report = migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset({"T"}))
+        report = migration.process_file(target, min_python=(3, 12), project_wide_imported_names=frozenset({"T"}))
 
         assert_that(migration.has_fixed(report), equal_to(obj=True))
         reasons = report.reasons or {}
@@ -112,7 +110,7 @@ class TestProcessFile:
         target.write_text(source)
         load = mocker.spy(PythonCstNode, "load")
 
-        migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset[str]())
+        migration.process_file(target, min_python=(3, 12), project_wide_imported_names=frozenset[str]())
 
         assert_that(load.call_count, equal_to(parses))
 
@@ -121,7 +119,7 @@ class TestProcessFile:
         target = tmp_path / "broken.py"
         target.write_text("def broken(:\n")
 
-        report = migration.process_file(target, min_python=(3, 12), project_root=tmp_path, project_wide_imported_names=frozenset[str]())
+        report = migration.process_file(target, min_python=(3, 12), project_wide_imported_names=frozenset[str]())
 
         assert_that(report.error, not_none())
         assert_that(report.result, none())
@@ -364,28 +362,6 @@ class TestSelfType:
         assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
         assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{summary}\n```"))
 
-    def test_imported_typevar_becomes_self(self, tmp_path: Path) -> None:
-        """A TypeVar of another project file is localized first, so its methods can use Self."""
-        (tmp_path / "shapes.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n')
-        target = tmp_path / "mod.py"
-        target.write_text(f"from shapes import T\n\n\n{_SELF_TYPEVAR_METHOD}")
-
-        migration.main([str(tmp_path), "--py", "3.12"])
-
-        assert_that(target.read_text(), equal_to(f"from typing import Self\n\n\n{_SELF_CONVERTED}"))
-
-    def test_methods_are_still_counted_when_the_file_is_processed_again(self, tmp_path: Path) -> None:
-        """A second pass, which finds no method to convert, does not hide the methods of the first pass.
-
-        `mod.py` is processed again because `user.py` no longer imports `T` from it once `T` is localized.
-        """
-        (tmp_path / "mod.py").write_text(f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}')
-        (tmp_path / "user.py").write_text("from mod import T\n\n\ndef identity(x: T) -> T:\n    return x\n")
-
-        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
-
-        assert_that(report, contains_string("  `mod.py`\n    `T`: unused declaration removed\n    1 method uses Self\n"))
-
 
 class TestPrivateTypeParameterRename:
     """main(): a type parameter named with a leading underscore loses it, and the report says what was refused."""
@@ -446,21 +422,6 @@ class TestPrivateTypeParameterRename:
         assert_that(output, contains_string("1 modified, 1 need manual review"))
         assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
         assert_that(output, contains_string(_NEW_NAME_NOT_FREE_ENTRY))
-
-    def test_rename_is_still_listed_when_the_file_is_processed_again(self, tmp_path: Path) -> None:
-        """A second pass, which only finds the refused `_T`, does not hide the rename of the first pass.
-
-        `mod.py` is processed again because `user.py` no longer imports `T` from it once `T` is localized.
-        """
-        target = tmp_path / "mod.py"
-        target.write_text('from typing import TypeVar\n\nT = TypeVar("T")\n\n\n' + _STRING_REFUSED_FUNCTION + _RENAMEABLE_FUNCTION)
-        (tmp_path / "user.py").write_text("from mod import T\n\n\ndef identity(x: T) -> T:\n    return x\n")
-
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
-
-        assert_that(target.read_text(), contains_string(_RENAMED_FUNCTION))
-        assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
-        assert_that(output, contains_string(_USE_NOT_RENAMEABLE_ENTRY))
 
 
 def _table_cell(cell: str) -> str:
@@ -672,7 +633,7 @@ class TestReportOutput:
 
 
 class TestExclude:
-    """main(): --exclude leaves shared declaration files and the imports of their names untouched, and reports them."""
+    """main(): --exclude leaves the given files untouched and lists them in the report."""
 
     @pytest.mark.parametrize(
         ("shared_path", "excluded", "report_lines"),
@@ -681,7 +642,7 @@ class TestExclude:
             pytest.param("pkg/shared.py", "pkg", "**EXCLUDED (1 path, 2 files)**\n  `pkg` (2 files)\n", id="directory"),
         ],
     )
-    def test_excluded_file_and_its_importer_are_left_untouched_and_the_report_lists_it(
+    def test_excluded_file_is_left_untouched_and_the_report_lists_it(
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
@@ -689,30 +650,22 @@ class TestExclude:
         excluded: str,
         report_lines: str,
     ) -> None:
-        """Neither file changes, the excluded path is listed and its files are not checked, and the name counts as ignored.
+        """The file does not change, and the excluded path is listed and its files are not checked.
 
         A directory excludes every Python file under it and is listed with their number.
         """
         shared_source = 'from typing import TypeVar\n\nT = TypeVar("T")\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
-        module = shared_path.removesuffix(".py").replace("/", ".")
-        user_source = f"from {module} import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
         shared = tmp_path / shared_path
         if shared.parent != tmp_path:
             shared.parent.mkdir()
             (shared.parent / "__init__.py").write_text("")
         shared.write_text(shared_source)
-        (tmp_path / "user.py").write_text(user_source)
 
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", excluded)
 
         assert_that(shared.read_text(), equal_to(shared_source))
-        assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
         assert_that(output, contains_string(report_lines))
         assert_that(capsys.readouterr().out, not_(contains_string("shared.py checked")))
-        assert_that(
-            _table_rows(output, "Kind"),
-            equal_to([["TypeVar", "1", "0", "0", "1"], ["ParamSpec", "0", "0", "0", "0"], ["TypeVarTuple", "0", "0", "0", "0"]]),
-        )
 
     def test_missing_path_is_a_usage_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """An --exclude path that is neither a file nor a directory exits with code 2, naming the path."""
@@ -724,22 +677,6 @@ class TestExclude:
         assert_that(excinfo.value.code, equal_to(2))
         assert_that(capsys.readouterr().err, contains_string("--exclude: path does not exist: missing"))
         assert_that((tmp_path / "mod.py").read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
-
-
-class TestIgnoreLocalize:
-    """main(): --ignore localize keeps every project import of a type parameter and reports the names left."""
-
-    def test_importer_is_left_untouched_and_the_report_counts_the_name_as_ignored(self, tmp_path: Path) -> None:
-        """The importer is unchanged, no file is listed as excluded, and the imported name counts as reported and ignored."""
-        (tmp_path / "shared.py").write_text('from typing import TypeVar\n\nT = TypeVar("T")\n')
-        user_source = "from shared import T\n\n\ndef identity(x: T) -> T:\n    return x\n"
-        (tmp_path / "user.py").write_text(user_source)
-
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--ignore", "localize")
-
-        assert_that((tmp_path / "user.py").read_text(), equal_to(user_source))
-        assert_that(output, not_(contains_string("EXCLUDED (")))
-        assert_that(_table_rows(output, "Kind")[0], equal_to(["TypeVar", "2", "0", "1", "1"]))
 
 
 class TestPerFileProgressFeedback:
@@ -778,7 +715,7 @@ class TestMainBatchErrorIsolation:
         output = capsys.readouterr().out
         assert_that(output, contains_string(f"File {good} checked."))
         assert_that(output, contains_string(f"File {broken} checked."))
-        assert_that(output, contains_string(f"File {broken} failed: ParserSyntaxError: "))
+        assert_that(output, contains_string(f"File {broken} failed: SyntaxError: "))
         assert_that(output, not_(contains_string(f"File {good} failed")))
         assert_that(good.read_text(), contains_string("def identity[T]"))
 
@@ -790,13 +727,16 @@ class TestMainBatchErrorIsolation:
         ],
     )
     def test_multiline_error_keeps_its_layout_in_a_code_block(self, tmp_path: Path, broken_source: str) -> None:
-        """In the report, the error's first line follows the file name, and its other lines form a text code block."""
+        """In the report, the error's first line follows the file name, and its other lines form a text code block.
+
+        Only pep695 runs, so libcst, whose errors span several lines, is the parser that fails.
+        """
         (tmp_path / "broken.py").write_text(broken_source)
         with pytest.raises(cst.ParserSyntaxError) as excinfo:
             cst.parse_module(broken_source)
         first, *rest = f"ParserSyntaxError: {excinfo.value}".splitlines()
 
-        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", "--select", "pep695")
 
         block = "\n".join(f"  {line}" if line else "" for line in ["```text", *rest, "```"])
         assert_that(output, contains_string(f"**ERRORS (1)**\n  `broken.py`: {first}\n\n{block}"))
@@ -868,74 +808,7 @@ def _function_using(name: str, imported: str) -> str:
 
 
 class TestMainProjectWideImportSafety:
-    """main(): a type parameter imported by another file of the project is localized there, then removed from its origin."""
-
-    @pytest.mark.parametrize(
-        ("sources", "modules"),
-        [
-            pytest.param(
-                {
-                    "pkg/__init__.py": "",
-                    "pkg/typing_mod.py": LEGACY_TYPEVAR_SOURCE,
-                    "pkg/client.py": "from pkg.typing_mod import T" + _function_using("use", "T"),
-                    "pkg/unused.py": "from pkg.typing_mod import T\n",
-                },
-                ["pkg.typing_mod", "pkg.client", "pkg.unused"],
-                id="two-importers",
-            ),
-            pytest.param(
-                {
-                    "a.py": 'from typing import TypeVar\n\nT = TypeVar("T")' + _function_using("fa", "T"),
-                    "b.py": "from a import T" + _function_using("fb", "T"),
-                    "c.py": "from b import T" + _function_using("fc", "T"),
-                },
-                ["a", "b", "c"],
-                id="chain-origin-sorted-first",
-            ),
-            pytest.param(
-                {
-                    "a.py": "from b import T" + _function_using("fa", "T"),
-                    "b.py": "from c import T" + _function_using("fb", "T"),
-                    "c.py": 'from typing import TypeVar\n\nT = TypeVar("T")' + _function_using("fc", "T"),
-                },
-                ["a", "b", "c"],
-                id="chain-origin-sorted-last",
-            ),
-            pytest.param(
-                {
-                    "a.py": 'from typing import TypeVar\n\nT = TypeVar("T")\n\nfrom b import U' + _function_using("fa", "U"),
-                    "b.py": 'from typing import TypeVar\n\nU = TypeVar("U")\n\nfrom a import T' + _function_using("fb", "T"),
-                },
-                ["a", "b"],
-                id="import-cycle",
-            ),
-        ],
-    )
-    def test_declaration_is_removed_once_every_importer_is_localized(
-        self, tmp_path: Path, sources: dict[str, str], modules: list[str]
-    ) -> None:
-        """One run leaves no legacy declaration in any file, converts every function, and every module still imports.
-
-        The report counts each file once and leaves nothing for manual review.
-        """
-        for relative, source in sources.items():
-            (tmp_path / relative).parent.mkdir(exist_ok=True)
-            (tmp_path / relative).write_text(source)
-        report = tmp_path / "report.md"
-
-        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
-
-        assert_that(exit_code, equal_to(0))
-        report_text = report.read_text()
-        assert_that(report_text, contains_string(f"Processed {len(sources)} files"))
-        assert_that(report_text, contains_string("NEEDS MANUAL REVIEW (0)"))
-        for relative in sources:
-            text = (tmp_path / relative).read_text()
-            assert_that(text, not_(contains_string("TypeVar(")))
-            assert_that(text, not_(matches_regexp(r"def \w+\(")))
-        with _importable(tmp_path):
-            for module in modules:
-                importlib.import_module(module)
+    """main(): a type parameter imported by another file of the project keeps its declaration and its imports."""
 
     @pytest.mark.parametrize(
         "import_line", [pytest.param("from pkg.base import T", id="absolute"), pytest.param("from .base import T", id="relative")]
@@ -1255,7 +1128,6 @@ class TestRuleSelection:
         [
             pytest.param(["--select", "pep696"], "unknown rule 'pep696'", id="unknown-rule"),
             pytest.param(["--ignore", "pep696"], "unknown rule 'pep696'", id="unknown-ignored-rule"),
-            pytest.param(["--select", "localize"], "localize requires pep695", id="localize-without-pep695"),
             pytest.param(["--select", "lazy-imports"], "lazy-imports requires --py 3.15 or higher", id="lazy-imports-below-3.15"),
         ],
     )

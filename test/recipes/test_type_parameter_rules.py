@@ -17,13 +17,11 @@ from hamcrest import assert_that, equal_to, matches_regexp, not_
 
 from renaissance.recipes.type_parameter_rules import (
     CONVERSION_RULES,
-    LOCALIZATION_RULES,
     PEP_696_MINIMUM,
     REMOVAL_RULES,
     UNSAFE_RULES,
     UnsafeReason,
     conversion_refusal,
-    is_safe_to_localize,
     is_safe_to_remove,
 )
 
@@ -75,64 +73,6 @@ class TestIsSafeToRemove:
         assert_that(is_safe_to_remove(tree, "T", imported_elsewhere), equal_to(expected_reason))
 
 
-class TestIsSafeToLocalize:
-    """is_safe_to_localize: None when safe, the specific UnsafeReason otherwise."""
-
-    @pytest.mark.parametrize(
-        "source",
-        [
-            pytest.param('from typing import TypeVar\nT = TypeVar("T")\n', id="unconditional-import"),
-            pytest.param(
-                "from typing import TYPE_CHECKING, TypeVar\n"
-                "if TYPE_CHECKING:\n"
-                "    from collections.abc import Sequence\n"
-                'T = TypeVar("T")\n',
-                id="conditional-import-of-another-name",
-            ),
-        ],
-    )
-    def test_returns_none_when_safe(self, source: str) -> None:
-        """A TypeVar whose constructor its origin imports unconditionally is safe to localize, whatever else is conditional."""
-        assert_that(is_safe_to_localize(_parse(source), "T"), equal_to(None))
-
-    @pytest.mark.parametrize(
-        ("source", "expected_reason"),
-        [
-            pytest.param(
-                """
-                import sys
-
-                if sys.version_info >= (3, 13):
-                    from typing import TypeVar
-                else:
-                    from typing_extensions import TypeVar
-
-                T = TypeVar("T", default=None)
-                """,
-                UnsafeReason.ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY,
-                id="if-version-check",
-            ),
-            pytest.param(
-                """
-                try:
-                    from typing import ParamSpec
-                except ImportError:
-                    from typing_extensions import ParamSpec
-
-                T = ParamSpec("T")
-                """,
-                UnsafeReason.ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY,
-                id="try-except-import",
-            ),
-        ],
-    )
-    def test_returns_the_specific_reason_when_unsafe(self, source: str, expected_reason: UnsafeReason) -> None:
-        """Each unsafe condition is distinguishable, not collapsed into one generic reason."""
-        tree = _parse(source)
-
-        assert_that(is_safe_to_localize(tree, "T"), equal_to(expected_reason))
-
-
 class TestConversionRefusal:
     """See module docstring."""
 
@@ -162,7 +102,7 @@ class TestRefusalRuleRegistry:
 
     def test_no_reason_is_registered_twice(self) -> None:
         """Verify each UnsafeReason is enforced by at most one rule, so a report never has two rules for one reason."""
-        registered = [rule.reason for rules in (CONVERSION_RULES, REMOVAL_RULES, LOCALIZATION_RULES) for rule in rules]
+        registered = [rule.reason for rules in (CONVERSION_RULES, REMOVAL_RULES) for rule in rules]
 
         assert_that(max(Counter(registered).values()), equal_to(1))
 

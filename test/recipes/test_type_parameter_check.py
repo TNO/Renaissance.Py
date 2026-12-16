@@ -71,16 +71,6 @@ class TestTypeParameterCheck:
         assert_that(output, contains_string("T = TypeVar('T')"))
         assert_that(output, contains_string("    def get(self, x: T) -> T:"))
 
-    def test_localizes_then_converts(self, tmp_path: Path) -> None:
-        """Verify an imported TypeVar is localized, then converted, and its local declaration removed."""
-        (tmp_path / "file_1.py").write_text('from typing import TypeVar\nT = TypeVar("T")\ndef a(x: T) -> T:\n    return x\n')
-
-        output = _run(tmp_path / "file_2.py", "from file_1 import T\ndef b(x: T) -> T:\n    return x\n")
-
-        assert_that(output, contains_string("def b[T](x: T) -> T:"))
-        assert_that(output, not_(contains_string("T = TypeVar")))
-        assert_that(output, not_(contains_string("from file_1 import T")))
-
     @pytest.mark.parametrize(
         ("source", "parses"),
         [
