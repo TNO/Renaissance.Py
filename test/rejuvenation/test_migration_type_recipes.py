@@ -331,21 +331,21 @@ class TestSelfType:
                 _SELF_METHOD.format(brackets="[S]", annotation=": S", returns="S"),
                 f"from typing import Self\n\n\n{_SELF_CONVERTED}",
                 "    1 method uses Self\n",
-                "Modernize 1 file (Python 3.12+).\n\n- methods that use Self: 1",
+                "Modernise 1 file (Python 3.12+).\n\n- methods that use Self: 1",
                 id="type-parameter",
             ),
             pytest.param(
                 f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}',
                 f"from typing import Self\n\n\n{_SELF_CONVERTED}",
                 "    `T`: unused declaration removed\n    1 method uses Self\n",
-                "Modernize 1 file (Python 3.12+).\n\n- unused declaration removed: T\n- methods that use Self: 1",
+                "Modernise 1 file (Python 3.12+).\n\n- unused declaration removed: T\n- methods that use Self: 1",
                 id="typevar-is-not-listed-as-converted",
             ),
             pytest.param(
                 f"{LEGACY_TYPEVAR_SOURCE}\n\n{_SELF_TYPEVAR_METHOD}",
                 f"from typing import Self\n\n\ndef identity[T](x: T) -> T:\n    return x\n\n\n{_SELF_CONVERTED}",
                 "    `T`: converted to PEP 695 in functions\n    1 method uses Self\n",
-                "Modernize 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T\n- methods that use Self: 1",
+                "Modernise 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T\n- methods that use Self: 1",
                 id="typevar-shared-with-a-function",
             ),
         ],
@@ -559,12 +559,12 @@ class TestCommitSummary:
             ),
             pytest.param(
                 {"a.py": "def identity[_T](x: _T) -> _T:\n    return x\n"},
-                "Modernize 1 file (Python 3.12+).\n\n- leading underscore removed: _T",
+                "Modernise 1 file (Python 3.12+).\n\n- leading underscore removed: _T",
                 id="renamed-only",
             ),
             pytest.param(
                 {"a.py": _DEAD_TYPEVAR_SOURCE},
-                "Modernize 1 file (Python 3.12+).\n\n- unused declaration removed: T_FreqStr",
+                "Modernise 1 file (Python 3.12+).\n\n- unused declaration removed: T_FreqStr",
                 id="removed-only",
             ),
         ],
@@ -977,7 +977,7 @@ class TestMainProjectWideImportSafety:
     @pytest.mark.xfail(
         strict=True,
         reason="`import *` is not checked when deciding whether a declaration is imported elsewhere in the project: "
-        "see 'imported by another project file' in docs/user/features/type-parameter-modernization.md",
+        "see 'imported by another project file' in docs/user/features/pep-695-type-parameters.md",
     )
     @pytest.mark.parametrize(
         ("package", "import_line"),
@@ -1123,19 +1123,19 @@ class TestLazyImports:
             pytest.param(
                 _TYPE_CHECKING_SOURCE,
                 "    2 imports made lazy\n",
-                "Modernize 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 2",
+                "Modernise 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 2",
                 id="only-lazy-imports",
             ),
             pytest.param(
                 "if TYPE_CHECKING:\n    import os\n    lazy import sys\nif False:\n    from a import b, c\n",
                 "    3 imports made lazy\n",
-                "Modernize 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 3",
+                "Modernise 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 3",
                 id="two-blocks",
             ),
             pytest.param(
                 f"if False:\n    import os\n\n{LEGACY_TYPEVAR_SOURCE}",
                 "    `T`: converted to PEP 695 in functions\n    1 import made lazy\n",
-                "Modernize 1 file (Python 3.15+).\n\n- converted to PEP 695 in functions: T\n- TYPE_CHECKING imports made lazy: 1",
+                "Modernise 1 file (Python 3.15+).\n\n- converted to PEP 695 in functions: T\n- TYPE_CHECKING imports made lazy: 1",
                 id="with-a-type-parameter",
             ),
         ],

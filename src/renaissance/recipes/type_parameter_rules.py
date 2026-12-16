@@ -23,7 +23,7 @@ from renaissance.recipes.type_parameter_declarations import (
 from renaissance.utils.import_resolution import imports_name_conditionally
 
 PEP_696_MINIMUM = (3, 13)
-DOCS_BASE_URL = "https://tno.github.io/Renaissance.Py/user/features/type-parameter-modernization/"
+DOCS_BASE_URL = "https://tno.github.io/Renaissance.Py/user/features/typing-modernisation/"
 
 
 class UnsafeReason(StrEnum):

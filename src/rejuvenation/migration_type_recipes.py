@@ -4,7 +4,7 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""CLI that modernizes type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 and Self, and typing-only imports to PEP 810.
+"""CLI that modernises type parameters (TypeVar, ParamSpec, TypeVarTuple) to PEP 695 and Self, and typing-only imports to PEP 810.
 
 Runs the rules chosen with --select and --ignore, all of them by default, on a file or directory: TypeParameterCheck,
 SelfType, PrivateTypeParameterCheck, TypeCheckingToLazy from Python 3.15 on, and ruff. Reports which files were
@@ -416,7 +416,7 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
 
     Names are grouped by action with the number of files they were fixed in, followed by the number of methods that use
     Self and of imports made lazy. The subject names PEP 695 when a function was converted and both numbers are zero,
-    and is "Modernize N files" otherwise. The manual review line is left out when no file needs review.
+    and is "Modernise N files" otherwise. The manual review line is left out when no file needs review.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -436,7 +436,7 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
     if converted and not self_methods and not lazy_imports:
         subject = f"Convert type parameters to PEP 695 syntax in {_files(len(modified))}"
     else:
-        subject = f"Modernize {_files(len(modified))}"
+        subject = f"Modernise {_files(len(modified))}"
     lines = [f"{subject} (Python {version}+).", "", *changes]
     review_line = _format_manual_review_line(reports)
     if review_line is not None:
