@@ -15,9 +15,8 @@ from libcst.codemod.visitors import GatherExportsVisitor
 lazy import libcst as cst
 
 from renaissance.recipes.outcome import Outcome
-from renaissance.recipes.type_parameter_declarations import (
-    declared_default,
-)
+from renaissance.recipes.type_parameter_declarations import declaration_argument_names, declared_default
+from renaissance.utils.cst_utils import runtime_module_names
 
 PEP_696_MINIMUM = (3, 13)
 DOCS_BASE_URL = "https://tno.github.io/Renaissance.Py/user/features/typing-modernisation/"
@@ -37,6 +36,7 @@ class UnsafeReason(StrEnum):
     NEW_NAME_NOT_FREE = "new_name_not_free"
     USE_NOT_RENAMEABLE = "use_not_renameable"
     READ_BY_DECORATOR_OR_DEFAULT = "read_by_decorator_or_default"
+    TYPE_NAME_NOT_IN_IMPORTER = "type_name_not_in_importer"
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,9 @@ UNSAFE_RULES: dict[UnsafeReason, UnsafeRule] = {
     ),
     UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT: UnsafeRule(
         "read by a decorator or parameter default of the function or class",
+    ),
+    UnsafeReason.TYPE_NAME_NOT_IN_IMPORTER: UnsafeRule(
+        "imported, and its bound, constraints or default use a name this file does not import or define at runtime",
     ),
 }
 
@@ -113,16 +116,38 @@ def _is_imported_elsewhere(_module: cst.Module, name: str, project_wide_imported
     return name in project_wide_imported_names
 
 
+def _uses_a_name_missing_from_importer(importer: cst.Module, declaration: cst.Assign) -> bool:
+    """Return True if the declaration's arguments use a name the importer does not bind at runtime."""
+    return not declaration_argument_names(declaration) <= runtime_module_names(importer)
+
+
 # Each stage reports the first rule that refuses, so the order is the order of precedence. Commenting out
 # a rule switches it off; the rules a pipeline step enforces by its own structure are not listed here
 # (USED_IN_GENERIC_CLASS, SHARES_FUNCTION_WITH_UNCONVERTIBLE).
 CONVERSION_RULES: tuple[RefusalRule[[cst.Assign, tuple[int, int]]], ...] = (
     RefusalRule(UnsafeReason.PEP696_VERSION_GATE, _needs_newer_python),
 )
+IMPORTED_CONVERSION_RULES: tuple[RefusalRule[[cst.Module, cst.Assign]], ...] = (
+    RefusalRule(UnsafeReason.TYPE_NAME_NOT_IN_IMPORTER, _uses_a_name_missing_from_importer),
+)
+_IMPORTED_ELSEWHERE = RefusalRule(UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, _is_imported_elsewhere)
 REMOVAL_RULES: tuple[RefusalRule[[cst.Module, str, frozenset[str]]], ...] = (
     RefusalRule(UnsafeReason.DECLARED_TYPEVAR_EXPORTED, _is_exported),
-    RefusalRule(UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, _is_imported_elsewhere),
+    _IMPORTED_ELSEWHERE,
 )
+
+
+def imported_conversion_refusal(
+    importer: cst.Module, name: str, declaration: cst.Assign, project_wide_imported_names: frozenset[str]
+) -> UnsafeReason | None:
+    """Return None if `importer` can turn its import of `name`, declared by `declaration`, into a PEP 695 type parameter.
+
+    Otherwise return why not. `project_wide_imported_names` holds the names other files of the target project import
+    from `importer`, which must keep those imports. conversion_refusal applies too.
+    """
+    return _first_refusal((_IMPORTED_ELSEWHERE,), importer, name, project_wide_imported_names) or _first_refusal(
+        IMPORTED_CONVERSION_RULES, importer, declaration
+    )
 
 
 def conversion_refusal(declaration: cst.Assign, min_python: tuple[int, int]) -> UnsafeReason | None:

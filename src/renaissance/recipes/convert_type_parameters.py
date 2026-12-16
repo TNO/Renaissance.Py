@@ -7,7 +7,7 @@
 """Recipe that adds PEP 695 type parameters to the functions that use a module-level TypeVar, ParamSpec or TypeVarTuple."""
 
 from typing import cast
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 lazy from pathlib import Path
 
 import libcst as cst
@@ -21,28 +21,42 @@ from renaissance.recipes.type_parameter_declarations import (
     type_param_text,
     type_params_bracket,
 )
-from renaissance.recipes.type_parameter_rules import UnsafeReason, conversion_refusal, mark_unsafe, outcomes_of
+from renaissance.recipes.type_parameter_rules import (
+    UnsafeReason,
+    conversion_refusal,
+    imported_conversion_refusal,
+    mark_unsafe,
+    outcomes_of,
+)
 from renaissance.recipes.type_parameter_uses import generic_classes, owning_function, signature_function, uses_of
+from renaissance.utils.cst_utils import module_statements
 
 MIN_SUPPORTED_PYTHON = (3, 12)
 
 # The status, reason and kind of each name, as the steps of run() record them.
 type _Statuses = tuple[dict[str, str], dict[str, UnsafeReason], dict[str, str]]
+# A name with its declaration, the statement binding it in this module, and the module declaring it.
+type _Declaration = tuple[str, cst.Assign, cst.Assign | cst.ImportFrom, cst.Module]
 
 
 class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
     """Add PEP 695 type parameters to the functions whose signatures use a module-level TypeVar, ParamSpec or TypeVarTuple.
 
-    The declaration stays. Methods of a class generic over the name are left unchanged, and so is a function that also
-    uses a declaration conversion_refusal rejects, so no function mixes legacy and PEP 695 type parameters. Bounds,
-    constraints and `default=` are carried over, defaulted ones last.
+    The name may be declared in this module or imported from another one with a top-level `from X import NAME`. The
+    declaration and the import stay. Methods of a class generic over the name are left unchanged, and so is a function
+    that also uses a declaration the refusal rules reject, so no function mixes legacy and PEP 695 type parameters.
+    Bounds, constraints and `default=` are carried over, defaulted ones last.
 
     Attributes:
         min_python: Minimum Python version the target codebase supports (default 3.12, where PEP 695 syntax exists).
+        imported_declarations: The declarations of the names this module imports, each with the module declaring it.
+        project_wide_imported_names: The names other files of the target project import from this module.
 
     """
 
     min_python: tuple[int, int] = MIN_SUPPORTED_PYTHON
+    imported_declarations: Mapping[str, tuple[cst.Module, cst.Assign]] = {}
+    project_wide_imported_names: frozenset[str] = frozenset()
 
     def __init__(self, file: Path, tree: PythonCstNode | None = None) -> None:
         """Prepare the recipe for file, parsed with the CST backend unless tree is that parse already."""
@@ -93,9 +107,9 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
         convertible: dict[str, tuple[tuple[str, bool], list[PythonCstNode]]] = {}
         generic_classes_by_name: dict[str, list[PythonCstNode]] = {}
         blocked: set[int] = set()
-        for name, decl_stmt in find_type_param_declarations(module).items():
+        for name, decl_stmt, binding, declaring_module in self._declarations(module):
             kinds[name] = type_param_constructor_name(decl_stmt)
-            uses = uses_of(root, name, decl_stmt)
+            uses = uses_of(root, name, binding)
             signature_users = {id(function) for use in uses if (function := signature_function(use)) is not None}
             owners = (owning_function(use, signature_users) for use in uses)
             functions = list(dict.fromkeys(function for function in owners if function is not None))
@@ -115,14 +129,33 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
                     mark_unsafe(results, reasons, name, UnsafeReason.USED_IN_GENERIC_CLASS)
                 continue
             reason = conversion_refusal(decl_stmt, self.min_python)
+            if reason is None and binding is not decl_stmt:
+                reason = imported_conversion_refusal(module, name, decl_stmt, self.project_wide_imported_names)
             if reason is not None:
                 mark_unsafe(results, reasons, name, reason)
                 blocked.update(id(function) for function in candidates)
                 continue
 
-            convertible[name] = ((type_param_text(decl_stmt, module), declared_default(decl_stmt) is not None), candidates)
+            convertible[name] = ((type_param_text(decl_stmt, declaring_module), declared_default(decl_stmt) is not None), candidates)
             generic_classes_by_name[name] = classes
         return convertible, generic_classes_by_name, blocked
+
+    def _declarations(self, module: cst.Module) -> Iterator[_Declaration]:
+        """Yield the module's own declarations, then those of imported_declarations it imports without `as`.
+
+        An own declaration hides an imported one of the same name.
+        """
+        own = find_type_param_declarations(module)
+        for name, decl_stmt in own.items():
+            yield name, decl_stmt, decl_stmt, module
+        for statement in module_statements(module):
+            if not isinstance(statement, cst.ImportFrom) or isinstance(statement.names, cst.ImportStar):
+                continue
+            for alias in statement.names:
+                name = alias.evaluated_name
+                if alias.asname is None and name in self.imported_declarations and name not in own:
+                    declaring_module, decl_stmt = self.imported_declarations[name]
+                    yield name, decl_stmt, statement, declaring_module
 
     @staticmethod
     def _report_generic_class_leftovers(statuses: _Statuses, generic_classes_by_name: dict[str, list[PythonCstNode]]) -> None:

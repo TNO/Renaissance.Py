@@ -13,14 +13,19 @@ import libcst as cst
 lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
 
 
-def uses_of(root: PythonCstNode, name: str, decl_stmt: cst.Assign) -> list[PythonCstNode]:
-    """Return the nodes that use the module-level `name` that decl_stmt declares, resolved with libcst's scope analysis.
+def uses_of(root: PythonCstNode, name: str, binding: cst.Assign | cst.ImportFrom) -> list[PythonCstNode]:
+    """Return the nodes that use the module-level `name` that binding declares or imports, resolved with libcst's scopes.
 
     A use inside a string annotation or `cast("T", x)` counts; a `T` that a PEP 695 type parameter of an
     enclosing function or class (`def f[T]`, `class C[T]`) declares does not.
     """
-    target = next(target.target for target in decl_stmt.targets if isinstance(target.target, cst.Name) and target.target.value == name)
-    return [reference.node for reference in root.translation_unit.wrappers[target].referenced_by]
+    # libcst binds every name of an import to the statement itself, and a declared name to its assignment target.
+    definition: cst.CSTNode = binding
+    if isinstance(binding, cst.Assign):
+        targets = (target.target for target in binding.targets)
+        definition = next(target for target in targets if isinstance(target, cst.Name) and target.value == name)
+    references = root.translation_unit.wrappers[definition].referenced_by
+    return [reference.node for reference in references if reference.properties["name"] == name]
 
 
 def signature_function(use: PythonCstNode) -> PythonCstNode | None:

@@ -32,6 +32,7 @@ from renaissance.recipes.private_type_parameter_check import PrivateTypeParamete
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
+from renaissance.recipes.type_parameter_declarations import imported_type_param_declarations
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
@@ -240,12 +241,14 @@ def process_file(
     min_python: tuple[int, int],
     project_wide_imported_names: frozenset[str],
     selection: Selection = _DEFAULT_SELECTION,
+    project_root: Path | None = None,
 ) -> FileReport:
     """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
     pep695 runs ConvertTypeParameters as the converted phase, orphans RemoveOrphanedTypeParameters as the orphaned
     phase, and private-names PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType before converted,
-    so a method gets Self and not a type parameter.
+    so a method gets Self and not a type parameter. With project_root, converted also handles the type parameters the file
+    imports from the other files of the project that selection does not exclude.
     The FileReport holds only the phases that ran. Any exception is caught, logged at debug level and stored on
     FileReport.error, so one bad file never aborts a batch run.
     """
@@ -257,6 +260,9 @@ def process_file(
         if Rule.PEP695 in selection.rules:
             convert = ConvertTypeParameters(path)
             convert.min_python = min_python
+            convert.project_wide_imported_names = project_wide_imported_names
+            if project_root is not None:
+                convert.imported_declarations = imported_type_param_declarations(path, project_root, selection.excluded_files)
             phases["converted"] = _run(convert)
             tree = convert.root
         if Rule.ORPHANS in selection.rules:
@@ -279,16 +285,56 @@ def process_file(
 
 
 def _process_files(
-    files: Sequence[Path], graph: ProjectImportGraph, *, min_python: tuple[int, int], selection: Selection
+    files: Sequence[Path], graph: ProjectImportGraph, project_root: Path, *, min_python: tuple[int, int], selection: Selection
 ) -> list[FileReport]:
     """Process files in order with selection, each with the names graph says the project imports from it."""
     reports: list[FileReport] = []
     for path in files:
+        imported_names = graph.imported_names(path)
         reports.append(
-            process_file(path, min_python=min_python, project_wide_imported_names=graph.imported_names(path), selection=selection)
+            process_file(
+                path, min_python=min_python, project_wide_imported_names=imported_names, selection=selection, project_root=project_root
+            )
         )
         cprint(f"File {path} checked.")
     return reports
+
+
+def _remove_newly_orphaned(
+    reports: Sequence[FileReport], graph: ProjectImportGraph, files: Sequence[Path], project_root: Path
+) -> tuple[list[FileReport], list[Path]]:
+    """Run RemoveOrphanedTypeParameters again on each file of reports that files now import fewer names from than in graph.
+
+    Returns the reports, with a new orphaned phase for those files, and the files it modified. An exception is caught,
+    logged at debug level and stored on the file's report.
+    """
+    current = ProjectImportGraph(files, project_root)
+    updated: list[FileReport] = []
+    modified: list[Path] = []
+    for report in reports:
+        names = current.imported_names(report.path)
+        if report.result is None or "orphaned" not in report.result or not names < graph.imported_names(report.path):
+            updated.append(report)
+            continue
+        try:
+            remove = RemoveOrphanedTypeParameters(report.path)
+            remove.project_wide_imported_names = names
+            changes = _run(remove)
+        except Exception as exc:
+            _LOGGER.debug("%s failed", report.path, exc_info=True)
+            updated.append(replace(report, error=f"{type(exc).__name__}: {exc}"))
+            continue
+        if "fixed" in changes.statuses.values():
+            modified.append(report.path)
+        updated.append(
+            replace(
+                report,
+                result={**report.result, "orphaned": changes.statuses},
+                reasons={**(report.reasons or {}), "orphaned": changes.reasons},
+                kinds={**(report.kinds or {}), **changes.kinds},
+            )
+        )
+    return updated, modified
 
 
 def _make_imports_lazy(report: FileReport, min_python: tuple[int, int]) -> FileReport:
@@ -703,17 +749,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     selection = _selection(parser, args, project_root, rules)
 
     processed = [path for path in files if path not in selection.excluded_files]
-    reports = _process_files(processed, graph, min_python=args.py, selection=selection)
+    reports = _process_files(processed, graph, project_root, min_python=args.py, selection=selection)
     if Rule.LAZY_IMPORTS in rules:
         # Only once every type parameter phase is done, so those phases see the imports as the project wrote them.
         reports = [_make_imports_lazy(report, args.py) for report in reports]
-    for report in reports:
-        if report.error is not None:
-            cprint(f"File {report.path} failed: {report.error}", "red")
 
     modified_paths = [report.path for report in reports if has_fixed(report)]
     if Rule.RUFF_IMPORTS in rules:
         run_ruff_import_cleanup(modified_paths)
+        if Rule.ORPHANS in rules:
+            # Removing an import of a type parameter that a converted file no longer uses can leave its declaration unused.
+            # TODO(FrancescoPezzella): ruff keeps such an import when its target version is 3.14 or later, so the
+            #  declaration stays: `from shapes import T` above `def first[T: int](x: T) -> T`.
+            #  https://github.com/astral-sh/ruff/issues/30449
+            reports, orphaned_paths = _remove_newly_orphaned(reports, graph, files, project_root)
+            run_ruff_import_cleanup(orphaned_paths)
+            modified_paths = list(dict.fromkeys([*modified_paths, *orphaned_paths]))
+    for report in reports:
+        if report.error is not None:
+            cprint(f"File {report.path} failed: {report.error}", "red")
     if Rule.RUFF_FORMAT in rules:
         run_ruff_format(modified_paths)
 

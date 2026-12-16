@@ -4,14 +4,17 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Read and rewrite the declaration of a TypeVar/ParamSpec/TypeVarTuple: `NAME = TypeVar(...)`."""
+"""Find, read and rewrite the declaration of a TypeVar/ParamSpec/TypeVarTuple: `NAME = TypeVar(...)`."""
 
+import builtins
 from typing import cast
-lazy from collections.abc import Iterable
+lazy from collections.abc import Collection, Iterable
+lazy from pathlib import Path
 
 import libcst as cst
 
-from renaissance.utils.cst_utils import module_statements
+from renaissance.utils.cst_utils import module_statements, names_read_by
+from renaissance.utils.import_resolution import AnyImportFrom, import_from_module, resolve_project_module
 
 _CONSTRUCTORS = frozenset({"TypeVar", "ParamSpec", "TypeVarTuple"})
 
@@ -30,6 +33,44 @@ def find_type_param_declarations(module: cst.Module) -> dict[str, cst.Assign]:
                 if isinstance(target.target, cst.Name):
                     declarations[target.target.value] = statement
     return declarations
+
+
+def imported_type_param_declarations(
+    file: Path, project_root: Path, excluded: Collection[Path]
+) -> dict[str, tuple[cst.Module, cst.Assign]]:
+    """Return the declarations `file` imports from other files of the project, each with the module declaring it.
+
+    Only a top-level `from X import NAME` without `as` counts, where X resolves under project_root to a file that is
+    not in excluded and declares NAME at module level. An origin that can't be read or parsed declares nothing.
+    """
+    declarations: dict[str, tuple[cst.Module, cst.Assign]] = {}
+    origins: dict[Path, tuple[cst.Module, dict[str, cst.Assign]]] = {}
+    for statement in module_statements(cst.parse_module(file.read_bytes())):
+        if not isinstance(statement, AnyImportFrom) or isinstance(statement.names, cst.ImportStar):
+            continue
+        origin = resolve_project_module(file, project_root, import_from_module(statement), len(statement.relative))
+        if origin is None or origin in excluded:
+            continue
+        if origin not in origins:
+            origins[origin] = _declarations_of(origin)
+        module, origin_declarations = origins[origin]
+        for alias in statement.names:
+            name = alias.evaluated_name
+            if alias.asname is None and name in origin_declarations:
+                declarations[name] = (module, origin_declarations[name])
+    return declarations
+
+
+def _declarations_of(file: Path) -> tuple[cst.Module, dict[str, cst.Assign]]:
+    """Return file's module and its declarations; an empty module and none if file can't be read or parsed."""
+    try:
+        module = cst.parse_module(file.read_bytes())
+    # TODO(FrancescoPezzella): libcst raises CSTLogicError on an implicit concatenation of t-strings, like `t"a" t"b"`,
+    #  which is valid code.
+    #  https://github.com/Instagram/LibCST/issues/1485
+    except OSError, cst.ParserSyntaxError, cst.CSTLogicError:
+        return cst.Module(body=[]), {}
+    return module, find_type_param_declarations(module)
 
 
 def _call(decl_stmt: cst.Assign) -> cst.Call:
@@ -55,6 +96,26 @@ def type_param_constructor_name(decl_stmt: cst.Assign) -> str:
 def declared_default(decl_stmt: cst.Assign) -> cst.BaseExpression | None:
     """Return the value a legacy declaration passes as `default=` (PEP 696), or None if it passes none."""
     return _keyword_value(_call(decl_stmt), "default")
+
+
+def declaration_argument_names(decl_stmt: cst.Assign) -> set[str]:
+    """Return the non-builtin names a declaration's arguments use, e.g. {"Shape"} for `TypeVar("T", bound=Shape)`.
+
+    The first positional argument (the type parameter's own name) is skipped; a string argument is read as a
+    forward reference (`bound="Shape"`). A string that isn't a valid expression contributes no names.
+    """
+    call = _call(decl_stmt)
+    keyword_arguments = [argument for argument in call.args if argument.keyword is not None or argument.star == "**"]
+    names: set[str] = set()
+    for argument in [*_positional_arguments(call)[1:], *keyword_arguments]:
+        expression = argument.value
+        if isinstance(expression, cst.SimpleString | cst.ConcatenatedString) and isinstance(text := expression.evaluated_value, str):
+            try:
+                expression = cst.parse_expression(text)
+            except cst.ParserSyntaxError:
+                continue
+        names |= names_read_by(expression)
+    return names - set(dir(builtins))
 
 
 def type_param_text(decl_stmt: cst.Assign, module: cst.Module) -> str:
