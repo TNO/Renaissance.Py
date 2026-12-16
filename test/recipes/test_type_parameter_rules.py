@@ -17,6 +17,7 @@ from hamcrest import assert_that, equal_to, matches_regexp, not_
 
 from renaissance.recipes.type_parameter_rules import (
     CONVERSION_RULES,
+    IMPORTED_CONVERSION_RULES,
     PEP_696_MINIMUM,
     REMOVAL_RULES,
     UNSAFE_RULES,
@@ -102,7 +103,7 @@ class TestRefusalRuleRegistry:
 
     def test_no_reason_is_registered_twice(self) -> None:
         """Verify each UnsafeReason is enforced by at most one rule, so a report never has two rules for one reason."""
-        registered = [rule.reason for rules in (CONVERSION_RULES, REMOVAL_RULES) for rule in rules]
+        registered = [rule.reason for rules in (CONVERSION_RULES, IMPORTED_CONVERSION_RULES, REMOVAL_RULES) for rule in rules]
 
         assert_that(max(Counter(registered).values()), equal_to(1))
 

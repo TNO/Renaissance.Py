@@ -11,11 +11,13 @@ import textwrap
 from typing import cast
 lazy from collections.abc import Callable
 
+import libcst as cst
 import pytest
 from hamcrest import assert_that, contains_string, equal_to, has_entry, not_
 
 from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
 from renaissance.recipes.outcome import Outcome
+from renaissance.recipes.type_parameter_declarations import find_type_param_declarations
 from renaissance.recipes.type_parameter_rules import PEP_696_MINIMUM, UnsafeReason
 from test.recipes.outcomes_by_name import reasons, statuses
 
@@ -775,3 +777,49 @@ class TestConvertTypeParametersArguments:
         output = subject.apply_to_string()
         ast.parse(output)
         assert_that(output, contains_string(expected_signature))
+
+
+def _imported_declarations(origin_source: str) -> dict[str, tuple[cst.Module, cst.Assign]]:
+    """Return the type parameter declarations of origin_source, each with its module, as the CLI passes them."""
+    module = cst.parse_module(origin_source)
+    return {name: (module, declaration) for name, declaration in find_type_param_declarations(module).items()}
+
+
+_SHAPES_SOURCE = 'from typing import TypeVar\n\nfrom geometry import Shape\n\nT = TypeVar("T", bound=int)\nU = TypeVar("U", bound=Shape)\n'
+
+
+class TestConvertImportedTypeParameters:
+    """ConvertTypeParameters with declarations imported from another project file."""
+
+    def test_converts_a_function_from_the_imported_declaration(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
+        """Verify a function using an imported type parameter gets its own, with the bound of the origin's declaration."""
+        subject = create_convert("from shapes import T\n\ndef f(x: T) -> T:\n    return x\n")
+        subject.imported_declarations = _imported_declarations(_SHAPES_SOURCE)
+
+        subject.run()
+
+        assert_that(statuses(subject.outcomes), equal_to({"T": "fixed"}))
+        assert_that(subject.apply_to_string(), contains_string("def f[T: int](x: T) -> T:"))
+
+    def test_decides_each_name_of_one_import_apart(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
+        """Verify `from shapes import T, U` converts the uses of T while U, whose bound Shape is missing, is refused."""
+        subject = create_convert("from shapes import T, U\n\ndef f(x: T) -> T:\n    return x\ndef g(x: U) -> U:\n    return x\n")
+        subject.imported_declarations = _imported_declarations(_SHAPES_SOURCE)
+
+        subject.run()
+
+        assert_that(statuses(subject.outcomes), equal_to({"T": "fixed", "U": "unsafe"}))
+        assert_that(reasons(subject.outcomes), equal_to({"U": UnsafeReason.TYPE_NAME_NOT_IN_IMPORTER}))
+        output = subject.apply_to_string()
+        assert_that(output, contains_string("def f[T: int](x: T) -> T:"))
+        assert_that(output, contains_string("def g(x: U) -> U:"))
+
+    def test_refuses_a_name_another_file_imports_from_this_one(self, create_convert: Callable[[str], ConvertTypeParameters]) -> None:
+        """Verify an imported type parameter that another file imports again from this one is left as it is."""
+        subject = create_convert("from shapes import T\n\ndef f(x: T) -> T:\n    return x\n")
+        subject.imported_declarations = _imported_declarations(_SHAPES_SOURCE)
+        subject.project_wide_imported_names = frozenset({"T"})
+
+        subject.run()
+
+        assert_that(reasons(subject.outcomes), equal_to({"T": UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT}))

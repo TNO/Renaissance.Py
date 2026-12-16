@@ -901,6 +901,132 @@ class TestMainProjectWideImportSafety:
         assert_that((pkg / "client.py").read_text(), equal_to(client_source))
 
 
+_SHAPES_SOURCE = 'from typing import TypeVar\n\nT = TypeVar("T", bound=int)\n'
+_MAIN_SOURCE = "from shapes import T" + _function_using("first", "T")
+
+
+def _write_shape_bound_project(directory: Path) -> None:
+    """Write geometry.py with a class Shape, and shapes.py with `T = TypeVar("T", bound=Shape)`."""
+    (directory / "geometry.py").write_text("class Shape: ...\n")
+    (directory / "shapes.py").write_text('from typing import TypeVar\n\nfrom geometry import Shape\n\nT = TypeVar("T", bound=Shape)\n')
+
+
+class TestImportedTypeParameter:
+    """main(): a function using a type parameter imported from another project file gets its own, from the origin's declaration."""
+
+    def test_importer_is_converted_and_the_unused_declaration_removed(self, tmp_path: Path) -> None:
+        """The importer gets `[T: int]` without the import, the origin loses `T` and its TypeVar import, and both modules import.
+
+        The project's own ruff configuration targets Python 3.12, as the run does.
+        """
+        (tmp_path / "ruff.toml").write_text('target-version = "py312"\n')
+        (tmp_path / "shapes.py").write_text(_SHAPES_SOURCE)
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12")
+
+        main_text = (tmp_path / "main.py").read_text()
+        assert_that(main_text, contains_string("def first[T: int](x: T) -> T:"))
+        assert_that(main_text, not_(contains_string("from shapes import T")))
+        assert_that((tmp_path / "shapes.py").read_text(), not_(contains_string("TypeVar")))
+        assert_that(report, not_(contains_string(UNSAFE_RULES[UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT].message)))
+        with _importable(tmp_path):
+            importlib.import_module("main")
+            importlib.import_module("shapes")
+
+    @pytest.mark.parametrize(
+        ("other_files", "shapes_suffix"),
+        [
+            pytest.param({}, '\n__all__ = ["T"]\n', id="exported"),
+            pytest.param(
+                {"box.py": "from typing import Generic\n\nfrom shapes import T\n\n\nclass Box(Generic[T]): ...\n"},
+                "",
+                id="still-imported-by-a-generic-class",
+            ),
+        ],
+    )
+    def test_importer_is_converted_and_the_declaration_still_used_stays(
+        self, tmp_path: Path, other_files: dict[str, str], shapes_suffix: str
+    ) -> None:
+        """The importer is converted, while the origin keeps `T` for `__all__` or for another importer."""
+        (tmp_path / "shapes.py").write_text(_SHAPES_SOURCE + shapes_suffix)
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+        for name, source in other_files.items():
+            (tmp_path / name).write_text(source)
+
+        migration.main([str(tmp_path), "--py", "3.12"])
+
+        assert_that((tmp_path / "main.py").read_text(), contains_string("def first[T: int](x: T) -> T:"))
+        assert_that((tmp_path / "shapes.py").read_text(), contains_string('T = TypeVar("T", bound=int)'))
+        for name, source in other_files.items():
+            assert_that((tmp_path / name).read_text(), equal_to(source))
+
+    def test_importer_of_an_excluded_file_is_left_untouched(self, tmp_path: Path) -> None:
+        """A type parameter from an --exclude file is not converted in the files importing it."""
+        (tmp_path / "shapes.py").write_text(_SHAPES_SOURCE)
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+
+        migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", "shapes.py"])
+
+        assert_that((tmp_path / "main.py").read_text(), equal_to(_MAIN_SOURCE))
+
+    @pytest.mark.parametrize(
+        "main_imports",
+        [
+            pytest.param("", id="not-imported"),
+            pytest.param(
+                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from geometry import Shape\n", id="type-checking-only"
+            ),
+        ],
+    )
+    def test_importer_without_the_bound_at_runtime_is_left_untouched(self, tmp_path: Path, main_imports: str) -> None:
+        """Without `Shape` bound when main.py runs, `[T: Shape]` could not be evaluated, so the file stays and is reported."""
+        _write_shape_bound_project(tmp_path)
+        main_source = main_imports + _MAIN_SOURCE
+        (tmp_path / "main.py").write_text(main_source)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that((tmp_path / "main.py").read_text(), equal_to(main_source))
+        assert_that(report, contains_string(UNSAFE_RULES[UnsafeReason.TYPE_NAME_NOT_IN_IMPORTER].message))
+
+    def test_importer_with_the_bound_at_runtime_is_converted(self, tmp_path: Path) -> None:
+        """With `Shape` imported by main.py, the function gets `[T: Shape]`, whose bound is the class `Shape` at runtime."""
+        _write_shape_bound_project(tmp_path)
+        (tmp_path / "main.py").write_text("from geometry import Shape\n" + _MAIN_SOURCE)
+
+        migration.main([str(tmp_path), "--py", "3.12"])
+
+        assert_that((tmp_path / "main.py").read_text(), contains_string("def first[T: Shape](x: T) -> T:"))
+        with _importable(tmp_path):
+            main_module = importlib.import_module("main")
+            geometry = importlib.import_module("geometry")
+            assert_that(main_module.first.__type_params__[0].__bound__, same_instance(geometry.Shape))
+
+    def test_importer_that_another_file_imports_the_name_from_is_left_untouched(self, tmp_path: Path) -> None:
+        """When third.py imports `T` from main.py, main.py keeps its import of `T` and stays as it is."""
+        (tmp_path / "shapes.py").write_text(_SHAPES_SOURCE)
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+        (tmp_path / "third.py").write_text("from main import T\n")
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12")
+
+        assert_that((tmp_path / "main.py").read_text(), equal_to(_MAIN_SOURCE))
+        assert_that(report, contains_string(UNSAFE_RULES[UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT].message))
+        with _importable(tmp_path):
+            importlib.import_module("third")
+
+    def test_imported_default_follows_the_version_gate(self, tmp_path: Path) -> None:
+        """An imported declaration with `default=` is refused in the importer below Python 3.13, as a local one is."""
+        (tmp_path / "shapes.py").write_text('from typing_extensions import TypeVar\n\nT = TypeVar("T", default=int)\n')
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that((tmp_path / "main.py").read_text(), equal_to(_MAIN_SOURCE))
+        assert_that(report, contains_string(UNSAFE_RULES[UnsafeReason.PEP696_VERSION_GATE].message))
+
+
 class TestPyVersionFlag:
     """main(): the required --py flag alone sets the target's minimum Python version."""
 
