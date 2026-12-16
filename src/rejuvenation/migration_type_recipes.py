@@ -26,8 +26,8 @@ lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
-from rejuvenation.recipe_changes import rename_private_type_parameters
 from renaissance.project.project_scanner import PythonScanner
+from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.step_runner import Step, run_steps
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
@@ -35,6 +35,7 @@ from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeP
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
+lazy from renaissance.recipes.outcome import Outcome
 
 _LOGGER = logging.getLogger(__name__)
 _MAJOR_MINOR_PART_COUNT = 2
@@ -219,6 +220,39 @@ def _convert_methods_to_self(path: Path) -> int:
     return sum(outcome.changed for outcome in recipe.outcomes)
 
 
+@dataclass(frozen=True)
+class NameChanges:
+    """The outcomes of a recipe, by name.
+
+    Attributes:
+        statuses: Maps each name to "fixed" if an outcome changed it, and to "unsafe" otherwise.
+        reasons: The reason of an outcome that left the name unchanged; a fixed name has one too if it was also kept.
+        kinds: Maps each name to its kind, such as "TypeVar".
+
+    """
+
+    statuses: dict[str, str]
+    reasons: dict[str, UnsafeReason]
+    kinds: dict[str, str]
+
+
+def _by_name(outcomes: Sequence[Outcome]) -> NameChanges:
+    """Return the outcomes by name."""
+    changed = {outcome.subject for outcome in outcomes if outcome.changed}
+    return NameChanges(
+        statuses={outcome.subject: "fixed" if outcome.subject in changed else "unsafe" for outcome in outcomes},
+        reasons={outcome.subject: outcome.reason for outcome in outcomes if isinstance(outcome.reason, UnsafeReason)},
+        kinds={outcome.subject: outcome.kind for outcome in outcomes if outcome.kind is not None},
+    )
+
+
+def _rename_private_type_parameters(path: Path) -> NameChanges:
+    """Run PrivateTypeParameterCheck on a file, and return its outcomes by name."""
+    recipe = PrivateTypeParameterCheck(path)
+    recipe.run()
+    return _by_name(recipe.outcomes)
+
+
 def process_file(
     path: Path,
     *,
@@ -264,7 +298,7 @@ def process_file(
             reasons["orphaned"] = recipe.orphaned_unsafe_reasons
         kinds |= recipe.type_param_kinds
         if Rule.PRIVATE_NAMES in selection.rules:
-            renamed = rename_private_type_parameters(path)
+            renamed = _rename_private_type_parameters(path)
             result["renamed"] = renamed.statuses
             reasons["renamed"] = renamed.reasons
             kinds |= renamed.kinds
