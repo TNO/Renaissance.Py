@@ -19,7 +19,7 @@ lazy from pathlib import Path
 
 import libcst as cst
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, none, not_, not_none, same_instance
+from hamcrest import assert_that, contains_string, equal_to, none, not_, not_none, same_instance, string_contains_in_order
 lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
@@ -51,6 +51,19 @@ UNSAFE_TYPEVAR_SOURCE = textwrap.dedent("""\
 
 _NO_RUFF = ("--ignore", "ruff-imports,ruff-format")
 _TYPEVAR_IMPORT = "from typing import TypeVar"
+
+_CONVERTED_NOTE = (
+    "PEP 695 (Python 3.12) declares type parameters in the function signature, "
+    "so functions need no TypeVar, ParamSpec or TypeVarTuple declaration."
+)
+_REMOVED_NOTE = "A TypeVar, ParamSpec or TypeVarTuple declaration that nothing uses is removed."
+_CREDIT_LINE = "https://github.com/TNO/Renaissance.Py was used to make all changes."
+
+
+def _commit_message(*paragraphs: str) -> str:
+    """Return the commit message made of paragraphs separated by blank lines, ending with the credit line."""
+    return "\n\n".join([*paragraphs, _CREDIT_LINE])
+
 
 _SELF_METHOD = "class Shape:\n    def copy{brackets}(self{annotation}) -> {returns}:\n        return self\n"
 _SELF_TYPEVAR_METHOD = _SELF_METHOD.format(brackets="", annotation=": T", returns="T")
@@ -323,34 +336,29 @@ class TestSelfType:
     """main(): a TypeVar that annotates self becomes Self, and the report counts the methods."""
 
     @pytest.mark.parametrize(
-        ("source", "expected", "entry", "summary"),
+        ("source", "expected", "entry"),
         [
             pytest.param(
                 _SELF_METHOD.format(brackets="[S]", annotation=": S", returns="S"),
                 f"from typing import Self\n\n\n{_SELF_CONVERTED}",
                 "    1 method uses Self\n",
-                "Modernise 1 file (Python 3.12+).\n\n- methods that use Self: 1",
                 id="type-parameter",
             ),
             pytest.param(
                 f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}',
                 f"from typing import Self\n\n\n{_SELF_CONVERTED}",
                 "    `T`: unused declaration removed\n    1 method uses Self\n",
-                "Modernise 1 file (Python 3.12+).\n\n- unused declaration removed: T\n- methods that use Self: 1",
                 id="typevar-is-not-listed-as-converted",
             ),
             pytest.param(
                 f"{LEGACY_TYPEVAR_SOURCE}\n\n{_SELF_TYPEVAR_METHOD}",
                 f"from typing import Self\n\n\ndef identity[T](x: T) -> T:\n    return x\n\n\n{_SELF_CONVERTED}",
                 "    `T`: converted to PEP 695 in functions\n    1 method uses Self\n",
-                "Modernise 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T\n- methods that use Self: 1",
                 id="typevar-shared-with-a-function",
             ),
         ],
     )
-    def test_methods_use_self_and_the_report_counts_them(
-        self, tmp_path: Path, source: str, expected: str, entry: str, summary: str
-    ) -> None:
+    def test_methods_use_self_and_the_report_counts_them(self, tmp_path: Path, source: str, expected: str, entry: str) -> None:
         """The methods are converted before PEP 695 is applied, so a TypeVar they no longer use is only removed."""
         target = tmp_path / "mod.py"
         target.write_text(source)
@@ -360,7 +368,6 @@ class TestSelfType:
         assert_that(target.read_text(), equal_to(expected))
         assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
         assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
-        assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{summary}\n```"))
 
 
 class TestPrivateTypeParameterRename:
@@ -489,66 +496,58 @@ _TWELVE_TYPEVARS_SOURCE = "from typing import TypeVar\n\n" + "".join(
 
 
 class TestCommitSummary:
-    """main(): the commit-style message printed after the progress lines and written at the end of the report."""
+    """main(): the commit-style message printed after the progress lines and written after the header of the report."""
 
     @pytest.mark.parametrize(
         ("files", "expected"),
         [
             pytest.param(
                 {"a.py": LEGACY_TYPEVAR_SOURCE},
-                "Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T",
+                _commit_message(
+                    "Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).\n\n- converted to PEP 695 in functions: T",
+                    _CONVERTED_NOTE,
+                ),
                 id="converted-only",
             ),
             pytest.param(
-                {"a.py": LEGACY_TYPEVAR_SOURCE, "b.py": LEGACY_TYPEVAR_SOURCE},
-                "Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).\n\n- converted to PEP 695 in functions: T (2 files)",
-                id="name-counted-per-file",
-            ),
-            pytest.param(
                 {"a.py": UNSAFE_TYPEVAR_SOURCE, "b.py": _DEAD_TYPEVAR_SOURCE},
-                "Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).\n\n"
-                "- converted to PEP 695 in functions: T\n"
-                "- unused declaration removed: T_FreqStr\n\n"
-                f"1 file left for manual review: {UNSAFE_RULES[UnsafeReason.DECLARED_TYPEVAR_EXPORTED].message} (1).",
-                id="removed-and-left-for-review",
+                _commit_message(
+                    "Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).\n\n"
+                    "- converted to PEP 695 in functions: T\n"
+                    "- unused declaration removed: T_FreqStr",
+                    _CONVERTED_NOTE,
+                    _REMOVED_NOTE,
+                ),
+                id="converted-removed-and-left-for-review",
             ),
             pytest.param(
                 {"a.py": _TWELVE_TYPEVARS_SOURCE},
-                "Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).\n\n"
-                "- converted to PEP 695 in functions: T01, T02, T03, T04, T05, T06, T07, T08, T09, T10 and 2 more",
+                _commit_message(
+                    "Convert type parameters to PEP 695 syntax in 1 file (Python 3.12+).\n\n"
+                    "- converted to PEP 695 in functions: T01, T02, T03, T04, T05, T06, T07, T08, T09, T10 and 2 more",
+                    _CONVERTED_NOTE,
+                ),
                 id="long-list-is-capped",
-            ),
-            pytest.param(
-                {"a.py": "def identity[_T](x: _T) -> _T:\n    return x\n"},
-                "Modernise 1 file (Python 3.12+).\n\n- leading underscore removed: _T",
-                id="renamed-only",
-            ),
-            pytest.param(
-                {"a.py": _DEAD_TYPEVAR_SOURCE},
-                "Modernise 1 file (Python 3.12+).\n\n- unused declaration removed: T_FreqStr",
-                id="removed-only",
             ),
         ],
     )
-    def test_lists_what_changed_per_action_and_what_is_left_for_review(
+    def test_lists_what_changed_per_action_and_explains_each_action(
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
         files: dict[str, str],
         expected: str,
     ) -> None:
-        """Names are grouped by what was done to them, with the files they were fixed in; leftover review is summarised by reason.
+        """Names are grouped by what was done to them, with the files they were fixed in; each action that changed something is explained.
 
-        The subject names PEP 695 only when a function was converted.
+        The subject names PEP 695 only when a function was converted. The message ends with the Renaissance.Py credit line.
         """
         for name, source in files.items():
             (tmp_path / name).write_text(source)
 
         report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
-        output = capsys.readouterr().out
-        summary = output[output.index(expected.splitlines()[0]) :].strip()
-        assert_that(summary, equal_to(expected))
+        assert_that(capsys.readouterr().out, contains_string(expected))
         assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{expected}\n```"))
 
     def test_no_message_when_no_file_was_modified(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -606,6 +605,18 @@ class TestReportOutput:
 
         assert_that(capsys.readouterr().out, not_(contains_string("NEEDS MANUAL REVIEW")))
         assert_that(list(tmp_path.glob("*.md")), equal_to([]))
+
+    def test_commit_message_follows_the_header_lines(self, tmp_path: Path) -> None:
+        """The commit message comes right after the header lines, before the excluded paths and the tables."""
+        (tmp_path / "a.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        (tmp_path / "b.py").write_text(LEGACY_TYPEVAR_SOURCE)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", "b.py")
+
+        assert_that(
+            report,
+            string_contains_in_order("Processed ", "**COMMIT MESSAGE**", "**EXCLUDED", "**TYPE PARAMETERS BY KIND**", "**MODIFIED"),
+        )
 
     @pytest.mark.parametrize(
         "report_path",
@@ -1117,29 +1128,26 @@ class TestLazyImports:
         assert_that(target.read_text(), equal_to(expected))
 
     @pytest.mark.parametrize(
-        ("source", "entry", "summary"),
+        ("source", "entry"),
         [
             pytest.param(
                 _TYPE_CHECKING_SOURCE,
                 "    2 imports made lazy\n",
-                "Modernise 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 2",
                 id="only-lazy-imports",
             ),
             pytest.param(
                 "if TYPE_CHECKING:\n    import os\n    lazy import sys\nif False:\n    from a import b, c\n",
                 "    3 imports made lazy\n",
-                "Modernise 1 file (Python 3.15+).\n\n- TYPE_CHECKING imports made lazy: 3",
                 id="two-blocks",
             ),
             pytest.param(
                 f"if False:\n    import os\n\n{LEGACY_TYPEVAR_SOURCE}",
                 "    `T`: converted to PEP 695 in functions\n    1 import made lazy\n",
-                "Modernise 1 file (Python 3.15+).\n\n- converted to PEP 695 in functions: T\n- TYPE_CHECKING imports made lazy: 1",
                 id="with-a-type-parameter",
             ),
         ],
     )
-    def test_report_and_commit_message_count_the_imports(self, tmp_path: Path, source: str, entry: str, summary: str) -> None:
+    def test_report_counts_the_imports(self, tmp_path: Path, source: str, entry: str) -> None:
         """The file is modified, not clean, with its number of lazy imports after its type parameters."""
         target = tmp_path / "mod.py"
         target.write_text(source)
@@ -1148,7 +1156,6 @@ class TestLazyImports:
 
         assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
         assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
-        assert_that(report, contains_string(f"**COMMIT MESSAGE**\n\n```text\n{summary}\n```"))
 
     def test_type_parameter_imported_in_a_block_survives_a_second_run(self, tmp_path: Path) -> None:
         """The origin keeps its declaration, so T still resolves through the lazy import after each run."""

@@ -55,15 +55,20 @@ def test_cleans_up_the_imports_of_each_file(tmp_path: Path, cases: list[tuple[st
     ],
 )
 def test_formats_each_file(tmp_path: Path, cases: list[tuple[str, str]]) -> None:
-    """Each file is rewritten in the ruff format style, with the line length of the ruff settings next to it."""
+    """Each file is rewritten in the ruff format style, with the line length of the ruff settings next to it.
+
+    The paths of the files that changed are returned.
+    """
     (tmp_path / "ruff.toml").write_text("line-length = 40\n")
     paths = [tmp_path / f"module_{index}.py" for index in range(len(cases))]
     for path, (source, _) in zip(paths, cases, strict=True):
         path.write_text(source)
 
-    run_ruff_format(paths)
+    reformatted = run_ruff_format(paths)
 
     assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
+    changed = [path for path, (source, expected) in zip(paths, cases, strict=True) if source != expected]
+    assert_that(reformatted, equal_to(changed))
 
 
 @pytest.mark.parametrize(
@@ -76,7 +81,7 @@ def test_formats_each_file(tmp_path: Path, cases: list[tuple[str, str]]) -> None
 def test_no_paths_changes_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    ruff_helper: Callable[[Sequence[Path]], None],
+    ruff_helper: Callable[[Sequence[Path]], object],
     source: str,
 ) -> None:
     """An empty list leaves the files in the working directory untouched."""
