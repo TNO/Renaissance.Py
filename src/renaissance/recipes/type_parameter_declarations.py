@@ -35,30 +35,37 @@ def find_type_param_declarations(module: cst.Module) -> dict[str, cst.Assign]:
     return declarations
 
 
-def imported_type_param_declarations(
-    file: Path, project_root: Path, excluded: Collection[Path]
-) -> dict[str, tuple[cst.Module, cst.Assign]]:
-    """Return the declarations `file` imports from other files of the project, each with the module declaring it.
+class ImportedDeclarations:
+    """The declarations the files of a project import from each other, reading each origin file once."""
 
-    Only a top-level `from X import NAME` without `as` counts, where X resolves under project_root to a file that is
-    not in excluded and declares NAME at module level. An origin that can't be read or parsed declares nothing.
-    """
-    declarations: dict[str, tuple[cst.Module, cst.Assign]] = {}
-    origins: dict[Path, tuple[cst.Module, dict[str, cst.Assign]]] = {}
-    for statement in module_statements(cst.parse_module(file.read_bytes())):
-        if not isinstance(statement, AnyImportFrom) or isinstance(statement.names, cst.ImportStar):
-            continue
-        origin = resolve_project_module(file, project_root, import_from_module(statement), len(statement.relative))
-        if origin is None or origin in excluded:
-            continue
-        if origin not in origins:
-            origins[origin] = _declarations_of(origin)
-        module, origin_declarations = origins[origin]
-        for alias in statement.names:
-            name = alias.evaluated_name
-            if alias.asname is None and name in origin_declarations:
-                declarations[name] = (module, origin_declarations[name])
-    return declarations
+    def __init__(self, project_root: Path, excluded: Collection[Path]) -> None:
+        """Resolve imports under project_root, and ignore the declarations of the files in excluded."""
+        self._project_root = project_root
+        self._excluded = excluded
+        self._origins: dict[Path, tuple[cst.Module, dict[str, cst.Assign]]] = {}
+
+    def of(self, file: Path) -> dict[str, tuple[cst.Module, cst.Assign]]:
+        """Return the declarations `file` imports from other files of the project, each with the module declaring it.
+
+        Only a top-level `from X import NAME` without `as` counts, where X resolves under the project root to a file
+        that is not excluded and declares NAME at module level. An origin that can't be read or parsed declares nothing.
+        An origin is read the first time a file imports from it, so a later change to it is not seen.
+        """
+        declarations: dict[str, tuple[cst.Module, cst.Assign]] = {}
+        for statement in module_statements(cst.parse_module(file.read_bytes())):
+            if not isinstance(statement, AnyImportFrom) or isinstance(statement.names, cst.ImportStar):
+                continue
+            origin = resolve_project_module(file, self._project_root, import_from_module(statement), len(statement.relative))
+            if origin is None or origin in self._excluded:
+                continue
+            if origin not in self._origins:
+                self._origins[origin] = _declarations_of(origin)
+            module, origin_declarations = self._origins[origin]
+            for alias in statement.names:
+                name = alias.evaluated_name
+                if alias.asname is None and name in origin_declarations:
+                    declarations[name] = (module, origin_declarations[name])
+        return declarations
 
 
 def _declarations_of(file: Path) -> tuple[cst.Module, dict[str, cst.Assign]]:

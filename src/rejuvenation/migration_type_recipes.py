@@ -32,7 +32,7 @@ from renaissance.recipes.private_type_parameter_check import PrivateTypeParamete
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
-from renaissance.recipes.type_parameter_declarations import imported_type_param_declarations
+from renaissance.recipes.type_parameter_declarations import ImportedDeclarations
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 from renaissance.utils.import_resolution import ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
@@ -241,14 +241,14 @@ def process_file(
     min_python: tuple[int, int],
     project_wide_imported_names: frozenset[str],
     selection: Selection = _DEFAULT_SELECTION,
-    project_root: Path | None = None,
+    imported_declarations: ImportedDeclarations | None = None,
 ) -> FileReport:
     """Run the type parameter rules of selection on one file, in Rule order; return its FileReport.
 
     pep695 runs ConvertTypeParameters as the converted phase, orphans RemoveOrphanedTypeParameters as the orphaned
     phase, and private-names PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType before converted,
-    so a method gets Self and not a type parameter. With project_root, converted also handles the type parameters the file
-    imports from the other files of the project that selection does not exclude.
+    so a method gets Self and not a type parameter. With imported_declarations, converted also handles the type parameters
+    the file imports from the other files of the project.
     The FileReport holds only the phases that ran. Any exception is caught, logged at debug level and stored on
     FileReport.error, so one bad file never aborts a batch run.
     """
@@ -261,8 +261,8 @@ def process_file(
             convert = ConvertTypeParameters(path)
             convert.min_python = min_python
             convert.project_wide_imported_names = project_wide_imported_names
-            if project_root is not None:
-                convert.imported_declarations = imported_type_param_declarations(path, project_root, selection.excluded_files)
+            if imported_declarations is not None:
+                convert.imported_declarations = imported_declarations.of(path)
             phases["converted"] = _run(convert)
             tree = convert.root
         if Rule.ORPHANS in selection.rules:
@@ -287,13 +287,20 @@ def process_file(
 def _process_files(
     files: Sequence[Path], graph: ProjectImportGraph, project_root: Path, *, min_python: tuple[int, int], selection: Selection
 ) -> list[FileReport]:
-    """Process files in order with selection, each with the names graph says the project imports from it."""
+    """Process files in order with selection, each with the names graph says the project imports from it.
+
+    The declarations a file imports are resolved under project_root, without those of the files selection excludes.
+    """
+    imported_declarations = ImportedDeclarations(project_root, selection.excluded_files)
     reports: list[FileReport] = []
     for path in files:
-        imported_names = graph.imported_names(path)
         reports.append(
             process_file(
-                path, min_python=min_python, project_wide_imported_names=imported_names, selection=selection, project_root=project_root
+                path,
+                min_python=min_python,
+                project_wide_imported_names=graph.imported_names(path),
+                selection=selection,
+                imported_declarations=imported_declarations,
             )
         )
         cprint(f"File {path} checked.")
@@ -301,19 +308,21 @@ def _process_files(
 
 
 def _remove_newly_orphaned(
-    reports: Sequence[FileReport], graph: ProjectImportGraph, files: Sequence[Path], project_root: Path
+    reports: Sequence[FileReport], graph: ProjectImportGraph, changed: Sequence[Path]
 ) -> tuple[list[FileReport], list[Path]]:
-    """Run RemoveOrphanedTypeParameters again on each file of reports that files now import fewer names from than in graph.
+    """Run RemoveOrphanedTypeParameters again on each file of reports that other files import fewer names from.
 
-    Returns the reports, with a new orphaned phase for those files, and the files it modified. An exception is caught,
-    logged at debug level and stored on the file's report.
+    Reads the imports of the changed files into graph again first. Returns the reports, with a new orphaned phase for
+    those files, and the files it modified. An exception is caught, logged at debug level and stored on the file's report.
     """
-    current = ProjectImportGraph(files, project_root)
+    before = {report.path: graph.imported_names(report.path) for report in reports}
+    for path in changed:
+        graph.refresh(path)
     updated: list[FileReport] = []
     modified: list[Path] = []
     for report in reports:
-        names = current.imported_names(report.path)
-        if report.result is None or "orphaned" not in report.result or not names < graph.imported_names(report.path):
+        names = graph.imported_names(report.path)
+        if report.result is None or "orphaned" not in report.result or not names < before[report.path]:
             updated.append(report)
             continue
         try:
@@ -762,7 +771,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             # TODO(FrancescoPezzella): ruff keeps such an import when its target version is 3.14 or later, so the
             #  declaration stays: `from shapes import T` above `def first[T: int](x: T) -> T`.
             #  https://github.com/astral-sh/ruff/issues/30449
-            reports, orphaned_paths = _remove_newly_orphaned(reports, graph, files, project_root)
+            reports, orphaned_paths = _remove_newly_orphaned(reports, graph, modified_paths)
             run_ruff_import_cleanup(orphaned_paths)
             modified_paths = list(dict.fromkeys([*modified_paths, *orphaned_paths]))
     for report in reports:

@@ -112,10 +112,12 @@ class ProjectImportGraph:
         self._graph: nx.DiGraph[Path] = nx.DiGraph()
         self._graph.add_nodes_from(files)
         for file in files:
-            self._read_imports(file)
+            self.refresh(file)
 
-    def _read_imports(self, file: Path) -> None:
-        """Read the imports of `file` into the graph, as edges from `file` to each file it imports from."""
+    def refresh(self, file: Path) -> None:
+        """Read the imports of `file` into the graph again, replacing the edges from `file` to the files it imported from."""
+        if file in self._graph:
+            self._graph.remove_edges_from(list(self._graph.out_edges(file)))
         self._imports[file] = imported_project_names(file, self._project_root)
         self._graph.add_edges_from((file, origin) for origin in self._imports[file])
 
