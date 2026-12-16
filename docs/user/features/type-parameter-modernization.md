@@ -342,11 +342,11 @@ The type parameter keeps its leading underscore.
 ## Verified by test modules
 
 - `test/recipes/test_type_parameter_check.py`
-- `test/recipes/test_type_parameter_check_convert.py`
-- `test/recipes/test_type_parameter_check_localize.py`
-- `test/recipes/test_type_parameter_check_orphaned.py`
-- `test/recipes/test_type_parameter_check_properties.py`
-- `test/recipes/test_type_parameter_check_variance.py`
+- `test/recipes/test_localize_type_parameters.py`
+- `test/recipes/test_convert_type_parameters.py`
+- `test/recipes/test_convert_type_parameters_variance.py`
+- `test/recipes/test_remove_orphaned_type_parameters.py`
+- `test/recipes/test_type_parameter_recipe_properties.py`
 - `test/recipes/test_type_parameter_declarations.py`
 - `test/recipes/test_type_parameter_localization.py`
 - `test/recipes/test_type_parameter_rules.py`
