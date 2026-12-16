@@ -350,7 +350,6 @@ The type parameter keeps its leading underscore.
 - `test/recipes/test_type_parameter_declarations.py`
 - `test/recipes/test_type_parameter_localization.py`
 - `test/recipes/test_type_parameter_rules.py`
-- `test/recipes/test_step_runner.py`
 - `test/recipes/test_python_refactoring.py`
 - `test/utils/test_cst_utils.py`
 - `test/utils/test_import_resolution.py`
@@ -362,7 +361,7 @@ The type parameter keeps its leading underscore.
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `localize_type_parameters.py`, `convert_type_parameters.py`,
   `remove_orphaned_type_parameters.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py`,
+  `type_parameter_localization.py`, `type_parameter_uses.py`,
   `python_refactoring.py` and `outcome.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`
 - `src/rejuvenation/migration_type_recipes.py` (the CLI)

@@ -45,8 +45,6 @@ pages describe what they change and refuse; this page says where it is decided.
   `Self`.
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`, which add an import
   to the module of any recipe on the RST backend.
-- `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
-  that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
   class, and `outcomes` holds what the last `run()` decided about each subject.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
@@ -283,7 +281,6 @@ See *Verified by test modules* in [Type parameter modernization](../../user/feat
   `PEP_696_MINIMUM` and `PEP_810_MINIMUM` do.
 - A namespace package ([PEP 420](https://peps.python.org/pep-0420/)) as an import's origin: extend
   `resolve_project_module`.
-- `Step`/`run_steps` is generic and can be reused by any recipe.
 
 ## Non-goals
 
