@@ -360,7 +360,8 @@ The type parameter keeps its leading underscore.
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
-- `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
+- `src/renaissance/recipes/type_parameter_check.py`, `localize_type_parameters.py`, `convert_type_parameters.py`,
+  `remove_orphaned_type_parameters.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
   `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py`,
   `python_refactoring.py` and `outcome.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`

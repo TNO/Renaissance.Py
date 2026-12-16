@@ -15,7 +15,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 ## Responsibility
 
 Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a time, for gaps `ruff` does not fully or
-safely cover. This page covers `TypeParameterCheck`, the recipe behind
+safely cover. This page covers `TypeParameterCheck` and the three recipes it runs, behind
 [Type parameter modernization](../../user/features/type-parameter-modernization.md), `PrivateTypeParameterCheck`, the
 recipe behind [Private type parameters](../../user/features/private-type-parameters.md), `TypeCheckingToLazy`, the
 recipe behind [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), and `SelfType`,
@@ -24,7 +24,13 @@ pages describe what they change and refuse; this page says where it is decided.
 
 ## Location
 
-- `src/renaissance/recipes/type_parameter_check.py`: the `TypeParameterCheck` pipeline and the edits its phases write.
+- `src/renaissance/recipes/localize_type_parameters.py`: `LocalizeTypeParameters`, which writes the localizations
+  that `plan_localizations` decides.
+- `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`, which adds PEP 695 type parameters to
+  the functions that use a module-level declaration.
+- `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`, which removes the
+  declarations nothing uses.
+- `src/renaissance/recipes/type_parameter_check.py`: `TypeParameterCheck`, which runs the three recipes above in order.
 - `src/renaissance/recipes/type_parameter_rules.py`: the reasons a type parameter is left unconverted, and the refusal
   rules.
 - `src/renaissance/recipes/type_parameter_declarations.py`: reads and rewrites a declaration (`T = TypeVar(...)`).
@@ -60,42 +66,39 @@ pages describe what they change and refuse; this page says where it is decided.
 
 ## Public entry points
 
-- `TypeParameterCheck.check()` (and `run()`) runs the three phases through `run_steps`, committing to disk between
-  them. Each phase returns `{name: "fixed" | "unsafe"}` and records the `UnsafeReason` of each unsafe name:
+- `LocalizeTypeParameters.run()`, `ConvertTypeParameters.run()` and `RemoveOrphanedTypeParameters.run()` each write
+  their change and commit when they changed something. Each gives an `Outcome` per name it decided on, with its kind
+  (`"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`), and with an `UnsafeReason` when it refused (`outcomes_of`). A
+  converted name that a generic class still uses has `USED_IN_GENERIC_CLASS` too. A name that `LocalizeTypeParameters`
+  leaves imported on request, from an `--exclude` file or without the `localize` rule, is an `Outcome` that is not
+  changed and has no reason.
 
-    | Phase                            | Step label   | Reasons attribute           |
-    | -------------------------------- | ------------ | --------------------------- |
-    | `localize_imported_typevars()`   | `cross_file` | `cross_file_unsafe_reasons` |
-    | `convert_declared_typevars()`    | `converted`  | `converted_unsafe_reasons`  |
-    | `remove_orphaned_declarations()` | `orphaned`   | `orphaned_unsafe_reasons`   |
+- `TypeParameterCheck.run()` runs the three recipes in that order, each on the file as the one before left it, and
+  passes its own attributes on. Its `outcomes` are theirs, in the same order.
 
-    `converted_unsafe_reasons` can also hold a fixed name that a generic class still uses (`USED_IN_GENERIC_CLASS`).
+- The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `pep695` runs
+  `LocalizeTypeParameters` as the `cross_file` phase and `ConvertTypeParameters` as the `converted` phase, and
+  `orphans` runs `RemoveOrphanedTypeParameters` as the `orphaned` phase. It first sets these attributes:
 
-- `type_param_kinds` maps each type parameter name the phases see to `"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`.
+    | Attribute                     | Recipe                         | Value                                                       |
+    | ----------------------------- | ------------------------------ | ----------------------------------------------------------- |
+    | `min_python`                  | `ConvertTypeParameters`        | `--py`                                                      |
+    | `project_root`                | `LocalizeTypeParameters`       | `<path>`, or the file's folder for a single file            |
+    | `project_wide_imported_names` | `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file             |
+    | `ignore_localize_origins`     | `LocalizeTypeParameters`       | the absolute paths of the files under the `--exclude` paths |
+    | `localize_imports`            | `LocalizeTypeParameters`       | `False` without the `localize` rule                         |
 
-- The CLI does not call `check()`. `process_file` runs the phases of the selected rules with `run_steps`: `pep695`
-  runs `cross_file` and `converted`, and `orphans` runs `orphaned`. It first sets these attributes:
-
-    | Attribute                     | Value                                                                       |
-    | ----------------------------- | --------------------------------------------------------------------------- |
-    | `min_python`                  | `--py`                                                                      |
-    | `project_root`                | `<path>`, or the file's folder for a single file                            |
-    | `project_wide_imported_names` | `ProjectImportGraph.imported_names` of the file                             |
-    | `ignore_localize_origins`     | the absolute paths of the files under the `--exclude` paths                 |
-    | `localize_imports`            | `False` without the `localize` rule                                         |
-
-    `ignored_names` then holds the names this file imports from those files, or from any project file when
-    `localize_imports` is `False`.
+    `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
+    with a reason `"unsafe"`, and a name left without a reason is ignored.
 
 - `PythonRefactoring.process("TypeParameterCheck", file)`, used by `cli.py refactor`, sets none of these attributes.
   `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, and `project_wide_imported_names` stays empty,
-  so a declaration that other files import is removed.
+  so a declaration that other files import is removed. Each of the three recipes can also be run on its own this way.
 
 - `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. Each private type
   parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
-  It is run with `cli.py refactor`, and by the migration CLI for `private-names`. The CLI groups the outcomes by name
-  (`_by_name`): a name that an outcome changed is `"fixed"`, any other `"unsafe"`, and a name kept somewhere has the
-  reason of that outcome. The result is the `renamed` phase of the report.
+  It is run with `cli.py refactor`, and by the migration CLI for `private-names`, whose `_by_name` makes it the
+  `renamed` phase of the report.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. Each import statement of a rewritten block is
   a changed `Outcome`. It is run with `cli.py refactor`, and by the migration CLI for `lazy-imports` when `--py` is at
@@ -109,7 +112,7 @@ pages describe what they change and refuse; this page says where it is decided.
 
 ### Common
 
-- `TypeParameterCheck` uses the CST backend (`PythonRefactoring[PythonCstNode]`) and reads the tree through
+- The three type parameter recipes use the CST backend (`PythonRefactoring[PythonCstNode]`) and read the tree through
   `typed_root`. Each edit replaces only the node it changes, so formatting and comments elsewhere are kept.
 - `uses_of` takes a declaration's uses from libcst's scope analysis (`referenced_by`). A use inside a string annotation
   or `cast("T", x)` counts. A `T` that a PEP 695 type parameter of an enclosing function or class declares does not.
@@ -127,8 +130,8 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 | `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
 | `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
 | `ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY` | `LOCALIZATION_RULES`                      |
-| `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `convert_declared_typevars`               |
-| `USED_IN_GENERIC_CLASS`                    | `convert_declared_typevars`               |
+| `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `ConvertTypeParameters`                   |
+| `USED_IN_GENERIC_CLASS`                    | `ConvertTypeParameters`                   |
 | `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                      |
 | `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
 | `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
@@ -192,8 +195,8 @@ from it change. A name fixed the first time stays fixed in the report. A re-expo
 localized there first, so its importers copy it from that file.
 
 In one file, `SelfType` runs between `cross_file` and `converted`. Earlier, it would not convert a method that uses an
-imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695. When it changed the file,
-`process_file` creates a new `TypeParameterCheck`, since a recipe keeps the source it was created with.
+imported `TypeVar`; later, the report would list that `TypeVar` as converted to PEP 695. Each recipe parses the file
+when it is created, so it sees what the recipes before it changed.
 
 `TypeCheckingToLazy` runs once per file after this loop (`_make_imports_lazy`), so the type parameter phases see the
 imports as the project wrote them. Files that errored and excluded files are skipped.

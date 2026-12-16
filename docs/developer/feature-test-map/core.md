@@ -67,7 +67,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/utils/test_import_resolution.py`
     - `test/utils/test_ruff_utils.py`
     - `test/rejuvenation/test_migration_type_recipes.py`
-- **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
+- **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`,
+  `src/renaissance/recipes/localize_type_parameters.py`, `src/renaissance/recipes/convert_type_parameters.py`,
+  `src/renaissance/recipes/remove_orphaned_type_parameters.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
   `src/renaissance/recipes/type_parameter_uses.py`, `src/renaissance/recipes/step_runner.py`,
   `src/renaissance/recipes/python_refactoring.py`, `src/renaissance/recipes/outcome.py`,
