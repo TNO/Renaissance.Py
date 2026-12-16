@@ -12,7 +12,6 @@ from dataclasses import dataclass
 lazy from pathlib import Path
 
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
-from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 
 
@@ -64,23 +63,3 @@ def rename_private_type_parameters(path: Path) -> NameChanges:
         reasons=dict.fromkeys(after, UnsafeReason.PRIVATE_NAME_KEPT),
         kinds={_name(type_parameter): type(type_parameter).__name__ for type_parameter in type_parameters},
     )
-
-
-def _annotated_self_count(path: Path) -> int:
-    """Return how many methods of a file annotate their first parameter, such as `self` or `cls`."""
-    methods = [
-        statement
-        for node in ast.walk(ast.parse(path.read_bytes()))
-        if isinstance(node, ast.ClassDef)
-        for statement in node.body
-        if isinstance(statement, ast.FunctionDef)
-    ]
-    first_parameters = [parameter for method in methods for parameter in [*method.args.posonlyargs, *method.args.args][:1]]
-    return sum(parameter.annotation is not None for parameter in first_parameters)
-
-
-def convert_methods_to_self(path: Path) -> int:
-    """Run SelfType on a file, and return how many methods it converted, which lose the annotation of `self` or `cls`."""
-    before = _annotated_self_count(path)
-    SelfType(path).run()
-    return before - _annotated_self_count(path)

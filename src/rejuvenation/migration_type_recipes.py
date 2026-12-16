@@ -26,8 +26,9 @@ lazy from collections.abc import Sequence
 
 from termcolor import cprint
 
-from rejuvenation.recipe_changes import convert_methods_to_self, rename_private_type_parameters
+from rejuvenation.recipe_changes import rename_private_type_parameters
 from renaissance.project.project_scanner import PythonScanner
+from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.step_runner import Step, run_steps
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
 from renaissance.recipes.type_parameter_check import MIN_SUPPORTED_PYTHON, TypeParameterCheck
@@ -211,6 +212,13 @@ def _type_parameter_check(
     return recipe
 
 
+def _convert_methods_to_self(path: Path) -> int:
+    """Run SelfType on a file, and return how many methods it converted."""
+    recipe = SelfType(path)
+    recipe.run()
+    return sum(outcome.changed for outcome in recipe.outcomes)
+
+
 def process_file(
     path: Path,
     *,
@@ -245,7 +253,7 @@ def process_file(
             reasons["cross_file"] = recipe.cross_file_unsafe_reasons
             kinds |= recipe.type_param_kinds
             ignored = recipe.ignored_names
-        self_methods = convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
+        self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
         if self_methods:
             recipe = new_recipe()
         if Rule.PEP695 in selection.rules:
