@@ -18,8 +18,8 @@ from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTy
 class TypeParameterCheck(PythonRefactoring[PythonCstNode]):
     """Modernize legacy TypeVar/ParamSpec/TypeVarTuple usage in a Python file to PEP 695 syntax.
 
-    Runs LocalizeTypeParameters, ConvertTypeParameters and RemoveOrphanedTypeParameters on the file, in that order,
-    each on the file as the one before left it.
+    Runs LocalizeTypeParameters, ConvertTypeParameters and RemoveOrphanedTypeParameters on the file, in that order.
+    The file is parsed once; each recipe takes the tree of the one before, which a commit parses again.
 
     Attributes:
         min_python: Minimum Python version the target codebase supports (default 3.12, where PEP 695 syntax exists).
@@ -36,22 +36,22 @@ class TypeParameterCheck(PythonRefactoring[PythonCstNode]):
     ignore_localize_origins: frozenset[Path] = frozenset()
     localize_imports: bool = True
 
-    def __init__(self, file: Path) -> None:
-        """Prepare the recipe for file, parsed with the CST backend."""
-        super().__init__(file, PythonCstNode)
+    def __init__(self, file: Path, tree: PythonCstNode | None = None) -> None:
+        """Prepare the recipe for file, parsed with the CST backend unless tree is that parse already."""
+        super().__init__(file, PythonCstNode, tree)
 
     def run(self) -> None:
-        """Run the three recipes in order; outcomes holds their outcomes, in the same order."""
+        """Run the three recipes in order, each on the tree the one before left; outcomes holds theirs, in that order."""
         path = Path(self.filename)
-        localize = LocalizeTypeParameters(path)
+        localize = LocalizeTypeParameters(path, self.typed_root)
         localize.project_root = self.project_root
         localize.ignore_localize_origins = self.ignore_localize_origins
         localize.localize_imports = self.localize_imports
         localize.run()
-        convert = ConvertTypeParameters(path)
+        convert = ConvertTypeParameters(path, localize.typed_root)
         convert.min_python = self.min_python
         convert.run()
-        remove = RemoveOrphanedTypeParameters(path)
+        remove = RemoveOrphanedTypeParameters(path, convert.typed_root)
         remove.project_wide_imported_names = self.project_wide_imported_names
         remove.run()
         self.outcomes = [*localize.outcomes, *convert.outcomes, *remove.outcomes]

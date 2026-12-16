@@ -37,9 +37,9 @@ class LocalizeTypeParameters(PythonRefactoring[PythonCstNode]):
     ignore_localize_origins: frozenset[Path] = frozenset()
     localize_imports: bool = True
 
-    def __init__(self, file: Path) -> None:
-        """Prepare the recipe for file, parsed with the CST backend."""
-        super().__init__(file, PythonCstNode)
+    def __init__(self, file: Path, tree: PythonCstNode | None = None) -> None:
+        """Prepare the recipe for file, parsed with the CST backend unless tree is that parse already."""
+        super().__init__(file, PythonCstNode, tree)
 
     def run(self) -> None:
         """Localize every imported name where that is safe, then commit the result if anything changed.

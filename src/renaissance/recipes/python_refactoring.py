@@ -38,10 +38,14 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
 
     """
 
-    def __init__(self, file: Path, node_class: type[NodeT] = PythonRstNode) -> None:
-        """Prepare a refactoring processor for file, parsed with node_class (the RST backend by default)."""
+    def __init__(self, file: Path, node_class: type[NodeT] = PythonRstNode, tree: NodeT | None = None) -> None:
+        """Prepare a refactoring processor for file, parsed with node_class (the RST backend by default).
+
+        tree is the file already parsed with node_class, such as the typed_root of another recipe; the file is parsed
+        only when tree is None.
+        """
         factory = PythonFactory(node_class)
-        atu = factory.create(file)
+        atu = tree if tree is not None else factory.create(file)
         super().__init__(atu, factory, False)
         self.pattern_factory = PythonPatternFactory(self.factory)
         self.black_list_pattern = ".git"

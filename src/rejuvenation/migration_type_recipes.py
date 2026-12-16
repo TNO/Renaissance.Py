@@ -261,19 +261,25 @@ def process_file(
     """
     try:
         phases: dict[str, NameChanges] = {}
+        # Each libcst recipe takes the tree of the one before, which a commit parses again.
+        tree: PythonCstNode | None = None
         if Rule.PEP695 in selection.rules:
             localize = LocalizeTypeParameters(path)
             localize.project_root = project_root
             localize.ignore_localize_origins = selection.excluded_files
             localize.localize_imports = Rule.LOCALIZE in selection.rules
             phases["cross_file"] = _run(localize)
+            tree = localize.typed_root
         self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
+        if self_methods:
+            tree = None
         if Rule.PEP695 in selection.rules:
-            convert = ConvertTypeParameters(path)
+            convert = ConvertTypeParameters(path, tree)
             convert.min_python = min_python
             phases["converted"] = _run(convert)
+            tree = convert.typed_root
         if Rule.ORPHANS in selection.rules:
-            remove = RemoveOrphanedTypeParameters(path)
+            remove = RemoveOrphanedTypeParameters(path, tree)
             remove.project_wide_imported_names = project_wide_imported_names
             phases["orphaned"] = _run(remove)
         if Rule.PRIVATE_NAMES in selection.rules:

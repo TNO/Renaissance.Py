@@ -44,9 +44,9 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
 
     min_python: tuple[int, int] = MIN_SUPPORTED_PYTHON
 
-    def __init__(self, file: Path) -> None:
-        """Prepare the recipe for file, parsed with the CST backend."""
-        super().__init__(file, PythonCstNode)
+    def __init__(self, file: Path, tree: PythonCstNode | None = None) -> None:
+        """Prepare the recipe for file, parsed with the CST backend unless tree is that parse already."""
+        super().__init__(file, PythonCstNode, tree)
 
     def run(self) -> None:
         """Convert every function that can be converted, then commit the result if anything changed.

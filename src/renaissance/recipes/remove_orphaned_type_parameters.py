@@ -30,9 +30,9 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
 
     project_wide_imported_names: frozenset[str] = frozenset()
 
-    def __init__(self, file: Path) -> None:
-        """Prepare the recipe for file, parsed with the CST backend."""
-        super().__init__(file, PythonCstNode)
+    def __init__(self, file: Path, tree: PythonCstNode | None = None) -> None:
+        """Prepare the recipe for file, parsed with the CST backend unless tree is that parse already."""
+        super().__init__(file, PythonCstNode, tree)
 
     def run(self) -> None:
         """Remove every unused declaration that may be removed, then commit the result if anything changed.
