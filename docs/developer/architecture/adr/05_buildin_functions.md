@@ -49,9 +49,9 @@ Not every node must implement every method — choose the methods that make sens
 
 - ``__repr__``: Provide an unambiguous, developer-oriented representation useful for debugging and display (ASTShower).
 - ``__str__``: Provide a readable representation intended for users or logs.
-- ``__eq__`` and ``__hash__``: Implement equality of ASTNodes are logically value-like
-  and immutable (see ADR 04). If nodes are mutable or identity matters, prefer identity-based equality and
-  avoid making them hashable.
+- ``__eq__`` and ``__hash__``: Keep Python's identity-based defaults, so ``in``, ``list.index`` and dictionary
+  keys find the node itself. Compare nodes structurally with the ``NodeComparer`` of their parser binding
+  ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
 - ``__len__`` / ``__iter__`` / ``__getitem__``: Implement for sequence-like node types to allow Pythonic
   iteration and indexing. witch maps to children in our case.
 - ``__contains__``: Implement if membership semantics are meaningful.
@@ -106,3 +106,4 @@ Revision history:
 
 - 2026-02-25: Converted to ADR template and clarified decision.
 - 2026-11-02: Replaced the example with `PythonRstNode`.
+- 2026-12-17: Nodes keep identity-based ``__eq__``; structural comparison moved to ``NodeComparer``.

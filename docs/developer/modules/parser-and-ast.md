@@ -178,12 +178,28 @@ placeholders with `PatternKind.MATCH_ONE` and `PatternKind.MATCH_ALL`.
 
 ## Equality and display
 
-For equality and hashing, use semantic identity when it is mapped and exact
-parser identity otherwise:
+A node keeps Python's identity `==`, so `in`, `list.index` and dictionary keys
+find the node itself. A `NodeComparer` compares two nodes structurally; the
+matcher uses the comparer of a pattern to check a repeated placeholder. The
+binding decides which properties and child nodes are relevant:
+
+```python
+RST_NODE_COMPARER = NodeComparer(
+    is_relevant_property=lambda name: name in {"kind_key", "properties"},
+    is_relevant_node=lambda _node: True,
+)
+```
+
+The kind takes part as a property: the semantic kind when it is mapped, and
+the exact parser kind otherwise:
 
 ```python
 kind_key = semantic_kind if semantic_kind is not SemanticKind.NODE else parser_kind
 ```
+
+Only the Python binding has a `NodeComparer`; tree-sitter and Clang nodes still
+compare structurally with `__eq__`
+([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
 
 Normal AST display is semantic-first. Developer diagnostics can request exact
 parser labels with:
@@ -198,7 +214,7 @@ Add focused tests for:
 
 - parser metadata and semantic mappings
 - unknown parser kinds
-- equality and hashing
+- structural comparison
 - parser-local predicates
 - matching and `PatternKind` placeholders
 - source ranges, comments, and whitespace
