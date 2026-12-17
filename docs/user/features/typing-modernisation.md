@@ -169,7 +169,7 @@ The CLI prints `File <path> checked.` per file, and then
 `File <path> failed: <error>` for each file under `ERRORS`. It then prints the commit message if a file was modified,
 and `N files left for manual review: ...` if a file needs review. With `--report`, a run
 where `shapes.py` declares and uses `T`, and `main.py` and `box.py` import it, `box.py` for `class Box(Generic[T])`,
-writes:
+writes to `<path>/review.md`:
 
 ````text
 Renaissance migration report
@@ -213,16 +213,19 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
   https://tno.github.io/Renaissance.Py/user/features/typing-modernisation/
 
 **Only used inside a class that is generic over it**
-  `box.py`: `T`
+  [`box.py`](box.py): [`T`](box.py#L3)
 
 **Imported directly by another file in the target project**
-  `shapes.py`: `T`
+  [`shapes.py`](shapes.py): [`T`](shapes.py#L3)
 
 **ERRORS (0)**
 ````
 
 - Paths are relative to `<path>`. A file can be both modified and in need of review, so the first line can add up to
   more than the total.
+- `NEEDS MANUAL REVIEW` links each file by its path from the report, and each name to its line in the file as the run
+  leaves it: its declaration or import, or each PEP 695 type parameter that keeps its underscore. The links open in
+  the Markdown preview of VS Code and on GitHub.
 - The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
   it was also converted. The reasons table counts names, and is left out when nothing needs review.
 - `MODIFIED` uses three actions: converted to PEP 695 in functions, unused declaration removed, and leading
@@ -240,12 +243,12 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                                                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The run completed, also when names need manual review                                                                                                                                                    |
-| 1    | The run stopped on an uncaught exception                                                                                                                                                                 |
-| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), or a missing `--exclude` path or `--report` directory |
-| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                     |
+| Code | Meaning                                                                                                                                                                                                                                                    |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The run completed, also when names need manual review                                                                                                                                                                                                      |
+| 1    | The run stopped on an uncaught exception                                                                                                                                                                                                                   |
+| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), a missing `--exclude` path or `--report` directory, or a `--report` path on another drive than `<path>` |
+| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                                                                       |
 
 ## Change considerations
 

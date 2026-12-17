@@ -58,7 +58,9 @@ refuse; this page says where it is decided.
   `run_ruff_format` (`ruff format`, returns the files it changed), which the CLI runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes from `ProjectImportGraph`, runs the phases of the selected rules, `TypeCheckingToLazy` and
-  the ruff rules, removes the declarations that became unused (see *Processing order*), and writes the report.
+  the ruff rules, removes the declarations that became unused (see *Processing order*), and writes the report. The
+  report parses each file that needs review again, and links each name to the line of its declaration
+  (`find_type_param_declarations`), of its import, or of its PEP 695 type parameters for the `renamed` phase.
 
 ## Public entry points
 
