@@ -45,6 +45,14 @@ def _is_annotated_parameter(node: object) -> bool:
     return isinstance(parameter, ast.arg) and parameter.annotation is not None
 
 
+def _is_type_parameter(node: object) -> bool:
+    """Return whether node wraps a type parameter, as in `[$t]`, `[**$p]` or `[*$ts]`.
+
+    A `$` placeholder is then its name, and the rest is compared. A `$$` placeholder, as in `[$$tps]`, is the whole list.
+    """
+    return isinstance(getattr(node, "node", None), ast.type_param)
+
+
 def _placeholder_name(node: NodeProtocol) -> str:
     """Return the name a pattern node carries, without the `**` of an unpacked keyword argument such as `**$$kws`."""
     return node.name.removeprefix("**") if node.parser_kind == "keyword" else node.name
@@ -100,7 +108,7 @@ class PythonPattern:
         if node.parser_kind in _PLACEHOLDER_PARSER_KINDS and not _is_annotated_parameter(node):
             if _MATCH_ALL_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ALL
-            elif _MATCH_ONE_RE.prefixmatch(signature):
+            elif _MATCH_ONE_RE.prefixmatch(signature) and not _is_type_parameter(node):
                 self.pattern_kind = PatternKind.MATCH_ONE
 
 
