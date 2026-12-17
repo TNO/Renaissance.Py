@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 
 import pytest
 from hamcrest import assert_that, not_
-from renaissance.syntax_tree.node_comparer import HasChildren, NodeComparer
 
 from node_matchers import structurally_equal_to
+from renaissance.syntax_tree.node_comparer import HasChildren, NodeComparer
 
 
 @dataclass(eq=False)
@@ -21,7 +21,7 @@ class Name:
 
     id: str
     comment: str = ""
-    children: list[HasChildren] = field(default_factory=list)
+    children: list[HasChildren] = field(default_factory=list[HasChildren])
 
 
 @dataclass(eq=False)
@@ -30,7 +30,7 @@ class Label:
 
     id: str
     comment: str = ""
-    children: list[HasChildren] = field(default_factory=list)
+    children: list[HasChildren] = field(default_factory=list[HasChildren])
 
 
 @dataclass(eq=False)
@@ -38,7 +38,7 @@ class Comment:
     """A comment node."""
 
     text: str
-    children: list[HasChildren] = field(default_factory=list)
+    children: list[HasChildren] = field(default_factory=list[HasChildren])
 
 
 @dataclass(eq=False)
