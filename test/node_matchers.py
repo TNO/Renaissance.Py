@@ -9,23 +9,23 @@
 from typing import override
 
 from hamcrest.core.base_matcher import BaseMatcher
-from renaissance.syntax_tree.node_comparer import HasChildren, NodeComparer
 lazy from hamcrest.core.description import Description
 
 from renaissance.syntax_tree.match_finder import is_match
+from renaissance.syntax_tree.node_comparer import HasChildren, NodeComparer
 from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 
-class StructurallyEqualTo(BaseMatcher[HasChildren]):
+class StructurallyEqualTo[N: HasChildren](BaseMatcher[N]):
     """Matches a node that a NodeComparer finds structurally equal to the expected node."""
 
-    def __init__(self, expected: HasChildren, comparer: NodeComparer) -> None:
+    def __init__(self, expected: N, comparer: NodeComparer) -> None:
         """Match the nodes that comparer finds structurally equal to expected."""
         self.expected = expected
         self.comparer = comparer
 
     @override
-    def _matches(self, item: HasChildren) -> bool:
+    def _matches(self, item: N) -> bool:
         """Return whether the comparer finds item structurally equal to the expected node."""
         return self.comparer.are_nodes_equal(item, self.expected)
 
@@ -53,7 +53,7 @@ class MatchesPattern(BaseMatcher[NodeProtocol]):
         description.append_text("a node that matches ").append_description_of(self.pattern)
 
 
-def structurally_equal_to(expected: HasChildren, comparer: NodeComparer) -> StructurallyEqualTo:
+def structurally_equal_to[N: HasChildren](expected: N, comparer: NodeComparer) -> StructurallyEqualTo[N]:
     """Return a matcher for the nodes that comparer finds structurally equal to expected."""
     return StructurallyEqualTo(expected, comparer)
 
