@@ -22,21 +22,24 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
+from urllib.parse import quote
 lazy from collections.abc import Sequence
 
+import libcst as cst
 from termcolor import cprint
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
-from renaissance.recipes.type_parameter_declarations import ImportedDeclarations
+from renaissance.recipes.type_parameter_declarations import ImportedDeclarations, find_type_param_declarations
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
-from renaissance.utils.import_resolution import ProjectImportGraph
+from renaissance.utils.cst_utils import module_statements
+from renaissance.utils.import_resolution import AnyImportFrom, ProjectImportGraph
 from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
-lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
 lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
 lazy from renaissance.recipes.outcome import Outcome
 lazy from renaissance.recipes.python_refactoring import PythonRefactoring
@@ -568,28 +571,82 @@ def _error_entry(report: FileReport, project_root: Path) -> list[str]:
     return lines
 
 
-def _needs_review_groups(reports: Sequence[FileReport], project_root: Path) -> list[list[str]]:
+@dataclass(frozen=True)
+class _BindingLines:
+    """The lines, counted from 1, where a file binds each name.
+
+    Attributes:
+        module_level: The line of each module-level TypeVar, ParamSpec or TypeVarTuple declaration, or else of the name
+            in a module-level `from ... import` without `as`.
+        type_parameters: The lines of the PEP 695 type parameters with each name.
+
+    """
+
+    module_level: dict[str, int]
+    type_parameters: dict[str, list[int]]
+
+    def of(self, name: str, phase: str) -> list[int]:
+        """Return the lines of name's type parameters if phase is "renamed", else the line of its module-level binding."""
+        if phase == "renamed":
+            return self.type_parameters.get(name, [])
+        line = self.module_level.get(name)
+        return [] if line is None else [line]
+
+
+def _binding_lines(path: Path) -> _BindingLines:
+    """Parse the file at path and return the lines where it binds each name."""
+    unit = PythonCstNode.load(path).translation_unit
+    spans = unit.spans
+    module_level: dict[str, int] = {}
+    for statement in module_statements(unit.atu):
+        if isinstance(statement, AnyImportFrom) and not isinstance(statement.names, cst.ImportStar):
+            for alias in statement.names:
+                if alias.asname is None:
+                    module_level.setdefault(alias.evaluated_name, spans[alias].start.line)
+    for name, declaration in find_type_param_declarations(unit.atu).items():
+        module_level[name] = spans[declaration].start.line
+    type_parameters: dict[str, list[int]] = {}
+    for node, span in spans.items():
+        if isinstance(node, cst.TypeParam):
+            type_parameters.setdefault(node.param.name.value, []).append(span.start.line)
+    return _BindingLines(module_level, type_parameters)
+
+
+def _href(path: Path, report_dir: Path) -> str:
+    """Return the URL of path relative to report_dir, which is on the same drive."""
+    return quote(path.relative_to(report_dir, walk_up=True).as_posix())
+
+
+def _name_link(name: str, lines: Sequence[int], href: str) -> str:
+    """Return name linked to the first of lines in href, then links to the other lines; without lines, name as code."""
+    if not lines:
+        return _code(name)
+    first, *others = lines
+    other_links = f" ({', '.join(f'[L{line}]({href}#L{line})' for line in others)})" if others else ""
+    return f"[{_code(name)}]({href}#L{first}){other_links}"
+
+
+def _needs_review_groups(reports: Sequence[FileReport], project_root: Path, report_dir: Path) -> list[list[str]]:
     """Return one block of NEEDS MANUAL REVIEW lines per reason, most common reason first.
 
-    A block is the reason as a heading, then each file it applies to with the names it applies to.
+    A block is the reason as a heading, then each file it applies to with the names it applies to. The file links to
+    its path from report_dir, and each name to the lines where the file binds it when the report is made.
     """
-    names_by_reason: dict[UnsafeReason, dict[Path, list[str]]] = {}
+    names_by_reason: dict[UnsafeReason, dict[Path, dict[str, str]]] = {}
     for report in reports:
-        for phase_reasons in (report.reasons or {}).values():
+        for phase, phase_reasons in (report.reasons or {}).items():
             for name, reason in phase_reasons.items():
-                names = names_by_reason.setdefault(reason, {}).setdefault(report.path, [])
-                if name not in names:
-                    names.append(name)
+                names_by_reason.setdefault(reason, {}).setdefault(report.path, {}).setdefault(name, phase)
+    binding_lines = {report.path: _binding_lines(report.path) for report in reports}
     groups: list[list[str]] = []
     for reason, _ in rank_reasons(reports):
         message = UNSAFE_RULES[reason].message
-        files = names_by_reason[reason].items()
-        groups.append(
-            [
-                _heading(message[:1].upper() + message[1:]),
-                *(f"  {_code(path.relative_to(project_root))}: {', '.join(map(_code, names))}" for path, names in files),
-            ],
-        )
+        group = [_heading(message[:1].upper() + message[1:])]
+        for path, names in names_by_reason[reason].items():
+            href = _href(path, report_dir)
+            links = ", ".join(_name_link(name, binding_lines[path].of(name, phase), href) for name, phase in names.items())
+            group.append(f"  [{_code(path.relative_to(project_root))}]({href}): {links}")
+        groups.append(group)
     return groups
 
 
@@ -610,13 +667,15 @@ def _format_report(
     reports: list[FileReport],
     *,
     project_root: Path,
+    report_dir: Path,
     selection: Selection,
     commit_summary: str | None,
 ) -> str:
-    """Build the full report as Markdown: MODIFIED / NEEDS MANUAL REVIEW / ERRORS sections.
+    """Build the full report, to be written in report_dir, as Markdown: MODIFIED / NEEDS MANUAL REVIEW / ERRORS sections.
 
     Files are listed by their path relative to project_root. MODIFIED lists each file with what was done to
-    its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason. Clean
+    its names and imports, separated by a blank line; NEEDS MANUAL REVIEW groups the files and names by reason, as
+    links to the files as they are now. Clean
     files (nothing to change or review) are only counted, not listed, so the report shows what needs
     attention. The COMMIT MESSAGE section, with commit_summary in a code block, follows the header lines and is only
     included when commit_summary is not None. The EXCLUDED section is only included when selection.excluded is not empty.
@@ -644,7 +703,7 @@ def _format_report(
     lines.extend(["", _heading(f"NEEDS MANUAL REVIEW ({len(needs_review)})")])
     if needs_review:
         lines.extend([f"  {DOCS_BASE_URL}", ""])
-    lines.extend(_join_with_blank_lines(_needs_review_groups(needs_review, project_root)))
+    lines.extend(_join_with_blank_lines(_needs_review_groups(needs_review, project_root, report_dir)))
 
     lines.extend(["", _heading(f"ERRORS ({len(errors)})")])
     lines.extend(_join_with_blank_lines([_error_entry(report, project_root) for report in errors]))
@@ -741,12 +800,17 @@ def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, projec
 
 
 def _check_paths(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Call parser.error, which exits with code 2, if the path argument or the --report directory cannot be used."""
+    """Call parser.error, which exits with code 2, if the path argument or the --report directory cannot be used.
+
+    The --report file must also be on the drive of the path argument.
+    """
     target: Path = args.path
     if not target.exists():
         parser.error(f"path does not exist: {target}")
     if target.is_file() and target.suffix != ".py":
         parser.error(f"not a Python file: {target}")
+    if args.report is not None and Path(args.report.resolve().anchor) != Path(target.resolve().anchor):
+        parser.error(f"--report: not on the drive of {target}")
     if args.report is not None and not args.report.parent.is_dir():
         parser.error(f"--report: directory does not exist: {args.report.parent}")
 
@@ -808,6 +872,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         report_text = _format_report(
             reports,
             project_root=project_root,
+            report_dir=args.report.resolve().parent,
             selection=selection,
             commit_summary=commit_summary,
         )
