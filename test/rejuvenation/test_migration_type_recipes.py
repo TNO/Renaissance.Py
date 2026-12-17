@@ -73,12 +73,13 @@ _SELF_CONVERTED = _SELF_METHOD.format(brackets="", annotation="", returns="Self"
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
 _RENAMEABLE_FUNCTION = "\n\ndef identity[_T](x: _T) -> _T:\n    return x\n"
 _RENAMED_FUNCTION = "\n\ndef identity[T](x: T) -> T:\n    return x\n"
+_FIRST_FUNCTION = "\n\ndef first(x: T) -> T:\n    return x\n"
 
 
 def _review_entry(reason: UnsafeReason) -> str:
-    """Return the NEEDS MANUAL REVIEW entry that lists `_T` of `mod.py` under reason."""
+    """Return the NEEDS MANUAL REVIEW entry that lists `_T` of `mod.py`, on line 4, under reason."""
     message = UNSAFE_RULES[reason].message
-    return f"**{message[:1].upper()}{message[1:]}**\n  `mod.py`: `_T`\n"
+    return f"**{message[:1].upper()}{message[1:]}**\n  [`mod.py`](mod.py): [`_T`](mod.py#L4)\n"
 
 
 _NEW_NAME_NOT_FREE_ENTRY = _review_entry(UnsafeReason.NEW_NAME_NOT_FREE)
@@ -234,7 +235,7 @@ class TestConsoleReportNeedsReviewSection:
 
         assert_that(output.count(DOCS_BASE_URL), equal_to(1))
         assert_that(output, not_(contains_string("#feature-")))
-        assert_that(output, contains_string("**Exported via `__all__`**\n  `mod.py`: `T`\n"))
+        assert_that(output, contains_string("**Exported via `__all__`**\n  [`mod.py`](mod.py): [`T`](mod.py#L3)\n"))
         assert_that(output, not_(contains_string("    orphaned:")))
 
     def test_files_and_names_sharing_a_reason_are_listed_under_one_heading(self, tmp_path: Path) -> None:
@@ -271,7 +272,11 @@ class TestConsoleReportNeedsReviewSection:
         output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
 
         assert_that(output.count("**Exported via `__all__`**"), equal_to(1))
-        for line in ["  `one.py`: `T`\n", "  `three.py`: `A`, `B`\n", "  `two.py`: `U`\n"]:
+        for line in [
+            "  [`one.py`](one.py): [`T`](one.py#L3)\n",
+            "  [`three.py`](three.py): [`A`](three.py#L3), [`B`](three.py#L4)\n",
+            "  [`two.py`](two.py): [`U`](two.py#L3)\n",
+        ]:
             assert_that(output, contains_string(line))
 
     def test_name_converted_in_functions_but_still_used_by_a_generic_class_is_in_both_sections(self, tmp_path: Path) -> None:
@@ -299,7 +304,75 @@ class TestConsoleReportNeedsReviewSection:
         modified, needs_review = output.split("**NEEDS MANUAL REVIEW (")
         assert_that(output, contains_string("1 modified, 1 need manual review"))
         assert_that(modified, contains_string("    `T`: converted to PEP 695 in functions\n"))
-        assert_that(needs_review, contains_string("**Only used inside a class that is generic over it**\n  `mod.py`: `T`\n"))
+        entry = "**Only used inside a class that is generic over it**\n  [`mod.py`](mod.py): [`T`](mod.py#L3)\n"
+        assert_that(needs_review, contains_string(entry))
+
+    @pytest.mark.parametrize(
+        ("project", "report_directory", "link"),
+        [
+            pytest.param("project", "out", "../project/mod.py", id="report-in-another-directory"),
+            pytest.param("my project", ".", "my%20project/mod.py", id="space-in-the-path"),
+        ],
+    )
+    def test_file_and_name_links_are_relative_to_the_report(self, tmp_path: Path, project: str, report_directory: str, link: str) -> None:
+        """The file and its names link to the file by its path from the report's directory, written as a URL."""
+        target = tmp_path / project / "mod.py"
+        target.parent.mkdir()
+        target.write_text(UNSAFE_TYPEVAR_SOURCE)
+        report = tmp_path / report_directory / "report.md"
+        report.parent.mkdir(exist_ok=True)
+
+        migration.main([str(target.parent), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
+
+        assert_that(report.read_text(), contains_string(f"  [`mod.py`]({link}): [`T`]({link}#L3)\n"))
+
+    @pytest.mark.parametrize(
+        ("main_source", "entry"),
+        [
+            pytest.param("from shapes import T" + _FIRST_FUNCTION, "[`main.py`](main.py): [`T`](main.py#L1)", id="import-on-one-line"),
+            pytest.param(
+                "from shapes import (\n    T,\n)" + _FIRST_FUNCTION,
+                "[`main.py`](main.py): [`T`](main.py#L2)",
+                id="import-over-several-lines",
+            ),
+        ],
+    )
+    def test_imported_name_links_to_its_line_in_the_import(self, tmp_path: Path, main_source: str, entry: str) -> None:
+        """A refused name that the file imports links to the line of the name inside its import statement."""
+        (tmp_path / "shapes.py").write_text('from typing_extensions import TypeVar\n\nT = TypeVar("T", default=int)\n')
+        (tmp_path / "main.py").write_text(main_source)
+
+        output = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(output, contains_string(f"  {entry}\n"))
+
+    def test_name_assigned_again_links_to_its_declaration(self, tmp_path: Path) -> None:
+        """A name assigned again below its TypeVar declaration links to the declaration, not to the later assignment."""
+        target = tmp_path / "mod.py"
+        target.write_text(UNSAFE_TYPEVAR_SOURCE + "\n\nT = 1\n")
+
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(output, contains_string("  [`mod.py`](mod.py): [`T`](mod.py#L3)\n"))
+
+    def test_private_name_refused_in_two_functions_links_to_both(self, tmp_path: Path) -> None:
+        """A private type parameter refused in two functions links to the first, followed by a link to the second."""
+        target = tmp_path / "mod.py"
+        target.write_text(_REFUSED_RENAME_SOURCE + "\n\ndef other[_T](x: _T) -> _T:\n    return T\n")
+
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(output, contains_string("  [`mod.py`](mod.py): [`_T`](mod.py#L4) ([L8](mod.py#L8))\n"))
+
+    def test_line_is_the_one_in_the_migrated_file(self, tmp_path: Path) -> None:
+        """When the ruff pass removes an unused import above the declaration, the link points to its line after that."""
+        target = tmp_path / "mod.py"
+        target.write_text("import os\n" + UNSAFE_TYPEVAR_SOURCE)
+
+        output = _report_of(tmp_path, str(target), "--py", "3.12")
+
+        assert_that(target.read_text(), not_(contains_string("import os")))
+        assert_that(output, contains_string("  [`mod.py`](mod.py): [`T`](mod.py#L3)\n"))
 
 
 class TestConsoleReportModifiedSection:
@@ -640,6 +713,20 @@ class TestReportOutput:
 
         assert_that(excinfo.value.code, equal_to(2))
         assert_that(capsys.readouterr().err, contains_string(f"--report: directory does not exist: {(tmp_path / report_path).parent}"))
+        assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="only Windows paths have drives")
+    def test_report_on_another_drive_is_a_usage_error_and_changes_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """A --report path on another drive than the scanned path exits with code 2, since the report could not link to the files."""
+        target = tmp_path / "mod.py"
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
+        other_drive = "Y:" if tmp_path.drive.upper() == "Z:" else "Z:"
+
+        with pytest.raises(SystemExit) as excinfo:
+            migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", f"{other_drive}/report.md"])
+
+        assert_that(excinfo.value.code, equal_to(2))
+        assert_that(capsys.readouterr().err, contains_string(f"--report: not on the drive of {tmp_path}"))
         assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
 
