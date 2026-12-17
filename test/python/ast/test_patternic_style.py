@@ -7,10 +7,11 @@
 """Tests for the Pythonic-style (RST) AST pattern matching."""
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length, has_property, is_in, none, not_, same_instance
+from hamcrest import assert_that, equal_to, has_length, has_property, is_in, none, not_, same_instance
 
+from node_matchers import structurally_equal_to
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.pattern_kind import PatternKind
 
@@ -133,13 +134,6 @@ class TestPythonicStyle:
         simple = self.pattern_factory.create_statement("$pa")
         assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
 
-    def test_match_one_is_not_equal(self) -> None:
-        """AI: Verify a MATCH_ONE placeholder pattern is not equal to a concrete node it wasn't matched against."""
-        atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
-        PythonPatternFactory(self.factory)
-        match_one = self.pattern_factory.create("$pa")
-        assert_that(atu.children[0], not_(equal_to(match_one)))
-
     def test_is_match_all_stmt(self) -> None:
         """AI: Verify a MATCH_ALL placeholder pattern's node is contained within the parsed module."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
@@ -147,45 +141,36 @@ class TestPythonicStyle:
         assert_that(match_all, is_in(atu))
 
     def test_is_exact_match(self) -> None:
-        """AI: Verify the first statement in the module equals an independently parsed identical statement."""
+        """The first statement in the module is structurally equal to an independently parsed identical statement."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         first = atu.children[0]
         stmt = PythonRstNode.load_from_text("ba(55)")[0]
         assert_that(first, not_(same_instance(stmt)))
-        assert_that(first, equal_to(stmt))
+        assert_that(first, structurally_equal_to(stmt, RST_NODE_COMPARER))
 
     def test_match_exact_pattern(self) -> None:
-        """AI: Verify exactly one node in the module equals an exact (non-placeholder) statement pattern."""
+        """Exactly one statement in the module is structurally equal to the node of an exact statement pattern."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         stmt = self.pattern_factory.create_statement("ba(55)").node
-        result = [node for node in atu if node == stmt]
+        result = [node for node in atu if RST_NODE_COMPARER.are_nodes_equal(node, stmt)]
         assert_that(result, has_length(1))
 
     def test_match_single_pattern(self) -> None:
-        """AI: Verify a single-statement placeholder pattern matches none via equality but matches all statements via is_match."""
+        """AI: Verify a single-statement placeholder pattern matches all statements via is_match."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         match_any = self.pattern_factory.create_statement("$stmt")
-        result = [node for node in atu if node == match_any]
-        assert_that(result, empty())
         result = [node for node in atu if is_match(node, match_any, {})]
         assert_that(result, has_length(4))
 
-    def test_match_single_call_pattern(self) -> None:
-        """AI: Verify a call pattern with a placeholder argument matches no node via plain equality."""
-        atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
-        match_call = self.pattern_factory.create("$call($arg)")
-        result = [node for node in atu if node == match_call]
-        assert_that(result, has_length(0))
-
     def test_find_all_using_generic_matcher(self) -> None:
-        """AI: Verify an exact statement pattern equals only the matching node among the module's siblings."""
+        """Only the second statement of the module is structurally equal to the node of an exact statement pattern."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
         simple = self.pattern_factory.create_statement("ca(555)").node
-        assert_that(atu[0], not_(equal_to(simple)))
-        assert_that(atu[1], equal_to(simple))
-        assert_that(atu[2], not_(equal_to(simple)))
-        assert_that(atu[3], not_(equal_to(simple)))
-        result = [node for node in atu if node == simple]
+        assert_that(atu[0], not_(structurally_equal_to(simple, RST_NODE_COMPARER)))
+        assert_that(atu[1], structurally_equal_to(simple, RST_NODE_COMPARER))
+        assert_that(atu[2], not_(structurally_equal_to(simple, RST_NODE_COMPARER)))
+        assert_that(atu[3], not_(structurally_equal_to(simple, RST_NODE_COMPARER)))
+        result = [node for node in atu if RST_NODE_COMPARER.are_nodes_equal(node, simple)]
         assert_that(result, has_length(1))
 
     def test_slice_call(self) -> None:
