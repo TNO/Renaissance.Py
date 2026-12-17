@@ -16,8 +16,7 @@ from libcst import SimpleStatementLine
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.syntax_tree.match_finder import is_match
+from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import replace_dollar, use_dollar
@@ -67,6 +66,9 @@ class PythonPattern:
             return
         self.parser_kind = getattr(node, "parser_kind", type(node).__name__)
         self.semantic_kind = getattr(node, "semantic_kind", SemanticKind.NODE)
+        self.kind_key = getattr(node, "kind_key", self.parser_kind)
+        # Only a PythonRstNode tree has a NodeComparer; the matcher compares any other tree with ==.
+        self.comparer = RST_NODE_COMPARER if isinstance(node, PythonRstNode) else None
         self.pattern_kind = None
         self._derive_pattern_kind(node)
 
@@ -77,10 +79,6 @@ class PythonPattern:
             self.name: str = use_dollar(_placeholder_name(node))
         else:
             self.name = ""
-
-    def __eq__(self, other: NodeProtocol) -> bool:
-        """AI: Return whether `other` matches this pattern node."""
-        return is_match(other, self)
 
     def __repr__(self) -> str:
         """AI: Return a dollar-escaped repr of the wrapped node."""
