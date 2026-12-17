@@ -562,7 +562,7 @@ class TestPythonMatcher:
 
     def test_repeated_placeholder_matches_equal_code(self) -> None:
         """A placeholder that occurs twice matches when both places hold the same code."""
-        atu = self.factory.create_from_text("g(f(1), f(1))")
+        atu = PythonRstNode.load_from_text("g(f(1), f(1))")
         pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
         assert_that(match_pattern(atu.children, pattern), has_length(1))
 
@@ -576,6 +576,6 @@ class TestPythonMatcher:
     )
     def test_repeated_placeholder_rejects_other_code(self, code: str) -> None:
         """A placeholder that occurs twice does not match when the two places hold different code."""
-        atu = self.factory.create_from_text(code)
+        atu = PythonRstNode.load_from_text(code)
         pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
         assert_that(match_pattern(atu.children, pattern), empty())
