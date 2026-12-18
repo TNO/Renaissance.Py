@@ -40,8 +40,7 @@ The system supports sequence-based, kind-based, and structural matching with pla
 - With `within_matches=True`, they return every match, each one after the match that contains it: `outer`, then `inner`.
 - A match inside another match lies completely within it, so the two never partly overlap. When both are replaced
   separately, the inner replacement is a dominated change and is ignored, see
-  [Rewrite semantics](../concepts/rewrite-semantics.md#particular-combinations) and
-  [issue 286](https://github.com/TNO/Renaissance.Py/issues/286).
+  [Rewrite semantics](../concepts/rewrite-semantics.md#particular-combinations).
 - A find-and-replace also rewrites the matches inside the code captured by a placeholder, so both the outer and the
   inner match change, see [issue 100](https://github.com/TNO/Renaissance.Py/issues/100).
 
