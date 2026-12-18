@@ -188,7 +188,7 @@ Patterns may use ordinary source notation already known to developers.
 ### 2.3 Matching constraints inside a pattern
 
 A placeholder may occur more than once in a pattern.
-Every occurrence of a placeholder, except the first, is a *back reference*.
+Every occurrence of a placeholder, except the first, is a _back reference_.
 By repeating a placeholder, a pattern expresses an equivalence constraint: all occurrences of the placeholder must be bound to equivalent values.
 What equivalent means depends on the conceptual view:
 
