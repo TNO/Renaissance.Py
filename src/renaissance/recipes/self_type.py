@@ -22,7 +22,7 @@ METHODS = (
     f"@classmethod\ndef $f[$$type_parameters]($s: type[$t], {_PARAMETERS}) -> $t:\n    $$body",
     f"def __new__[$$type_parameters]($s: type[$t], {_PARAMETERS}) -> $t:\n    $$body",
 )
-TYPE_VARIABLES = ("$t = TypeVar($$args)", "$t = TypeVar($$args, $$names=$$values)")
+TYPE_VARIABLE = "$t = TypeVar($$args, **$$keywords)"
 FROM_IMPORT = "from $module import $$names"
 FUTURE_ANNOTATIONS = "from __future__ import annotations"
 SELF_MODULES = frozenset({"typing", "typing_extensions"})
@@ -57,9 +57,7 @@ class SelfType(PythonRefactoring):
         if self_name is None:
             return
         type_variables = {
-            match["$t"]: match.nodes[0].node.value
-            for text in TYPE_VARIABLES
-            for match in match_pattern(self.body, create(text), recursive=False)
+            match["$t"]: match.nodes[0].node.value for match in match_pattern(self.body, create(TYPE_VARIABLE), recursive=False)
         }
         converted = False
         for text in METHODS:
