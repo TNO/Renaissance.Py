@@ -55,13 +55,17 @@ The project is managed with [uv](https://docs.astral.sh/uv/); see its
 The Python dependencies, including the pinned `libclang` library used by `ClangASTNode`, are installed by `uv sync`.
 
 The `clang` compiler driver is a separate, external requirement: `ClangJsonASTNode` runs it as a subprocess to obtain a JSON AST dump.
-It should have the same LLVM major version as the bundled library. Print the version to install:
+It should have the same LLVM major version as the bundled library. Print the version to install by running this
+command from the project directory (the folder containing `pyproject.toml`). Like `uv sync`, it creates or updates
+the virtual environment in `.venv` within that folder; it writes nothing else:
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
 ```
 
-Then install that version. `winget` requires the exact version, while the other installers take the major version:
+Then install that version. `winget` requires the exact version, while the other installers take the major version.
+These commands install LLVM system-wide and can be run from any folder. Only the Debian command writes to the
+current folder (it downloads `llvm.sh`), so it starts with `cd /tmp`:
 
 ```powershell
 winget install LLVM.LLVM --version 22.1.4
@@ -69,7 +73,7 @@ winget install LLVM.LLVM --version 22.1.4
 
 ```bash
 # Debian, Ubuntu, or WSL
-wget https://apt.llvm.org/llvm.sh && chmod +x llvm.sh && sudo ./llvm.sh 22
+cd /tmp && wget https://apt.llvm.org/llvm.sh && chmod +x llvm.sh && sudo ./llvm.sh 22
 ```
 
 ```bash

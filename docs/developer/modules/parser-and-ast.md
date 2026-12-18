@@ -229,7 +229,9 @@ installed separately. Without it, every `clang_json` test fails.
 Both backends are compared against the same expectations in the cross-backend
 tests, so the driver should have the same LLVM major version as the bundled
 library. The bundled version is the one pinned in `pyproject.toml`. Print the
-LLVM version it corresponds to:
+LLVM version it corresponds to. Run it from the project directory (the folder
+containing `pyproject.toml`); like `uv sync`, it creates or updates the virtual
+environment in `.venv` within that folder and writes nothing else:
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
@@ -241,6 +243,9 @@ wheel build number.
 
 ### Install that version
 
+The commands below install LLVM system-wide. Except for the Debian script
+download, they can be run from any folder and write nothing to it.
+
 Windows, where the version must be given exactly as published. A major version
 alone is rejected with `No version found matching: 22`, and
 `winget show LLVM.LLVM --versions` lists the accepted values:
@@ -251,9 +256,12 @@ winget install LLVM.LLVM --version 22.1.4
 
 Debian, Ubuntu, or WSL. The distribution package is usually older than the
 pinned version, so install from the LLVM apt repository, which takes the major
-version and installs version-suffixed binaries such as `clang-22`:
+version and installs version-suffixed binaries such as `clang-22`. The script
+is downloaded to the current folder, so run these commands from a scratch
+folder such as `/tmp`:
 
 ```bash
+cd /tmp
 wget https://apt.llvm.org/llvm.sh
 chmod +x llvm.sh
 sudo ./llvm.sh 22
