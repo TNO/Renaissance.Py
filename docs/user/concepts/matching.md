@@ -196,11 +196,12 @@ What equivalent means depends on the conceptual view:
 * for strings and regular expressions, the bound texts must be identical.
 
 For ASTs, the kind of a repeated placeholder is not determined by its first occurrence.
-It is the kind of the highest AST node that is correct at all occurrences.
-For example, in the pattern `$f(); var = $f();`, the first occurrence on its own could bind the expression statement `foo();`,
-but the second occurrence can only bind an expression.
-Hence, `$f()` binds the expression `foo()` at both occurrences,
-and the pattern matches `foo(); var = foo();` but not `foo(); var = bar();`.
+It is the kind of the largest AST node that fits every occurrence.
+For example, in the C++ pattern `$x = $x + $v;`,
+the first `$x` can only bind an lvalue expression,
+while the second occurrence is, on its own, an implicit lvalue-to-rvalue conversion around that expression.
+Hence, `$x` binds the variable reference `a` at both occurrences,
+and the pattern matches `a = a + 1;` but not `a = b + 1;`.
 
 ## 3. Nested matches
 
