@@ -102,4 +102,5 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_private_type_parameter_check.py`
     - `test/python/ast/test_python_ast_util.py`
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`,
+  `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/integrations/python/ast/util.py`

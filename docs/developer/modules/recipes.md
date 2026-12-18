@@ -89,8 +89,9 @@ pages describe what they change and refuse; this page says where it is decided.
   `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, and `project_wide_imported_names` stays empty,
   so a declaration that other files import is removed.
 
-- `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. It is run with
-  `cli.py refactor`.
+- `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits. Each private type
+  parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
+  It is run with `cli.py refactor`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
   statements in those blocks. It is run with `cli.py refactor`.
@@ -124,6 +125,9 @@ a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BAS
 | `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `convert_declared_typevars`               |
 | `USED_IN_GENERIC_CLASS`                    | `convert_declared_typevars`               |
 | `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                      |
+| `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
+| `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
+| `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`               |
 
 In a rules tuple, the first rule that refuses decides the reason. Commenting out an entry switches its rule off, after
 which the recipe can write code that fails or breaks the files that import the name.

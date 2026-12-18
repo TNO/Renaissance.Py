@@ -64,24 +64,21 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 ### Known limitations
 
 - Type parameters of a `type` statement (`type A[_T] = list[_T]`) are not renamed.
-- A definition whose decorator or parameter default reads the old name, as in `@register(_T)` or `y=_T`, keeps its
-  underscore. Python evaluates decorators and defaults outside the scope of the type parameters
-  ([Generic functions](https://docs.python.org/3/reference/compound_stmts.html#generic-functions)), so that `_T` is
-  another name, but libcst's scope analysis places them inside and reports them as uses of the type parameter
-  ([Instagram/LibCST#1505](https://github.com/Instagram/LibCST/issues/1505)).
 
 ## Constraints
 
-The private type parameters of a definition all keep their underscore when one of them cannot be renamed:
+The private type parameters of a definition all keep their underscore when one of them cannot be renamed. The recipe
+records the reason for each of them.
+
+### New name not free { #feature-private-type-parameters-new-name-not-free }
+
+Dropping the underscore would clash:
 
 - the new name is not a valid name: `_` would become empty, `_class` would become `class`;
 - the new name would appear twice in the brackets, as in `def f[_T, T]`;
 - the new name is already used in the definition: it is read there, or it names a parameter, import or nested
   definition, for example;
-- another name in the definition differs only in its leading underscores, such as `__T` next to `_T`;
-- a use is in a string that is not a plain one-line string, such as `"list[" "_T]"`, a string with a prefix or one with
-  an escape;
-- a string inside a string annotation holds the old name, as in `"list['_T']"`.
+- another name in the definition differs only in its leading underscores, such as `__T` next to `_T`.
 
 Renaming `_T` here would make `return T` return the type parameter instead of the module-level `T`:
 
@@ -92,6 +89,42 @@ T = 1
 def f[_T](x: _T) -> _T:
     return T
 ```
+
+**What to do:** rename the other name, or rename the type parameter by hand.
+
+### Use cannot be rewritten { #feature-private-type-parameters-use-not-renameable }
+
+A use is in a string that is not a plain one-line string, such as an annotation split over concatenated strings, a
+string with a prefix or one with an escape. A use in a string inside a string annotation, as in `"list['_T']"`, is not
+rewritten either.
+
+<!-- fmt:off -->
+
+```python
+def f[_T](x: "list[" "_T]") -> _T: ...
+```
+
+<!-- fmt:on -->
+
+**What to do:** write the annotation as one string, or without quotes, and run the recipe again.
+
+### Read by a decorator or default { #feature-private-type-parameters-read-by-decorator-or-default }
+
+A decorator or parameter default reads the old name, as in `@register(_T)` or `y=_T`. Python evaluates decorators and
+defaults outside the scope of the type parameters
+([Generic functions](https://docs.python.org/3/reference/compound_stmts.html#generic-functions)), so that `_T` is
+another name, but libcst's scope analysis places them inside and reports them as uses of the type parameter
+([Instagram/LibCST#1505](https://github.com/Instagram/LibCST/issues/1505)).
+
+```python
+_T = 1
+
+
+@register(_T)
+def f[_T](x: _T) -> _T: ...
+```
+
+**What to do:** rename the type parameter by hand.
 
 ## Related concepts
 
@@ -107,6 +140,7 @@ def f[_T](x: _T) -> _T:
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/private_type_parameter_check.py`
+- `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/integrations/python/ast/util.py`
 
 ## API entry points
