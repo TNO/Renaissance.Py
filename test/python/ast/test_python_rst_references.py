@@ -57,6 +57,7 @@ class TestPythonRstReferences:
             pytest.param('def f[_T](x: "list[_T]") -> _T: ...\n', 0, [1, 2], id="string_annotation"),
             pytest.param('def f[_T](x: "" "_T") -> _T: ...\n', 0, [1, 2], id="concatenated_string_annotation"),
             pytest.param('s = "é"\n\n' + TYPE_PARAMETER_IN_FUNCTION, 0, [1, 2], id="non_ascii_before"),
+            pytest.param("x = 1\r\n\r\n" + TYPE_PARAMETER_IN_FUNCTION, 0, [1, 2], id="crlf_before"),
         ],
     )
     def test_binding_and_uses_point_at_each_other(self, code: str, binding: int, uses: list[int]) -> None:

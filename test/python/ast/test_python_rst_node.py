@@ -123,7 +123,6 @@ class TestPythonRstNode:
         assert_that(second_stmt.filename, equal_to("apple.py"))
         assert_that(atu.translation_unit, same_instance(second_stmt.translation_unit))
 
-    @pytest.mark.xfail(reason="Offsets count one byte per line ending, see #488.", raises=AssertionError, strict=True)
     def test_crlf_line_endings_keep_signatures(self) -> None:
         """Verify a statement after a CRLF line ending has its own source text as signature."""
         atu = PythonRstNode.load_from_text("x = 1\r\ny = x\r\n")
