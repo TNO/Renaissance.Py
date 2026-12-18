@@ -1230,6 +1230,16 @@ class TestAroundComposition:
 class TestContainedOperations:
     """Tests that a change is ignored when a replacement contains it, see the rewrite semantics."""
 
+    @staticmethod
+    def _rewriter_for_product() -> tuple[ASTRewriter, PatternMatch, PatternMatch]:
+        """Return a rewriter for `x = a * b`, the match of `a * b`, and the match of its operand `a`."""
+        factory = PythonFactory(PythonRstNode)
+        root = factory.create_from_text("x = a * b", "temp.py")
+        patterns = PythonPatternFactory(factory)
+        product = match_pattern([root], [patterns.create_expression("a * b")])[0]
+        operand = match_pattern([root], [patterns.create_expression("a")])[0]
+        return ASTRewriter(root), product, operand
+
     @pytest.mark.parametrize("outer_first", [pytest.param(True, id="outer_first"), pytest.param(False, id="inner_first")])
     @pytest.mark.parametrize(
         ("method", "texts"),
@@ -1242,15 +1252,20 @@ class TestContainedOperations:
     )
     def test_change_inside_a_replaced_node_is_ignored(self, method: str, texts: list[str], *, outer_first: bool) -> None:
         """Verify that only the replacement of `a * b` is applied when its operand `a` is changed too, in either order."""
-        factory = PythonFactory(PythonRstNode)
-        root = factory.create_from_text("x = a * b", "temp.py")
-        match = match_pattern([root], [PythonPatternFactory(factory).create_expression("$a * $b")])[0]
-        rewriter = ASTRewriter(root)
+        rewriter, product, operand = self._rewriter_for_product()
         if outer_first:
-            rewriter.replace("product", match.nodes)
-        getattr(rewriter, method)(*texts, match.expansions["$a"])
+            rewriter.replace("product", product)
+        getattr(rewriter, method)(*texts, operand)
         if not outer_first:
-            rewriter.replace("product", match.nodes)
+            rewriter.replace("product", product)
+        assert_that(rewriter.apply_to_string(), equal_to("x = product"))
+
+    def test_conflicting_changes_inside_a_replaced_node_are_ignored(self) -> None:
+        """Verify that two different replacements of the operand `a` do not conflict when `a * b` is replaced too."""
+        rewriter, product, operand = self._rewriter_for_product()
+        rewriter.replace("product", product)
+        rewriter.replace("first", operand)
+        rewriter.replace("second", operand)
         assert_that(rewriter.apply_to_string(), equal_to("x = product"))
 
     @pytest.mark.parametrize("outer_first", [pytest.param(True, id="outer_first"), pytest.param(False, id="inner_first")])
