@@ -18,10 +18,15 @@ lazy from pathlib import Path
 
 import pyright
 import pytest
-from hamcrest import assert_that, equal_to, not_, same_instance
+from hamcrest import assert_that, contains_inanyorder, equal_to, not_, same_instance
 
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
+from renaissance.recipes.type_parameter_rules import UnsafeReason
 
+NOT_FREE = UnsafeReason.NEW_NAME_NOT_FREE
+NOT_REWRITABLE = UnsafeReason.USE_NOT_RENAMEABLE
+READ_OUTSIDE = UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
 PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
 
 CAPTURED_OUTER_NAME = """\
@@ -65,14 +70,24 @@ def _type_check(source: str, directory: Path) -> list[_Diagnostic]:
     return [_Diagnostic(item["range"]["start"]["line"] + 1, item["severity"], item["message"]) for item in report["generalDiagnostics"]]
 
 
-def _run_recipe(source: str, directory: Path) -> str:
-    """Run PrivateTypeParameterCheck in memory on source, written to a file in directory, and return the resulting code."""
+def _run_in_memory(source: str, directory: Path) -> PrivateTypeParameterCheck:
+    """Run PrivateTypeParameterCheck in memory on source, written to a file in directory, and return the recipe."""
     file = directory / "x.py"
     file.write_text(source)
     recipe = PrivateTypeParameterCheck(file)
     recipe.in_memory = True
     recipe.run()
-    return recipe.apply_to_string()
+    return recipe
+
+
+def _run_recipe(source: str, directory: Path) -> str:
+    """Run PrivateTypeParameterCheck in memory on source, written to a file in directory, and return the resulting code."""
+    return _run_in_memory(source, directory).apply_to_string()
+
+
+def _kept(name: str, reason: UnsafeReason) -> Outcome:
+    """Return the outcome of a TypeVar name that keeps its underscore for reason."""
+    return Outcome(name, changed=False, reason=reason, kind="TypeVar")
 
 
 class TestPrivateTypeParameterCheck:
@@ -319,32 +334,74 @@ class TestPrivateTypeParameterCheck:
         assert_that(_run_recipe(textwrap.dedent(source), tmp_path), equal_to(textwrap.dedent(expected)))
 
     @pytest.mark.parametrize(
-        "source",
+        ("source", "outcomes"),
         [
-            pytest.param("def f[T](x: T) -> T:\n    return x\n", id="public_name"),
-            pytest.param("def f[_](x: _) -> _: ...\n", id="no_name_without_the_underscore"),
-            pytest.param("def f[_class](x: _class) -> _class: ...\n", id="new_name_is_a_keyword"),
-            pytest.param("def f[_T, T](x: _T, y: T) -> _T:\n    return x\n", id="new_name_already_a_type_parameter"),
-            pytest.param(CAPTURED_OUTER_NAME, id="new_name_read_in_the_definition"),
-            pytest.param(PARAMETER_WITH_THE_NEW_NAME, id="new_name_is_a_parameter"),
-            pytest.param("class Box[_T]:\n    def put[T](self, value: _T): ...\n", id="new_name_is_a_nested_type_parameter"),
-            pytest.param("class Box[_T]:\n    def put[__T](self, key: __T, value: _T): ...\n", id="nested_names_that_become_the_same"),
-            pytest.param("def f[_T](x: \"tuple[_T, list['_T']]\") -> _T: ...\n", id="use_in_a_string_inside_a_string"),
-            pytest.param('def f[_T](x: "list[" "_T]") -> _T: ...\n', id="use_in_a_concatenated_string"),
-            pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', id="use_in_a_prefixed_string"),
-            pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', id="use_in_a_string_with_an_escape"),
-            pytest.param('def f[_T](x: """list[_T]""") -> _T: ...\n', id="use_in_a_triple_quoted_string"),
-            pytest.param(OUTER_NAME_IN_A_DEFAULT, id="old_name_read_in_a_parameter_default"),
-            pytest.param(OUTER_NAME_IN_A_DECORATOR, id="old_name_read_in_a_decorator"),
+            pytest.param("def f[T](x: T) -> T:\n    return x\n", [], id="public_name"),
+            pytest.param("def f[_](x: _) -> _: ...\n", [_kept("_", NOT_FREE)], id="no_name_without_the_underscore"),
+            pytest.param("def f[_class](x: _class) -> _class: ...\n", [_kept("_class", NOT_FREE)], id="new_name_is_a_keyword"),
+            pytest.param(
+                "def f[_T, T](x: _T, y: T) -> _T:\n    return x\n",
+                [_kept("_T", NOT_FREE)],
+                id="new_name_already_a_type_parameter",
+            ),
+            pytest.param(CAPTURED_OUTER_NAME, [_kept("_T", NOT_FREE)], id="new_name_read_in_the_definition"),
+            pytest.param(PARAMETER_WITH_THE_NEW_NAME, [_kept("_T", NOT_FREE)], id="new_name_is_a_parameter"),
+            pytest.param(
+                "class Box[_T]:\n    def put[T](self, value: _T): ...\n",
+                [_kept("_T", NOT_FREE)],
+                id="new_name_is_a_nested_type_parameter",
+            ),
+            pytest.param(
+                "class Box[_T]:\n    def put[__T](self, key: __T, value: _T): ...\n",
+                [_kept("_T", NOT_FREE), _kept("__T", NOT_FREE)],
+                id="nested_names_that_become_the_same",
+            ),
+            pytest.param(
+                "def f[_T](x: \"tuple[_T, list['_T']]\") -> _T: ...\n",
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_inside_a_string",
+            ),
+            pytest.param('def f[_T](x: "list[" "_T]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_concatenated_string"),
+            pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_prefixed_string"),
+            pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_string_with_an_escape"),
+            pytest.param('def f[_T](x: """list[_T]""") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_triple_quoted_string"),
+            pytest.param(OUTER_NAME_IN_A_DEFAULT, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_parameter_default"),
+            pytest.param(OUTER_NAME_IN_A_DECORATOR, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_decorator"),
         ],
     )
-    def test_leaves_the_code_unchanged(self, tmp_path: Path, source: str) -> None:
-        """Nothing is renamed when the name is public, or when renaming is not safe.
+    def test_leaves_the_code_unchanged(self, tmp_path: Path, source: str, outcomes: list[Outcome]) -> None:
+        """Nothing is renamed when the name is public, or when renaming is not safe, and the outcome says why.
 
-        That is when the new name is invalid, taken or would capture a name, or a use is in a string that is not a plain
-        one-line string, or in a string inside another string.
+        That is when the new name is invalid, taken or would capture a name, a use is in a string that is not a plain
+        one-line string or in a string inside another string, or a decorator or parameter default reads the old name.
         """
-        assert_that(_run_recipe(source, tmp_path), equal_to(source))
+        recipe = _run_in_memory(source, tmp_path)
+
+        assert_that(recipe.apply_to_string(), equal_to(source))
+        assert_that(recipe.outcomes, contains_inanyorder(*outcomes))
+
+    @pytest.mark.parametrize(
+        ("source", "outcomes"),
+        [
+            pytest.param(
+                "def f[_T, **_P, *_Ts](x: _T) -> _T: ...\n",
+                [
+                    Outcome("_T", changed=True, kind="TypeVar"),
+                    Outcome("_P", changed=True, kind="ParamSpec"),
+                    Outcome("_Ts", changed=True, kind="TypeVarTuple"),
+                ],
+                id="each_kind",
+            ),
+            pytest.param(
+                f"{CAPTURED_OUTER_NAME}\n\ndef g[_T](x: _T) -> _T: ...\n",
+                [_kept("_T", NOT_FREE), Outcome("_T", changed=True, kind="TypeVar")],
+                id="kept_in_one_definition_renamed_in_another",
+            ),
+        ],
+    )
+    def test_outcomes_list_each_private_type_parameter(self, tmp_path: Path, source: str, outcomes: list[Outcome]) -> None:
+        """Each private type parameter of each definition is one outcome, with its kind."""
+        assert_that(_run_in_memory(source, tmp_path).outcomes, equal_to(outcomes))
 
     @pytest.mark.parametrize(
         "source",
