@@ -338,11 +338,11 @@ def match_pattern(
     patterns: Sequence[NodeProtocol],
     recursive: bool = True,
     *,
-    within_matches: bool = False,
+    contained: bool = False,
 ) -> Sequence[PatternMatch]:
     """Find all matches of patterns within src_nodes.
 
-    With recursive, the children of a node that does not match are searched too. With within_matches, the children of
+    With recursive, the children of a node that does not match are searched too. With contained, the children of
     the matched nodes are searched as well, and each match found there follows the match that contains it.
     """
     found_statements: list[PatternMatch] = []
@@ -353,14 +353,14 @@ def match_pattern(
         if found_position >= 0:
             matched_nodes = src_nodes[to_do : found_position + 1]
             found_statements.append(PatternMatch(matched_nodes, found_expansions, patterns))
-            if within_matches:
+            if contained:
                 for node in matched_nodes:
-                    found_statements.extend(match_pattern(getattr(node, "children", []), patterns, recursive, within_matches=True))
+                    found_statements.extend(match_pattern(getattr(node, "children", []), patterns, recursive, contained=True))
             to_do = found_position + 1
         else:
             if recursive:
                 children = getattr(src_nodes[to_do], "children", [])
-                found_statements.extend(match_pattern(children, patterns, recursive, within_matches=within_matches))
+                found_statements.extend(match_pattern(children, patterns, recursive, contained=contained))
             to_do += 1
     return found_statements
 
@@ -369,10 +369,10 @@ def find_all(
     src_nodes: Sequence[NodeProtocol],
     *patterns: Sequence[NodeProtocol],
     recursive: bool = True,
-    within_matches: bool = False,
+    contained: bool = False,
 ) -> Sequence[PatternMatch]:
     """Find all matches of any of the given patterns within src_nodes."""
-    return [m for pattern in patterns for m in match_pattern(src_nodes, pattern, recursive, within_matches=within_matches)]
+    return [m for pattern in patterns for m in match_pattern(src_nodes, pattern, recursive, contained=contained)]
 
 
 class MatchFinder:
@@ -383,10 +383,10 @@ class MatchFinder:
         src_nodes: Sequence[NodeProtocol],
         *patterns: Sequence[NodeProtocol],
         recursive: bool = True,
-        within_matches: bool = False,
+        contained: bool = False,
     ) -> Sequence[PatternMatch]:
         """Find all pattern matches in the given source nodes."""
-        return find_all(src_nodes, *patterns, recursive=recursive, within_matches=within_matches)
+        return find_all(src_nodes, *patterns, recursive=recursive, contained=contained)
 
     @staticmethod
     def match_pattern(
@@ -394,10 +394,10 @@ class MatchFinder:
         patterns: Sequence[NodeProtocol],
         recursive: bool = True,
         *,
-        within_matches: bool = False,
+        contained: bool = False,
     ) -> Sequence[PatternMatch]:
         """Match source nodes against a list of pattern nodes, optionally recursing into children."""
-        return match_pattern(src_nodes, patterns, recursive, within_matches=within_matches)
+        return match_pattern(src_nodes, patterns, recursive, contained=contained)
 
 
 # We should find the highest possible match.
