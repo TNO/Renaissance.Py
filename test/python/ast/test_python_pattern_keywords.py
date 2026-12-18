@@ -68,6 +68,18 @@ class TestPatternKeywords:
         assert_that(_find(pattern, "class C(Base, metaclass=M):\n    pass\n"), has_length(1))
         assert_that(_find(pattern, "class C(Other, metaclass=M):\n    pass\n"), has_length(0))
 
+    @pytest.mark.parametrize(
+        ("code", "expected_matches"),
+        [
+            pytest.param('T = TypeVar("T")\n', 0, id="no_keyword"),
+            pytest.param('T = TypeVar("T", bound=A)\n', 1, id="one_keyword"),
+            pytest.param('T = TypeVar("T", bound=A, covariant=True)\n', 0, id="two_keywords"),
+        ],
+    )
+    def test_multi_placeholders_for_a_name_and_value_match_one_keyword(self, code: str, expected_matches: int) -> None:
+        """Verify `$$names=$$values` in a call matches exactly one keyword argument, not any number of them."""
+        assert_that(_find("$t = TypeVar($$args, $$names=$$values)", code), has_length(expected_matches))
+
     def test_named_keyword_placeholder_still_captures_its_name_and_value(self) -> None:
         """Verify `$kw=$v` keeps matching one keyword argument and binding its name and value."""
         matches = _find("class $c($$bases, $kw=$v):\n    $$body", "class C(B, metaclass=M):\n    pass\n")

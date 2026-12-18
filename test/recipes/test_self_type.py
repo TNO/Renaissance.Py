@@ -270,6 +270,7 @@ class TestSelfType:
             ),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", int, str)'), id="constraints"),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", bound=int)'), id="other-bound"),
+            pytest.param(_module(COPY, typevar='T = TypeVar("T", bound="Shape", covariant=True)'), id="bound-and-another-keyword"),
             pytest.param(
                 f'{SELF_IMPORTED}import shapes\n\nT = TypeVar("T", bound=shapes.Base)\n\n\nclass Shape(list[int]):\n{COPY}',
                 id="other-bound-with-a-dot",
