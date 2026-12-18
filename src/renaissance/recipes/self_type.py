@@ -10,6 +10,7 @@ import ast
 import re
 lazy from collections.abc import Iterator, Sequence
 
+from renaissance.integrations.python.ast.util import bound_names
 from renaissance.recipes.import_edits import add_future_annotations, add_type_checking_import
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
@@ -86,7 +87,7 @@ class SelfType(PythonRefactoring):
 
     def _binds_another_self(self, self_imports: Sequence[PythonRstNode]) -> bool:
         """Return whether the module binds the name Self in another statement than self_imports."""
-        bindings = [node for statement in self.body for node in ast.walk(statement.node) if _binds(node, "Self")]
+        bindings = [node for statement in self.body for node in ast.walk(statement.node) if "Self" in bound_names(node)]
         return any(not any(node is known.node for known in self_imports) for node in bindings)
 
     def _can_be_self(self, method: PythonRstNode, name: str, declaration: ast.expr | None) -> bool:
@@ -195,7 +196,7 @@ def _is_bound_around(method: PythonRstNode, name: str) -> bool:
     """Return whether a class or function around method binds name, which then hides the name of the module."""
     node = method.parent
     while node is not None:
-        if isinstance(node.node, DEFINITIONS) and any(_binds(inner, name) for inner in _scope_nodes(node.node)):
+        if isinstance(node.node, DEFINITIONS) and any(name in bound_names(inner) for inner in _scope_nodes(node.node)):
             return True
         node = node.parent
     return False
@@ -271,18 +272,3 @@ def _imports_self(statement: ast.AST) -> bool:
         and statement.module in SELF_MODULES
         and any(alias.name == "Self" and alias.asname is None for alias in statement.names)
     )
-
-
-def _binds(node: ast.AST, name: str) -> bool:
-    """Return whether node binds name: an import, an assignment, a parameter, a type parameter, a function or a class."""
-    match node:
-        case ast.Import(names=aliases) | ast.ImportFrom(names=aliases):
-            return any((alias.asname or alias.name.split(".")[0]) == name for alias in aliases)
-        case ast.Name(id=bound, ctx=ast.Store()) | ast.arg(arg=bound):
-            return bound == name
-        case ast.FunctionDef(name=bound) | ast.AsyncFunctionDef(name=bound) | ast.ClassDef(name=bound):
-            return bound == name
-        case ast.TypeVar(name=bound) | ast.ParamSpec(name=bound) | ast.TypeVarTuple(name=bound):
-            return bound == name
-        case _:
-            return False

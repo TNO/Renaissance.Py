@@ -334,6 +334,7 @@ class TestSelfType:
                 id="annotated-metadata-with-the-name",
             ),
             pytest.param(_module(COPY, f"{SELF_NOT_IMPORTED}\nfrom mylib import Self\n"), id="other-self"),
+            pytest.param(_generic_module(COPY_GENERIC) + "\n\ntry: ...\nexcept ValueError as Self: ...\n", id="self-as-an-exception"),
             pytest.param(f"from typing import Self\n\n\nclass Shape[Self]:\n{COPY_GENERIC}", id="self-as-a-type-parameter"),
             pytest.param(
                 _generic_module("    def copy[T, Self](self: T, other: Self) -> T:\n        return self\n"),

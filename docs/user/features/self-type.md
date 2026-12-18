@@ -136,12 +136,14 @@ class C(A): ...
 
 - `test/recipes/test_self_type.py`
 - `test/recipes/test_import_edits.py`
+- `test/python/ast/test_python_ast_util.py`
 
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/self_type.py`
 - `src/renaissance/recipes/import_edits.py`
+- `src/renaissance/integrations/python/ast/util.py`
 
 ## API entry points
 
@@ -149,7 +151,8 @@ class C(A): ...
 python src/rejuvenation/cli.py refactor SelfType [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed.
+Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
+`__pycache__`.
 
 ## Change considerations
 
