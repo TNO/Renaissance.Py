@@ -49,33 +49,32 @@ in a generic way using multiple abstract syntax trees.
 
 ## Prerequisites
 
+The project is managed with [uv](https://docs.astral.sh/uv/); see its
+[installation instructions](https://docs.astral.sh/uv/getting-started/installation/) to install it.
+
 The Python dependencies, including the pinned `libclang` library used by `ClangASTNode`, are installed by `uv sync`.
 
 The `clang` compiler driver is a separate, external requirement: `ClangJsonASTNode` runs it as a subprocess to obtain a JSON AST dump.
-It should have the same LLVM major version as the bundled library. Print the version to install:
+It should have the same LLVM major version as the bundled library. Print the version to install by running this
+command from the project directory (the folder containing `pyproject.toml`):
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
 ```
 
-Then install that version. `winget` requires the exact version, while the other installers take the major version:
+Installing software, especially with administrator or `sudo` rights, gives it full control over your system.
+Only download from the official pages below, and read any script before running it with `sudo`.
 
-```powershell
-winget install LLVM.LLVM --version 22.1.4
-```
-
-```bash
-# Debian, Ubuntu, or WSL
-wget https://apt.llvm.org/llvm.sh && chmod +x llvm.sh && sudo ./llvm.sh 22
-```
-
-```bash
-# macOS
-brew install llvm@22
-```
+Then install that version from its LLVM release page,
+`https://github.com/llvm/llvm-project/releases/tag/llvmorg-<version>`, for example
+[LLVM 22.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-22.1.4).
+Choose the download for your platform, verify it with its signature as described on that page, and make sure the
+`bin` folder of the installation is on `PATH`; the Windows installer, for example, does not add
+`C:\Program Files\LLVM\bin` to it.
+A package manager, such as winget, Homebrew, or [apt.llvm.org](https://apt.llvm.org/), can be used instead, as long
+as it installs the same major version.
 
 Open a new terminal and check that `clang --version` reports the expected version.
-On Windows the installer does not add LLVM to `PATH`, so add `C:\Program Files\LLVM\bin` to it yourself.
 See [Clang prerequisites](docs/developer/modules/parser-and-ast.md#clang-prerequisites) for selecting a specific driver
 when it is not on `PATH`.
 
@@ -95,45 +94,78 @@ If the concrete AST has a different language then also a `PatternFactory` must b
 
 ## Installation Procedure
 
-The project is managed with [uv](https://docs.astral.sh/uv/). From the project directory:
+With [uv](#prerequisites) installed, run from the project directory:
 
 ```sh
 uv sync --group dev
 ```
 
-This creates the virtual environment, installs the interpreter pinned by `requires-python`, and installs the development tools.
+This creates the virtual environment in `.venv`, installs the interpreter pinned by `requires-python`, and installs the
+development tools, such as `pytest` and `ruff`, at the versions pinned in `uv.lock`.
+These tools need no separate installation: `uv run <tool>` runs them from `.venv`.
+The virtual environment does not need to be activated for this. When it is activated explicitly, for example with
+`.venv\Scripts\activate` on Windows or `source .venv/bin/activate` elsewhere, the terminal prompt starts with
+`(renaissance)`, the name of the project. `uv run` uses the environment implicitly and does not change the prompt.
 
-## Configuration and Verification
+## Verification
 
-Two steps are needed.
-By following these steps, you will have configured, installed, and verified the installation for the project.
+Run the tests from the project directory, in any terminal:
 
-### Configure the Environment
+```sh
+uv run pytest
+```
 
-- Open Visual Studio Code (VSCode).
+All tests should pass.
+Failing `clang_json` tests indicate that the `clang` driver is missing from `PATH`; see [Prerequisites](#prerequisites).
 
-- Ensure that the Python extension is installed.
+## Editor or IDE
 
-- Open the project folder in VSCode, or run the following command in the project directory:
+Any editor or IDE can be used. The minimal requirements follow from the checks that the
+[code quality workflow](.github/workflows/code-quality.yml) runs on every pull request:
+
+- Files are saved as UTF-8 with LF line endings, also on Windows. [.editorconfig](.editorconfig) declares this;
+  many editors apply it automatically, others need a plugin.
+
+- Python code is formatted and linted with ruff. Run from the project directory before committing:
+
+    ```sh
+    uv run ruff format
+    uv run ruff check --fix
+    ```
+
+An editor or IDE can be configured to automate these actions, for example to format with ruff on save.
+When it uses the Python interpreter in `.venv` (`.venv\Scripts\python.exe` on Windows, `.venv/bin/python` elsewhere),
+it also offers code completion, type checking, and test discovery based on the installed packages.
+
+### Example: Visual Studio Code
+
+The repository contains [.vscode/settings.json](.vscode/settings.json), which configures VS Code to format Python with
+ruff, apply ruff's fixes, and sort imports on save, to write LF line endings, and to run the tests with pytest.
+To use it:
+
+- Install the VS Code extensions for Python (`ms-python.python`), Ruff (`charliermarsh.ruff`), and, optionally,
+  EditorConfig (`EditorConfig.EditorConfig`); search for the identifier in the Extensions view (`Ctrl+Shift+X`).
+  The EditorConfig extension is optional because the settings already set LF line endings and VS Code saves as UTF-8
+  by default.
+
+- Open the project folder with **File > Open Folder**, or run the following command in the project directory:
 
     ```sh
     code .
     ```
 
-- Select the interpreter from the `.venv` directory.
+    This opens VS Code in the current folder. It requires the `code` command on `PATH`; the Windows and Linux
+    installers add it, on macOS run **Shell Command: Install 'code' command in PATH** from the Command Palette.
 
-### Verify the Installation
+- Select the interpreter: run **Python: Select Interpreter** from the Command Palette (`Ctrl+Shift+P`) and choose the
+  entry with the path `.\.venv\Scripts\python.exe` on Windows or `./.venv/bin/python` elsewhere; it is usually marked
+  as recommended. VS Code often selects it automatically. If it is not listed, choose **Enter interpreter path...** >
+  **Find...** and browse to that file in the project directory.
+  A new integrated terminal then shows `(renaissance)` before the prompt, meaning that the virtual environment, named
+  after the project, is active. The Ruff extension then uses the ruff in `.venv`, the version that the checks use.
 
-- Open the integrated terminal in VSCode.
-
-- Run the following command to execute the tests:
-
-    ```sh
-    uv run pytest
-    ```
-
-- Check the output to ensure all tests pass successfully.
-  Failing `clang_json` tests indicate that the `clang` driver is missing from `PATH`; see [Prerequisites](#prerequisites).
+These steps are optional: without the extensions, VS Code is a plain editor, and the commands above are run in a
+terminal.
 
 ## TODO
 
@@ -164,7 +196,7 @@ An incomplete list of todo's:
     - A pattern should also have a semantic kind to ensure that exotic patterns, like created with PatternFactory.create_statement("$placeholder"),
       will only match a statement node and not every AST node.
 
-- Improve rewriter to support both AST-based and character-based code rewritting
+- Improve rewriter to support both AST-based and character-based code rewriting
   (see [user documentation for details.](https://tno.github.io/Renaissance.Py/user/concepts/rewrite-semantics/))
 
 - Improve the rewriter such that the rewriter and the parser have exactly the same (internal) representation of the code,
