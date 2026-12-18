@@ -36,6 +36,7 @@ reviews:
 
         - CI already runs ruff, pyright, codespell, rumdl, pyproject-fmt, the lint budget and the guard rails in `tools/`
           (layering, encoding, line endings, copyright, PyHamcrest style). Do not repeat what they report.
+        - The lint budget covers `ruff --select ALL` and pyright's strict mode. Do not suggest code that either would reject.
         - Report a problem only with a concrete input or state that triggers it.
         - Do not request refactorings or fixes unrelated to the pull request. An open issue is a proposal, not a rule.
         - Point out when a pull request combines unrelated features or fixes.
@@ -47,23 +48,21 @@ reviews:
         `lazy` imports or `frozendict` as errors.
 
         Correctness:
-        - Find a node by identity (`is`). `==`, `in`, `.index` and `.remove` can select a different node that is
-          structurally equal.
-        - AST nodes are read-only and immutable.
+        - Distinguish node identity (the same parser node, possibly in different wrappers) from structural equality
+          (equivalent code, possibly at another position). Report code that needs one but uses the other, also through
+          `in`, `.index` or `.remove`. `is` is not reliable for every parser: tree-sitter creates new wrappers.
+        - Analyses and transformations treat AST nodes as read-only and immutable, so that they work with every parser.
+          A parser may provide mutable nodes.
         - Check offsets and slices for non-ASCII source: distinguish byte offsets from character offsets.
         - A rewrite must keep the encoding of the file, and the comments and layout outside the code it replaces.
-        - Use `zip(strict=True)` when the lengths must be equal.
 
         Design:
         - Suggest an existing function, dependency or ruff rule when new code duplicates it.
-        - Prefer fixing the cause over a workaround or a suppressed check. A suppression applies to one line and states its reason.
+        - Prefer fixing the cause over a workaround or a suppressed check.
         - Report private code that nothing uses, or that only its own tests use. Unused public API is not dead code:
           users of the framework call it.
         - A module parses with `ast` or with libcst, not with both.
         - Use a plain `for` loop for side effects, not a comprehension.
-
-        Typing:
-        - Prefer the actual type to `Any`.
         - Prefer a `lazy` import to an `if TYPE_CHECKING:` block.
 
         Docstrings and comments:
@@ -90,29 +89,24 @@ reviews:
 
     - path: "{test,features}/**/*.py"
       instructions: |
-        The test conventions are in `docs/developer/architecture/adr/08_pytest_suite.md`.
-
-        - New tests use `assert_that` with a PyHamcrest matcher, not a bare `assert`. Do not ask to convert existing tests.
+        - Do not ask to convert existing bare `assert` statements to PyHamcrest.
         - Choose the matcher that names the check (`instance_of`, `same_instance`, `has_item`) instead of comparing a
           Boolean expression with `True` or `False`.
-        - Use `@pytest.mark.parametrize`, with a tuple of argument names, for cases that differ only in their data.
+        - Use `@pytest.mark.parametrize` for cases that differ only in their data.
         - A test must be able to fail, and must assert the intended behaviour rather than the current output.
           A test that exposes a known bug is a strict `xfail`, not a weaker assertion.
-        - Assert each fact separately, and check that the docstring still describes the test.
+        - Check that the docstring still describes the test.
         - Report missing cases only when changed behaviour is untested. Do not ask for duplicate tests or tests of
           third-party packages.
 
     - path: "docs/**/*.md"
       instructions: |
-        Follow the policies in `docs/documentation-system/policies/mandatory/` and the templates in
-        `docs/documentation-system/templates/`.
-
         - The documentation describes the intended behaviour. When the code deviates from it, do not ask to document the
           limitation: report the deviation, and suggest linking an issue.
         - Check that the names, options, paths and examples in the text exist in the code.
         - Check that `docs/developer/feature-test-map/core.md` lists the tests and code files of a changed feature, and that
           a new page is in the index of its section and in the `nav` of `mkdocs.yml`.
-        - Use the terms of `docs/glossary.md`.
+        - Check that a new page follows the template for its type, and that the text uses the terms of the glossary.
         - Prefer short pages in British English: one idea per sentence, no repetition between pages, no implementation history.
         - Numbered lists use `1.` for every item.
 
@@ -125,3 +119,14 @@ reviews:
     # rumdl is the project's Markdown linter.
     markdownlint:
       enabled: false
+
+knowledge_base:
+  code_guidelines:
+    # The project documentation that CodeRabbit reviews against, and the files each part applies to.
+    filePatterns:
+      - files: "docs/glossary.md,docs/documentation-system/policies/**/*.md,docs/documentation-system/templates/*.md"
+        applyTo: "docs/**/*.md"
+      - files: "docs/glossary.md,docs/developer/coding-conventions.md,docs/developer/architecture/code-architecture.md"
+        applyTo: "**/*.py"
+      - files: "docs/developer/architecture/adr/08_pytest_suite.md"
+        applyTo: "{test,features}/**/*.py"
