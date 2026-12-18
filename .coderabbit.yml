@@ -1,0 +1,132 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+# Only settings that differ from CodeRabbit's defaults are listed here.
+
+language: en-GB
+
+# At most 250 characters. Review guidance belongs in path_instructions.
+tone_instructions: >-
+  Be concise and technical. Explain the concrete problem first, then the fix.
+  Put correctness, typing and maintainability before style. Only comment on what the pull request changes.
+
+reviews:
+  auto_review:
+    # Generated pull requests: dependency bumps and lint budget updates.
+    ignore_usernames:
+      - "dependabot[bot]"
+      - "github-actions[bot]"
+      - "renaissance-py-lint-budget[bot]"
+
+  path_filters:
+    - "!uv.lock"
+    # Test inputs, some deliberately malformed; mirrors [tool.ruff] extend-exclude in pyproject.toml.
+    - "!features/targets/**"
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Renaissance.Py is a Python framework for analysing and transforming source code. It finds code with syntax
+        patterns, filters the matches, and rewrites the source text. It supports Python, C, C++ and Java through several parsers.
+
+        - CI already runs ruff, pyright, codespell, rumdl, pyproject-fmt, the lint budget and the guard rails in `tools/`
+          (layering, encoding, line endings, copyright, PyHamcrest style). Do not repeat what they report.
+        - The lint budget covers `ruff --select ALL` and pyright's strict mode. Do not suggest code that either would reject.
+        - Report a problem only with a concrete input or state that triggers it.
+        - Do not request refactorings or fixes unrelated to the pull request. An open issue is a proposal, not a rule.
+        - Point out when a pull request combines unrelated features or fixes.
+        - When behaviour, names or command-line options change, check that the pages in `docs/` that describe them change too.
+
+    - path: "**/*.py"
+      instructions: |
+        The project targets Python 3.15 only. Do not suggest compatibility code for older versions, and do not report
+        `lazy` imports or `frozendict` as errors.
+
+        Correctness:
+        - Distinguish node identity (the same parser node, possibly in different wrappers) from structural equality
+          (equivalent code, possibly at another position). Report code that needs one but uses the other, also through
+          `in`, `.index` or `.remove`. `is` is not reliable for every parser: tree-sitter creates new wrappers.
+        - Analyses and transformations treat AST nodes as read-only and immutable, so that they work with every parser.
+          A parser may provide mutable nodes.
+        - Check offsets and slices for non-ASCII source: distinguish byte offsets from character offsets.
+        - A rewrite must keep the encoding of the file, and the comments and layout outside the code it replaces.
+
+        Design:
+        - Suggest an existing function, dependency or ruff rule when new code duplicates it.
+        - Prefer fixing the cause over a workaround or a suppressed check.
+        - Report private code that nothing uses, or that only its own tests use. Unused public API is not dead code:
+          users of the framework call it.
+        - A module parses with `ast` or with libcst, not with both.
+        - Use a plain `for` loop for side effects, not a comprehension.
+        - Prefer a `lazy` import to an `if TYPE_CHECKING:` block.
+
+        Docstrings and comments:
+        - Check that a docstring matches what the code does, not only that it exists. It should cover the parameters,
+          return value, side effects, exceptions and constraints that a caller needs to know.
+        - Prefer short docstrings. Do not ask for text that repeats the signature.
+        - A comment explains why, not what.
+
+    - path: "src/renaissance/{syntax_tree,common,utils}/**/*.py"
+      instructions: |
+        This is the core. It is independent of language and parser. Report knowledge of one language or parser that
+        belongs in `src/renaissance/integrations/`, also when no import gives it away.
+
+    - path: "src/renaissance/recipes/**/*.py"
+      instructions: |
+        A recipe rewrites source code that its author has never seen.
+
+        - Look for valid input that the recipe turns into code that is broken or behaves differently: nested scopes,
+          shadowed names, names that other files import, decorators, string annotations and comments.
+        - When a rewrite is not certainly safe, the recipe must leave the code unchanged.
+        - Recipes find and replace code with patterns, and take bindings, scopes and usages from the Python integration
+          (`referenced_by`, `references`). They do not import libcst.
+        - Report a recipe that repeats what a ruff rule already fixes; see `docs/developer/modules/rejected-recipes.md`.
+
+    - path: "{test,features}/**/*.py"
+      instructions: |
+        - Do not ask to convert existing bare `assert` statements to PyHamcrest.
+        - Choose the matcher that names the check (`instance_of`, `same_instance`, `has_item`) instead of comparing a
+          Boolean expression with `True` or `False`.
+        - Use `@pytest.mark.parametrize` for cases that differ only in their data.
+        - A test must be able to fail, and must assert the intended behaviour rather than the current output.
+          A test that exposes a known bug is a strict `xfail`, not a weaker assertion.
+        - Check that the docstring still describes the test.
+        - Report missing cases only when changed behaviour is untested. Do not ask for duplicate tests or tests of
+          third-party packages.
+
+    - path: "docs/**/*.md"
+      instructions: |
+        - The documentation describes the intended behaviour. When the code deviates from it, do not ask to document the
+          limitation: report the deviation, and suggest linking an issue.
+        - Check that the names, options, paths and examples in the text exist in the code.
+        - Check that `docs/developer/feature-test-map/core.md` lists the tests and code files of a changed feature, and that
+          a new page is in the index of its section and in the `nav` of `mkdocs.yml`.
+        - Check that a new page follows the template for its type, and that the text uses the terms of the glossary.
+        - Prefer short pages in British English: one idea per sentence, no repetition between pages, no implementation history.
+        - Numbered lists use `1.` for every item.
+
+  tools:
+    # ruff is the project's Python linter.
+    pylint:
+      enabled: false
+    flake8:
+      enabled: false
+    # rumdl is the project's Markdown linter.
+    markdownlint:
+      enabled: false
+
+knowledge_base:
+  code_guidelines:
+    # The project documentation that CodeRabbit reviews against, and the files each part applies to.
+    filePatterns:
+      - files: "docs/glossary.md,docs/documentation-system/policies/**/*.md,docs/documentation-system/templates/*.md"
+        applyTo: "docs/**/*.md"
+      - files: "docs/glossary.md,docs/developer/coding-conventions.md,docs/developer/architecture/code-architecture.md"
+        applyTo: "**/*.py"
+      - files: "docs/developer/architecture/adr/08_pytest_suite.md"
+        applyTo: "{test,features}/**/*.py"
