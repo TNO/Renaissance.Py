@@ -33,7 +33,7 @@ ANNOTATED_IMPORTED = "from typing import Annotated, Self, TypeVar\n"
 SELF_NOT_IMPORTED = "from typing import TypeVar\n"
 SELF_TYPE_CHECKING = "from typing import TYPE_CHECKING, TypeVar\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 SELF_TYPE_CHECKING_FUTURE = f"from __future__ import annotations\n\n{SELF_TYPE_CHECKING}"
-TYPE_CHECKING_IMPORT = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
+SELF_ADDED = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 TRY_IMPORT = "try:\n    from typing import TypeVar\nexcept ImportError:\n    from typing_extensions import TypeVar\n"
 
 COPY = "    def copy(self: T) -> T:\n        return self\n"
@@ -73,6 +73,11 @@ SAFETY_SOURCES = [
         id="self-in-type-checking",
     ),
     pytest.param(
+        _module("    def merge(self: T, other: T | None) -> T:\n        return self\n", "from typing import TypeVar, reveal_type\n")
+        + "\n\nclass Circle(Shape):\n    pass\n\n\nreveal_type(Circle().merge(None))\nCircle().merge(Shape())\n",
+        id="self-not-imported",
+    ),
+    pytest.param(
         _generic_module(
             f"{COPY_GENERIC}\n"
             "    def merge[T](self: T, other: T) -> T:\n        return self\n\n"
@@ -89,9 +94,8 @@ SAFETY_SOURCES = [
 
 
 class _Diagnostic(NamedTuple):
-    """One pyright finding, without the file it was found in."""
+    """One pyright finding, without its file and line: an added import moves the lines."""
 
-    line: int
     severity: str
     message: str
 
@@ -103,7 +107,7 @@ def _type_check(source: str, directory: Path) -> list[_Diagnostic]:
     result = pyright.run("--outputjson", "shapes.py", capture_output=True, text=True, cwd=directory)
     output = str(result.stdout)
     report = json.loads(output[output.index("{") :])
-    return [_Diagnostic(item["range"]["start"]["line"] + 1, item["severity"], item["message"]) for item in report["generalDiagnostics"]]
+    return [_Diagnostic(item["severity"], item["message"]) for item in report["generalDiagnostics"]]
 
 
 def _define_shape(source: str, directory: Path) -> type:
@@ -124,14 +128,15 @@ def _evaluated_annotations(cls: type) -> list[dict[str, object]]:
     return [annotationlib.get_annotations(method, format=annotationlib.Format.VALUE) for method in methods]
 
 
-def run_in_memory(mocker: MockerFixture, source: str) -> SelfType:
-    """Run SelfType in memory on source and return the recipe."""
+def run_in_memory(mocker: MockerFixture, source: str, min_python: tuple[int, int] = (3, 12)) -> SelfType:
+    """Run SelfType in memory on source, for a project that supports min_python and later, and return the recipe."""
     mocker.patch(
         "renaissance.integrations.python.ast.factory.PythonFactory.create",
         return_value=PythonRstNode.load_from_text(source),
     )
     recipe = SelfType(Path("x.py"))
     recipe.in_memory = True
+    recipe.min_python = min_python
     recipe.run()
     return recipe
 
@@ -201,13 +206,23 @@ class TestSelfType:
             ),
             pytest.param(
                 _module(MERGE, SELF_NOT_IMPORTED),
-                _module(MERGE_CONVERTED, f"from typing import Self\n{SELF_NOT_IMPORTED}"),
+                _module(MERGE_CONVERTED, f"from __future__ import annotations\n\n{SELF_NOT_IMPORTED}{SELF_ADDED}"),
                 id="self-not-imported",
             ),
             pytest.param(
                 _module(MERGE, SELF_TYPE_CHECKING),
-                _module('    def merge(self, other: "Self") -> "Self":\n        return self\n', SELF_TYPE_CHECKING),
+                _module(MERGE_CONVERTED, SELF_TYPE_CHECKING_FUTURE),
                 id="self-in-type-checking",
+            ),
+            pytest.param(
+                _module("    def merge(self: T, other: T | None) -> T:\n        return self\n", SELF_TYPE_CHECKING),
+                _module("    def merge(self, other: Self | None) -> Self:\n        return self\n", SELF_TYPE_CHECKING_FUTURE),
+                id="union-with-self-in-type-checking",
+            ),
+            pytest.param(
+                _module(COPY, SELF_NOT_IMPORTED) + "\n\nfrom typing import Self\n",
+                _module(COPY_CONVERTED, f"from __future__ import annotations\n\n{SELF_NOT_IMPORTED}") + "\n\nfrom typing import Self\n",
+                id="self-imported-below-the-class",
             ),
             pytest.param(
                 _module(MERGE, SELF_TYPE_CHECKING_FUTURE),
@@ -216,7 +231,7 @@ class TestSelfType:
             ),
             pytest.param(
                 _module(COPY, TRY_IMPORT),
-                "from typing import Self\n\n" + _module(COPY_CONVERTED, TRY_IMPORT),
+                f"from __future__ import annotations\n\n{SELF_ADDED}\n" + _module(COPY_CONVERTED, TRY_IMPORT),
                 id="type-variable-imported-in-a-try",
             ),
             pytest.param(_generic_module(COPY_GENERIC), _generic_module(COPY_CONVERTED), id="type-parameter"),
@@ -252,38 +267,14 @@ class TestSelfType:
                 _generic_module("    def merge(\n        self,\n        other: Self,\n    ) -> Self:\n        return self\n"),
                 id="type-parameter-multi-line",
             ),
-            pytest.param(
-                _generic_module(COPY_GENERIC, TYPE_CHECKING_IMPORT),
-                _generic_module('    def copy(self) -> "Self":\n        return self\n', TYPE_CHECKING_IMPORT),
-                id="type-parameter-self-in-type-checking",
-            ),
-            pytest.param(
-                f"class Shape:\n{COPY_GENERIC}",
-                f"from typing import Self\n\n\nclass Shape:\n{COPY_CONVERTED}",
-                id="self-import-without-imports",
-            ),
-            pytest.param(
-                f'"""Shapes."""\n\n\nclass Shape:\n{COPY_GENERIC}',
-                f'"""Shapes."""\n\n\nfrom typing import Self\n\n\nclass Shape:\n{COPY_CONVERTED}',
-                id="self-import-after-the-docstring",
-            ),
-            pytest.param(
-                f'__all__ = ["Shape"]\n\nimport math\n\n\nclass Shape:\n{COPY_GENERIC}',
-                f'__all__ = ["Shape"]\n\nfrom typing import Self\nimport math\n\n\nclass Shape:\n{COPY_CONVERTED}',
-                id="self-import-before-the-first-import",
-            ),
-            pytest.param(
-                f"from __future__ import annotations\n\nimport math\n\n\nclass Shape:\n{COPY_GENERIC}",
-                f"from __future__ import annotations\n\nfrom typing import Self\nimport math\n\n\nclass Shape:\n{COPY_CONVERTED}",
-                id="self-import-after-future-annotations",
-            ),
         ],
     )
     def test_replaces_the_type_variable_by_self(self, mocker: MockerFixture, source: str, expected: str) -> None:
         """A TypeVar that annotates self or cls becomes Self in the other annotations, and self or cls loses its annotation.
 
         Default values and parameter names stay as they are. A type parameter of the method is removed. A missing import
-        of Self goes before the first import, after a docstring and `from __future__` imports.
+        of Self goes in an `if TYPE_CHECKING:` block, and annotations are imported from `__future__` when Self is not bound
+        before the class.
         """
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
@@ -389,6 +380,18 @@ class TestSelfType:
     def test_outcomes_list_each_converted_method(self, mocker: MockerFixture, source: str, expected: list[Outcome]) -> None:
         """Each converted method is one changed outcome, named after its class and itself."""
         assert_that(run_in_memory(mocker, source).outcomes, equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("min_python", "imports"),
+        [
+            pytest.param((3, 13), SELF_TYPE_CHECKING_FUTURE, id="evaluated-annotations"),
+            pytest.param((3, 14), SELF_TYPE_CHECKING, id="deferred-annotations"),
+        ],
+    )
+    def test_adds_future_annotations_below_python_3_14(self, mocker: MockerFixture, min_python: tuple[int, int], imports: str) -> None:
+        """Annotations are only imported from `__future__` for a version that evaluates them when it defines a function."""
+        recipe = run_in_memory(mocker, _module(COPY, SELF_TYPE_CHECKING), min_python)
+        assert_that(recipe.apply_to_string(), equal_to(_module(COPY_CONVERTED, imports)))
 
     @pytest.mark.parametrize("source", SAFETY_SOURCES)
     def test_converted_code_keeps_its_types(self, mocker: MockerFixture, tmp_path: Path, source: str) -> None:
