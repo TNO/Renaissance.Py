@@ -30,9 +30,10 @@ This section documents the main user-visible features of the repository.
 
 1. [Observability and reporting](observability-and-reporting.md)
 
-## 5. Code modernization
+## 5. Typing modernisation
 
-1. [Type parameter modernization](type-parameter-modernization.md)
+1. [Typing modernisation](typing-modernisation.md)
+1. [PEP 695 type parameters](pep-695-type-parameters.md)
+1. [Self type](self-type.md)
 1. [Private type parameters](private-type-parameters.md)
 1. [TYPE_CHECKING to lazy imports](type-checking-to-lazy-imports.md)
-1. [Self type](self-type.md)

@@ -27,15 +27,17 @@ def run_ruff_import_cleanup(paths: Sequence[Path]) -> None:
     )
 
 
-def run_ruff_format(paths: Sequence[Path]) -> None:
-    """Format each whole file in place.
+def run_ruff_format(paths: Sequence[Path]) -> list[Path]:
+    """Format each whole file in place, and return the paths whose content changed.
 
     Runs `ruff format` with the ruff settings that apply to each path. Does nothing when paths is empty.
     """
     if not paths:
-        return
+        return []
+    before = {path: path.read_bytes() for path in paths}
     subprocess.run(  # noqa: S603 (fixed arguments plus the caller's paths, no shell)
         [sys.executable, "-m", "ruff", "format", *(str(path) for path in paths)],
         capture_output=True,
         check=False,
     )
+    return [path for path in paths if path.read_bytes() != before[path]]

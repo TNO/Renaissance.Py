@@ -38,10 +38,14 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
 
     """
 
-    def __init__(self, file: Path, node_class: type[NodeT] = PythonRstNode) -> None:
-        """Prepare a refactoring processor for file, parsed with node_class (the RST backend by default)."""
+    def __init__(self, file: Path, node_class: type[NodeT] = PythonRstNode, tree: NodeT | None = None) -> None:
+        """Prepare a refactoring processor for file, parsed with node_class (the RST backend by default).
+
+        tree is the file already parsed with node_class, such as the root of another recipe; the file is parsed
+        only when tree is None.
+        """
         factory = PythonFactory(node_class)
-        atu = factory.create(file)
+        atu = tree if tree is not None else factory.create(file)
         super().__init__(atu, factory, False)
         self.pattern_factory = PythonPatternFactory(self.factory)
         self.black_list_pattern = ".git"
@@ -132,7 +136,7 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
     @property
     def body(self) -> Sequence[NodeT]:
         """Return the module's top-level statements; with the CST backend, a simple statement comes as its whole line."""
-        root = cast("NodeT", cast("object", self.root))
+        root = self.root
         if isinstance(root, PythonCstNode):
             wrappers = root.translation_unit.wrappers
             return cast("Sequence[NodeT]", [wrappers[statement] for statement in root.translation_unit.atu.body])

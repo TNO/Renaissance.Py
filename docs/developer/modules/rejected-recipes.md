@@ -31,8 +31,8 @@ holds before rebuilding one.
 - Its only advantage was not needing `--unsafe-fixes`.
 - Legacy `Unpack[...]` is rare in real projects.
 
-**What to use instead**, after [Type parameter modernization](../../user/features/type-parameter-modernization.md) (which converts
-the `TypeVarTuple` declaration but leaves `Unpack[Ts]` as it is):
+**What to use instead**, after [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md) (which
+converts the `TypeVarTuple` declaration but leaves `Unpack[Ts]` as it is):
 
 ```shell
 ruff check --select UP044 --unsafe-fixes --target-version py311 --fix <path>
@@ -43,4 +43,4 @@ object.
 
 ## Related features
 
-- [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md)

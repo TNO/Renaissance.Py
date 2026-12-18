@@ -137,6 +137,7 @@ class C(A): ...
 - `test/recipes/test_self_type.py`
 - `test/recipes/test_import_edits.py`
 - `test/python/ast/test_python_ast_util.py`
+- `test/rejuvenation/test_migration_type_recipes.py`
 
 ## Implemented by code modules
 
@@ -144,6 +145,7 @@ class C(A): ...
 - `src/renaissance/recipes/self_type.py`
 - `src/renaissance/recipes/import_edits.py`
 - `src/renaissance/integrations/python/ast/util.py`
+- `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
 ## API entry points
 
@@ -153,6 +155,9 @@ python src/rejuvenation/cli.py refactor SelfType [FILE]
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
 `__pycache__`.
+
+The rule `self-type` of the migration CLI runs it too, after copying the declarations of imported type parameters into the
+file, see [Typing modernisation](typing-modernisation.md).
 
 ## Change considerations
 

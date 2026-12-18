@@ -46,33 +46,29 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code files:** `src/renaissance/common/rewriter.py`, `src/renaissance/syntax_tree/ast_rewriter.py`,
   `src/renaissance/utils/ast_utils.py`
 
-## 3. Type parameter modernization
+## 3. PEP 695 type parameters
 
-- **Feature:** [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- **Feature:** [PEP 695 type parameters](../../user/features/pep-695-type-parameters.md)
 - **Concepts:** [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
 - **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
 - **Test file(s):**
     - `test/recipes/test_type_parameter_check.py`
-    - `test/recipes/test_type_parameter_check_convert.py`
-    - `test/recipes/test_type_parameter_check_localize.py`
-    - `test/recipes/test_type_parameter_check_orphaned.py`
-    - `test/recipes/test_type_parameter_check_properties.py`
-    - `test/recipes/test_type_parameter_check_variance.py`
+    - `test/recipes/test_convert_type_parameters.py`
     - `test/recipes/test_type_parameter_declarations.py`
-    - `test/recipes/test_type_parameter_localization.py`
+    - `test/recipes/test_convert_type_parameters_variance.py`
+    - `test/recipes/test_remove_orphaned_type_parameters.py`
+    - `test/recipes/test_type_parameter_recipe_properties.py`
     - `test/recipes/test_type_parameter_rules.py`
-    - `test/recipes/test_step_runner.py`
     - `test/recipes/test_python_refactoring.py`
     - `test/utils/test_cst_utils.py`
     - `test/utils/test_import_resolution.py`
-    - `test/utils/test_ruff_utils.py`
     - `test/rejuvenation/test_migration_type_recipes.py`
-- **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
-  `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
-  `src/renaissance/recipes/type_parameter_uses.py`, `src/renaissance/recipes/step_runner.py`,
-  `src/renaissance/recipes/python_refactoring.py`,
+- **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`,
+  `src/renaissance/recipes/convert_type_parameters.py`, `src/renaissance/recipes/remove_orphaned_type_parameters.py`,
+  `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/type_parameter_declarations.py`,
+  `src/renaissance/recipes/type_parameter_uses.py`,
+  `src/renaissance/recipes/python_refactoring.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/utils/import_resolution.py`, `src/renaissance/utils/cst_utils.py`,
-  `src/renaissance/utils/ruff_utils.py`,
   `src/rejuvenation/migration_type_recipes.py`
 
 ## 4. TYPE_CHECKING to lazy imports
@@ -81,7 +77,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
 - **Test file(s):**
     - `test/recipes/test_type_checking_to_lazy.py`
-- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`
+    - `test/rejuvenation/test_migration_type_recipes.py`
+- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`, `src/renaissance/recipes/outcome.py`,
+  `src/rejuvenation/migration_type_recipes.py`
 
 ## 5. Self type
 
@@ -91,8 +89,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_self_type.py`
     - `test/recipes/test_import_edits.py`
     - `test/python/ast/test_python_ast_util.py`
+    - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/self_type.py`, `src/renaissance/recipes/import_edits.py`,
-  `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`
+  `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`,
+  `src/rejuvenation/migration_type_recipes.py`
 
 ## 6. Private type parameters
 
@@ -101,6 +101,19 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/recipes/test_private_type_parameter_check.py`
     - `test/python/ast/test_python_ast_util.py`
+    - `test/rejuvenation/test_migration_type_recipes.py`
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
-  `src/renaissance/integrations/python/ast/util.py`
+  `src/renaissance/integrations/python/ast/util.py`, `src/rejuvenation/migration_type_recipes.py`
+
+## 7. Typing modernisation
+
+- **Feature:** [Typing modernisation](../../user/features/typing-modernisation.md)
+- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Test file(s):**
+    - `test/rejuvenation/test_migration_type_recipes.py`
+    - `test/utils/test_import_resolution.py`
+    - `test/utils/test_ruff_utils.py`
+- **Code file(s):** `src/rejuvenation/migration_type_recipes.py`, `src/renaissance/recipes/outcome.py`,
+  `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/utils/import_resolution.py`,
+  `src/renaissance/utils/ruff_utils.py`

@@ -68,7 +68,8 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 ## Constraints
 
 The private type parameters of a definition all keep their underscore when one of them cannot be renamed. The recipe
-records the reason for each of them.
+records the reason for each of them. The migration CLI's report lists them under `NEEDS MANUAL REVIEW`, with the message
+given in *Constraints* of [Typing modernisation](typing-modernisation.md).
 
 ### New name not free { #feature-private-type-parameters-new-name-not-free }
 
@@ -109,7 +110,7 @@ def f[_T](x: "list[" "_T]") -> _T: ...
 
 <!-- fmt:on -->
 
-**What to do:** write the annotation as one string, or without quotes, and run the recipe again.
+**What to do:** write the annotation as one string, or without quotes, and run the tool again.
 
 A string that holds an expression counts as a use of the names in it, because the recipe cannot tell an ordinary string
 from a type. `print("T")` in the body of `def f[_T]` therefore keeps the underscore too, as a new name that is not free.
@@ -141,6 +142,7 @@ def f[_T](x: _T) -> _T: ...
 
 - `test/recipes/test_private_type_parameter_check.py`
 - `test/python/ast/test_python_ast_util.py`
+- `test/rejuvenation/test_migration_type_recipes.py`
 
 ## Implemented by code modules
 
@@ -148,6 +150,7 @@ def f[_T](x: _T) -> _T: ...
 - `src/renaissance/recipes/private_type_parameter_check.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/integrations/python/ast/util.py`
+- `src/rejuvenation/migration_type_recipes.py` (the migration CLI)
 
 ## API entry points
 
@@ -157,6 +160,8 @@ python src/rejuvenation/cli.py refactor PrivateTypeParameterCheck [FILE]
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
 `__pycache__`.
+
+The migration CLI runs it as its `private-names` rule, see [Typing modernisation](typing-modernisation.md).
 
 ## Change considerations
 
