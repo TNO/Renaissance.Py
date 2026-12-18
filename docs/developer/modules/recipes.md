@@ -36,6 +36,8 @@ pages describe what they change and refuse; this page says where it is decided.
   `if TYPE_CHECKING:` import blocks by lazy imports.
 - `src/renaissance/recipes/self_type.py`: `SelfType`, which replaces a `TypeVar` that annotates `self` or `cls` by
   `Self`.
+- `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`, which add an import
+  to the module of any recipe on the RST backend.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
@@ -211,11 +213,12 @@ method with another decorator are not matched. `TYPE_VARIABLE` matches the modul
 checks the bound against the bases of the class with `class_base_arguments`, and the type parameter or declaration and
 the uses of the name with `ast`. `_metaclasses` collects the metaclasses of the module, and `_is_bound_around` checks
 whether a class or function around the method binds the name. `_value_arguments` finds the arguments of `Literal` and
-`Annotated` that are not types. `_self_name` decides how `Self` is written: it matches `FROM_IMPORT` at module level and
-inside `TYPE_CHECKING_BLOCKS`, which it shares with `TypeCheckingToLazy`, and refuses the module when another statement
-binds `Self`. `_import_target` picks the statement to put a missing import of `Self` before. `_convert` replaces the
-first parameter by its name, the `type_params` node with its brackets by the remaining type parameters, and each use of
-the name in the other annotations (`_annotation_uses`) by `Self`.
+`Annotated` that are not types. `_self_imports` and `_guarded_self_imports` find the imports of `Self` at module level
+and inside `TYPE_CHECKING_BLOCKS`, which the recipe shares with `TypeCheckingToLazy`, and `_binds_another_self` refuses
+the module when another statement binds `Self`. `import_edits` adds the missing imports: `add_type_checking_import`
+finds an existing block with a pattern and inserts after its last statement, so that the comments in the block stay.
+`_convert` replaces the first parameter by its name, the `type_params` node with its brackets by the remaining type
+parameters, and each use of the name in the other annotations (`_annotation_uses`) by `Self`.
 
 ## Related features
 

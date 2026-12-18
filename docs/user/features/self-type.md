@@ -36,8 +36,13 @@ class Shape:
 **After:**
 
 ```python
-from typing import Self
+from __future__ import annotations
+
 from typing import TypeVar
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Self
 
 T = TypeVar("T", bound="Shape")
 
@@ -52,7 +57,7 @@ class Shape:
 
 ## Inputs
 
-A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exists.
+A `.py` file whose project targets Python 3.12 or later.
 
 ## Outputs / effects
 
@@ -63,14 +68,12 @@ A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exi
 - A type parameter `T` of the method is removed from its brackets: `def pair[T, U](self: T, other: U) -> T` becomes
   `def pair[U](self, other: U) -> Self`. Without other type parameters the brackets go.
 - A declaration `T = TypeVar(...)` stays, also when nothing uses it any more.
-- `Self` is written:
-    - as `Self` when it is imported from `typing` or `typing_extensions` at module level;
-    - as `"Self"` when it is only imported under `if TYPE_CHECKING:` and the module has no
-      `from __future__ import annotations`: `def copy(self) -> "Self"`. Python 3.12 and 3.13 evaluate annotations
-      when they define a function, so `Self` would raise `NameError`;
-    - as `Self` with `from typing import Self` added when it is not imported. The import goes before the first
-      module-level import, after a docstring and `from __future__` imports, or before the first statement when there
-      is no import. `ruff check --select I001 --fix` merges it with the other `typing` imports.
+- A missing import of `Self` is added under `if TYPE_CHECKING:`: at the end of an existing block, or in a new block after
+  the first group of imports. `ruff check --select I001 --fix` merges the new import of `TYPE_CHECKING` with the other
+  `typing` imports. [TYPE_CHECKING to lazy imports](type-checking-to-lazy-imports.md) turns the block into lazy imports.
+- `from __future__ import annotations` is added when `Self` is not bound before a converted method. Python 3.12 and 3.13
+  evaluate annotations when they define a function, so `Self` would raise `NameError`. It is not added when the
+  `min_python` attribute of the recipe is 3.14 or later; the default is 3.12.
 - The file is changed in place.
 
 ### Known limitations
@@ -84,6 +87,8 @@ A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exi
   cannot be assigned to a `list[Shape]`.
 - A class is recognised as a metaclass when it inherits from `type`, `ABCMeta`, `EnumMeta` or `EnumType`, directly or
   through classes in the same file. A metaclass that inherits from another imported metaclass is not recognised.
+- `from __future__ import annotations` applies to the whole file: code that reads annotations at runtime gets strings.
+- `typing.get_type_hints` raises `NameError` for a converted method when `Self` is only imported under `TYPE_CHECKING`.
 - When other type parameters stay, their brackets are written on one line, without the comments and line breaks
   inside them.
 
@@ -130,11 +135,13 @@ class C(A): ...
 ## Verified by test modules
 
 - `test/recipes/test_self_type.py`
+- `test/recipes/test_import_edits.py`
 
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/self_type.py`
+- `src/renaissance/recipes/import_edits.py`
 
 ## API entry points
 
