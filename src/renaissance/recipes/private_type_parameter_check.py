@@ -45,27 +45,46 @@ def _string_expression(string: PythonRstNode) -> ast.Expression | None:
         return None
 
 
-def _names_read(node: ast.AST) -> set[str]:
-    """Return the names node reads, including those inside a string that holds an expression, such as an annotation."""
+def _names_used(node: ast.AST) -> set[str]:
+    """Return the names node reads, assigns or declares `global` or `nonlocal`.
+
+    The names inside a string that holds an expression, such as an annotation, count too.
+    """
     names: set[str] = set()
     for child in ast.walk(node):
         if isinstance(child, ast.Name):
             names.add(child.id)
+        elif isinstance(child, (ast.Global, ast.Nonlocal)):
+            names.update(child.names)
         elif isinstance(child, ast.Constant) and isinstance(child.value, str):
             try:
                 expression = ast.parse(child.value, mode="eval")
             except SyntaxError:
                 continue
-            names |= _names_read(expression)
+            names |= _names_used(expression)
     return names
 
 
-def _has_nested_use(string: PythonRstNode, names: set[str]) -> bool:
-    """Return whether the expression string holds contains another string that reads one of names, as in `"list['_T']"`."""
-    expression = _string_expression(string)
+def _can_rename_in(use: PythonRstNode, names: set[str]) -> bool:
+    """Return whether names can be renamed in use: a name, or a plain one-line string literal that holds an expression.
+
+    The expression must not bind one of names itself, as a lambda can, nor hold another string that uses one of them.
+    """
+    if use.parser_kind == "Name":
+        return True
+    expression = _string_expression(use)
     if expression is None:
         return False
-    return any(names & _names_read(child) for child in ast.walk(expression) if isinstance(child, ast.Constant))
+    nodes = list(ast.walk(expression))
+    bound = {name for node in nodes for name in bound_names(node)}
+    nested = {name for node in nodes if isinstance(node, ast.Constant) for name in _names_used(node)}
+    return not names & (bound | nested)
+
+
+def _has_unresolved_string(definition: ast.AST, names: set[str], uses: Sequence[PythonRstNode]) -> bool:
+    """Return whether a string in definition holds an expression that uses one of names but is not in uses."""
+    strings = [node for node in ast.walk(definition) if isinstance(node, ast.Constant) and names & _names_used(node)]
+    return any(not any(use.node is string for use in uses) for string in strings)
 
 
 def _names_read_outside_the_type_parameters(definition: ast.AST) -> set[str]:
@@ -78,7 +97,7 @@ def _names_read_outside_the_type_parameters(definition: ast.AST) -> set[str]:
         expressions.extend(definition.decorator_list)
     if isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)):
         expressions.extend([*definition.args.defaults, *definition.args.kw_defaults])
-    return {name for expression in expressions if expression is not None for name in _names_read(expression)}
+    return {name for expression in expressions if expression is not None for name in _names_used(expression)}
 
 
 def _renamed_string(string: PythonRstNode, renames: dict[str, str]) -> str:
@@ -103,16 +122,16 @@ def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]
     """Return each name or string to change, with the old and new name, to rename the private type_parameters of definition.
 
     Return why they cannot all be renamed safely instead: NEW_NAME_NOT_FREE if a new name is not a valid identifier,
-    would appear twice in the brackets or is already read or bound in definition, with or without leading underscores,
+    would appear twice in the brackets or is already used or bound in definition, with or without leading underscores,
     READ_BY_DECORATOR_OR_DEFAULT if an old name is read by a decorator or parameter default, and USE_NOT_RENAMEABLE if a
-    use is neither a name nor a plain one-line string literal without nested uses.
+    use cannot be rewritten or a string that `referenced_by` does not list holds an old name.
     """
     declared = [type_parameter.children[0] for type_parameter in type_parameters]
     new_names = {name.name: name.name.lstrip("_") for name in declared if name.name.startswith("_")}
     if not new_names:
         return []
     names_bound = {name for node in ast.walk(definition.node) for name in bound_names(node)}
-    other_names = (_names_read(definition.node) | names_bound) - set(new_names)
+    other_names = (_names_used(definition.node) | names_bound) - set(new_names)
     final_names = [new_names.get(name.name, name.name) for name in declared]
     if (
         not all(new.isidentifier() and not keyword.iskeyword(new) for new in new_names.values())
@@ -122,17 +141,11 @@ def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]
         return UnsafeReason.NEW_NAME_NOT_FREE
     if set(new_names) & _names_read_outside_the_type_parameters(definition.node):
         return UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
-    renames: list[_Rename] = []
-    for name in declared:
-        if name.name not in new_names:
-            continue
-        uses = [reference.node for reference in name.referenced_by]
-        if not all(use.parser_kind == "Name" or _string_expression(use) is not None for use in uses):
-            return UnsafeReason.USE_NOT_RENAMEABLE
-        if any(_has_nested_use(use, set(new_names)) for use in uses):
-            return UnsafeReason.USE_NOT_RENAMEABLE
-        renames.extend((node, name.name, new_names[name.name]) for node in [name, *uses])
-    return renames
+    private = [(name, [reference.node for reference in name.referenced_by]) for name in declared if name.name in new_names]
+    uses = [use for _, name_uses in private for use in name_uses]
+    if not all(_can_rename_in(use, set(new_names)) for use in uses) or _has_unresolved_string(definition.node, set(new_names), uses):
+        return UnsafeReason.USE_NOT_RENAMEABLE
+    return [(node, name.name, new_names[name.name]) for name, name_uses in private for node in [name, *name_uses]]
 
 
 class PrivateTypeParameterCheck(PythonRefactoring):
