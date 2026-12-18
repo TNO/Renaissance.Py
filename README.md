@@ -63,27 +63,19 @@ the virtual environment in `.venv` within that folder; it writes nothing else:
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
 ```
 
-Then install that version. `winget` requires the exact version, while the other installers take the major version.
-These commands install LLVM system-wide and can be run from any folder. Only the Debian command writes to the
-current folder (it downloads `llvm.sh`), so it starts with `cd /tmp`:
+Installing software, especially with administrator or `sudo` rights, gives it full control over your system.
+Only download from the official pages below, and read any script before running it with `sudo`.
 
-```powershell
-# Windows, in a terminal started with "Run as administrator"
-winget install LLVM.LLVM --version 22.1.4
-```
-
-```bash
-# Debian, Ubuntu, or WSL
-cd /tmp && wget https://apt.llvm.org/llvm.sh && chmod +x llvm.sh && sudo ./llvm.sh 22
-```
-
-```bash
-# macOS
-brew install llvm@22
-```
+Then install that version from its LLVM release page,
+`https://github.com/llvm/llvm-project/releases/tag/llvmorg-<version>`, for example
+[LLVM 22.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-22.1.4).
+Choose the download for your platform, verify it with its signature as described on that page, and make sure the
+`bin` folder of the installation is on `PATH`; the Windows installer, for example, does not add
+`C:\Program Files\LLVM\bin` to it.
+A package manager, such as winget, Homebrew, or [apt.llvm.org](https://apt.llvm.org/), can be used instead, as long
+as it installs the same major version.
 
 Open a new terminal and check that `clang --version` reports the expected version.
-On Windows the installer does not add LLVM to `PATH`, so add `C:\Program Files\LLVM\bin` to it yourself.
 See [Clang prerequisites](docs/developer/modules/parser-and-ast.md#clang-prerequisites) for selecting a specific driver
 when it is not on `PATH`.
 

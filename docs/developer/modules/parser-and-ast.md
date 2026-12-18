@@ -243,37 +243,29 @@ wheel build number.
 
 ### Install that version
 
-The commands below install LLVM system-wide. Except for the Debian script
-download, they can be run from any folder and write nothing to it.
+Installing software, especially with administrator or `sudo` rights, gives it
+full control over your system. Only download from the official pages below, and
+read any script before running it with `sudo`.
 
-Windows, where the version must be given exactly as published. A major version
-alone is rejected with `No version found matching: 22`, and
-`winget show LLVM.LLVM --versions` lists the accepted values. The installer
-writes to `C:\Program Files\LLVM` and so needs administrator rights: run the
-command in a terminal started with "Run as administrator":
+Install that version from its LLVM release page,
+`https://github.com/llvm/llvm-project/releases/tag/llvmorg-<version>`, for
+example [LLVM 22.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-22.1.4).
+It offers downloads for Windows, Linux, and macOS, each with a signature, and
+describes how to verify a download with it. Make sure the `bin` folder of the
+installation is on `PATH`, or point `RENAISSANCE_CLANG` at the driver as
+described below.
 
-```powershell
-winget install LLVM.LLVM --version 22.1.4
-```
+A package manager can be used instead, as long as it installs the same major
+version. Things to know about the common ones:
 
-Debian, Ubuntu, or WSL. The distribution package is usually older than the
-pinned version, so install from the LLVM apt repository, which takes the major
-version and installs version-suffixed binaries such as `clang-22`. The script
-is downloaded to the current folder, so run these commands from a scratch
-folder such as `/tmp`:
-
-```bash
-cd /tmp
-wget https://apt.llvm.org/llvm.sh
-chmod +x llvm.sh
-sudo ./llvm.sh 22
-```
-
-macOS, using the versioned formula:
-
-```bash
-brew install llvm@22
-```
+- winget (`LLVM.LLVM`) needs the version exactly as published, such as
+  `22.1.4`; `winget show LLVM.LLVM --versions` lists them. Like the installer
+  from the release page, it installs into `C:\Program Files\LLVM`, which needs
+  administrator rights, and does not add `C:\Program Files\LLVM\bin` to `PATH`.
+- [apt.llvm.org](https://apt.llvm.org/), for Debian, Ubuntu, and WSL, takes the
+  major version and installs version-suffixed binaries such as `clang-22`,
+  while `clang` remains the usually older distribution version.
+- Homebrew has versioned formulas such as `llvm@22`.
 
 Open a new terminal afterwards, so that the updated `PATH` is picked up, and
 check that the driver is reachable and reports the expected version:
@@ -282,9 +274,8 @@ check that the driver is reachable and reports the expected version:
 clang --version
 ```
 
-On Windows the installer does not add LLVM to `PATH`, so this reports that
-`clang` is not recognized even though the install succeeded. Either add
-`C:\Program Files\LLVM\bin` to `PATH`, or point `RENAISSANCE_CLANG` at the
+When `clang` is not recognized even though the install succeeded, its `bin`
+folder is not on `PATH`. Either add it, or point `RENAISSANCE_CLANG` at the
 driver as described below.
 
 ### Select a specific driver
