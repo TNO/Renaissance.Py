@@ -40,6 +40,7 @@ The system supports sequence-based, kind-based, and structural matching with pla
 - The default is faster, as it does not search inside a match. It also prevents unnecessary changes: a change to an inner
   match is ignored when the outer match is replaced.
 - With `contained=True`, they return every match, each one after the match that contains it: `outer`, then `inner`.
+  With several patterns, `find_all` returns the matches pattern by pattern, so this order holds only within a pattern.
 - A match inside another match lies completely within it, so the two never partly overlap. When both are replaced
   separately, the inner replacement is a dominated change and is ignored, see
   [Rewrite semantics](../concepts/rewrite-semantics.md#particular-combinations).
