@@ -68,6 +68,7 @@ def _commit_message(*paragraphs: str) -> str:
 _SELF_METHOD = "class Shape:\n    def copy{brackets}(self{annotation}) -> {returns}:\n        return self\n"
 _SELF_TYPEVAR_METHOD = _SELF_METHOD.format(brackets="", annotation=": T", returns="T")
 _SELF_CONVERTED = _SELF_METHOD.format(brackets="", annotation="", returns="Self")
+_SELF_IMPORT = "from __future__ import annotations\n\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 
 # Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
@@ -413,19 +414,19 @@ class TestSelfType:
         [
             pytest.param(
                 _SELF_METHOD.format(brackets="[S]", annotation=": S", returns="S"),
-                f"from typing import Self\n\n\n{_SELF_CONVERTED}",
+                f"{_SELF_IMPORT}\n\n{_SELF_CONVERTED}",
                 "    1 method uses Self\n",
                 id="type-parameter",
             ),
             pytest.param(
                 f'from typing import TypeVar\n\nT = TypeVar("T")\n\n\n{_SELF_TYPEVAR_METHOD}',
-                f"from typing import Self\n\n\n{_SELF_CONVERTED}",
+                f"{_SELF_IMPORT}\n\n{_SELF_CONVERTED}",
                 "    `T`: unused declaration removed\n    1 method uses Self\n",
                 id="typevar-is-not-listed-as-converted",
             ),
             pytest.param(
                 f"{LEGACY_TYPEVAR_SOURCE}\n\n{_SELF_TYPEVAR_METHOD}",
-                f"from typing import Self\n\n\ndef identity[T](x: T) -> T:\n    return x\n\n\n{_SELF_CONVERTED}",
+                f"{_SELF_IMPORT}\n\ndef identity[T](x: T) -> T:\n    return x\n\n\n{_SELF_CONVERTED}",
                 "    `T`: converted to PEP 695 in functions\n    1 method uses Self\n",
                 id="typevar-shared-with-a-function",
             ),
