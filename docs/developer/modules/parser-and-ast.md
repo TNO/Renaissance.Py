@@ -248,7 +248,9 @@ download, they can be run from any folder and write nothing to it.
 
 Windows, where the version must be given exactly as published. A major version
 alone is rejected with `No version found matching: 22`, and
-`winget show LLVM.LLVM --versions` lists the accepted values:
+`winget show LLVM.LLVM --versions` lists the accepted values. The installer
+writes to `C:\Program Files\LLVM` and so needs administrator rights: run the
+command in a terminal started with "Run as administrator":
 
 ```powershell
 winget install LLVM.LLVM --version 22.1.4

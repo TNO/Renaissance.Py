@@ -68,6 +68,7 @@ These commands install LLVM system-wide and can be run from any folder. Only the
 current folder (it downloads `llvm.sh`), so it starts with `cd /tmp`:
 
 ```powershell
+# Windows, in a terminal started with "Run as administrator"
 winget install LLVM.LLVM --version 22.1.4
 ```
 
