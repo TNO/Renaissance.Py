@@ -190,11 +190,12 @@ that file.
 return annotation and of a `class`, each with `[$$tps]`; they are matched with `contained=True`, so the
 definitions nested in a match are found too. The name of a type parameter is its first child, and its uses come from
 `referenced_by`, so a module-level `_T` of the same name is left alone. `_renames` refuses all private type parameters
-of a definition when a new name is not a valid identifier, would appear twice in its brackets, or is read
-(`_names_read`, which also parses strings) or bound (`bound_names`) in the definition. That comparison ignores leading
-underscores, because `__T` and `_T` of nested definitions would both become `T`. It also refuses them when a decorator
-or parameter default reads an old name (`_names_read_outside_the_type_parameters`), or when a use is a string that
-`_string_expression` does not accept or that holds another string with an old name (`_has_nested_use`). The
+of a definition when a new name is not a valid identifier, would appear twice in its brackets, or is used
+(`_names_used`, which also parses strings and reads `global` and `nonlocal`) or bound (`bound_names`) in the definition.
+That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`. It also
+refuses them when a decorator or parameter default reads an old name (`_names_read_outside_the_type_parameters`), when a
+use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name but is not in
+`referenced_by` (`_has_unresolved_string`), such as a string in a bound, a base class or a `type` statement. The
 decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope, so
 `referenced_by` lists their reads of the old name as uses. `run` collects the renames by offset before it replaces
 anything, because one string can hold the type parameters of a method and of its class; `_renamed_string` renames the

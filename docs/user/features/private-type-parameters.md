@@ -76,8 +76,8 @@ Dropping the underscore would clash:
 
 - the new name is not a valid name: `_` would become empty, `_class` would become `class`;
 - the new name would appear twice in the brackets, as in `def f[_T, T]`;
-- the new name is already used in the definition: it is read there, or it names a parameter, import or nested
-  definition, for example;
+- the new name is already used in the definition: it is read there, declared `global` or `nonlocal`, or it names a
+  parameter, import or nested definition, for example;
 - another name in the definition differs only in its leading underscores, such as `__T` next to `_T`.
 
 Renaming `_T` here would make `return T` return the type parameter instead of the module-level `T`:
@@ -94,9 +94,12 @@ def f[_T](x: _T) -> _T:
 
 ### Use cannot be rewritten { #feature-private-type-parameters-use-not-renameable }
 
-A use is in a string that is not a plain one-line string, such as an annotation split over concatenated strings, a
-string with a prefix or one with an escape. A use in a string inside a string annotation, as in `"list['_T']"`, is not
-rewritten either.
+A string in the definition uses the old name, and the recipe cannot rewrite it safely:
+
+- it is not a plain one-line string, but split over concatenated strings, or with a prefix or an escape;
+- it holds another string with the old name, as in `"list['_T']"`;
+- it binds the old name itself, as in `"(lambda _T: _T)(int)"`;
+- it is not an annotation or an argument of `cast`, as in the bound of `def f[_T, _U: "list[_T]"]`.
 
 <!-- fmt:off -->
 
@@ -107,6 +110,9 @@ def f[_T](x: "list[" "_T]") -> _T: ...
 <!-- fmt:on -->
 
 **What to do:** write the annotation as one string, or without quotes, and run the recipe again.
+
+A string that holds an expression counts as a use of the names in it, because the recipe cannot tell an ordinary string
+from a type. `print("T")` in the body of `def f[_T]` therefore keeps the underscore too, as a new name that is not free.
 
 ### Read by a decorator or default { #feature-private-type-parameters-read-by-decorator-or-default }
 
@@ -149,7 +155,8 @@ def f[_T](x: _T) -> _T: ...
 python src/rejuvenation/cli.py refactor PrivateTypeParameterCheck [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed.
+Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
+`__pycache__`.
 
 ## Change considerations
 

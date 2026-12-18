@@ -151,7 +151,8 @@ class C(A): ...
 python src/rejuvenation/cli.py refactor SelfType [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed.
+Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
+`__pycache__`.
 
 ## Change considerations
 
