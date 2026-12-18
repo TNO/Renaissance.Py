@@ -72,6 +72,8 @@ Three cases
   or a call, named (`metaclass=M`) or unpacked (`**options`), and captures each one as an AST node.
 - A single keyword argument written with placeholders, such as `$kw=$v`, matches exactly one named keyword argument,
   not an unpacked one such as `**options`.
+- `$$names=$$values` in a call also matches exactly one keyword argument, since a keyword argument has one name and one
+  value. Use `**$$kws` to match any number.
 
 ## Scenario: Placeholders for imported names
 
@@ -88,6 +90,9 @@ Three cases
 - Python keeps each kind of parameter in its own list, so a pattern names one placeholder per kind:
   `def $f($$positional_only, /, $$params=$$defaults, *$$varargs, $$keyword_only=$$keyword_defaults, **$$kwargs):`
   matches every function, whatever kinds of parameters it has.
+- `$$params=$$defaults` matches any number of parameters of its kind, with or without a default value. `$$params`
+  captures each parameter, and `$$defaults` only the default values that are present: `a`, `b` and `1` for
+  `def f(a, b=1):`.
 - `$$args` alone, as in `def $f($$args):`, matches only positional-or-keyword parameters without a default value.
   What a lone `$$args` should match is open in [issue 22](https://github.com/TNO/Renaissance.Py/issues/22).
 - `$a` alone, as in `def $f($a):`, captures a whole parameter, with its annotation: `x: int`.
