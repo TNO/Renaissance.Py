@@ -39,6 +39,20 @@ PARAMETER_WITH_THE_NEW_NAME = """\
 def f[_T](T: int) -> str:
     return type(_T).__name__
 """
+GLOBAL_WITH_THE_NEW_NAME = """\
+T = 1
+
+def f[_T](x: int) -> str:
+    global T
+    return type(_T).__name__
+"""
+NONLOCAL_WITH_THE_NEW_NAME = """\
+def outer():
+    T = 1
+    def f[_T](x: _T):
+        def inner():
+            nonlocal T
+"""
 OUTER_NAME_IN_A_DEFAULT = """\
 _T = 1
 
@@ -346,6 +360,18 @@ class TestPrivateTypeParameterCheck:
             ),
             pytest.param(CAPTURED_OUTER_NAME, [_kept("_T", NOT_FREE)], id="new_name_read_in_the_definition"),
             pytest.param(PARAMETER_WITH_THE_NEW_NAME, [_kept("_T", NOT_FREE)], id="new_name_is_a_parameter"),
+            pytest.param(GLOBAL_WITH_THE_NEW_NAME, [_kept("_T", NOT_FREE)], id="new_name_is_declared_global"),
+            pytest.param(NONLOCAL_WITH_THE_NEW_NAME, [_kept("_T", NOT_FREE)], id="new_name_is_declared_nonlocal"),
+            pytest.param(
+                'def f[_T](x: "tuple[_T, (lambda _T: _T)(int)]") -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_that_binds_the_old_name",
+            ),
+            pytest.param(
+                "def f[_T, _U: 'list[_T]'](x: _T, y: _U) -> _T: ...\n",
+                [_kept("_T", NOT_REWRITABLE), _kept("_U", NOT_REWRITABLE)],
+                id="use_in_a_string_outside_an_annotation",
+            ),
             pytest.param(
                 "class Box[_T]:\n    def put[T](self, value: _T): ...\n",
                 [_kept("_T", NOT_FREE)],
@@ -373,7 +399,8 @@ class TestPrivateTypeParameterCheck:
         """Nothing is renamed when the name is public, or when renaming is not safe, and the outcome says why.
 
         That is when the new name is invalid, taken or would capture a name, a use is in a string that is not a plain
-        one-line string or in a string inside another string, or a decorator or parameter default reads the old name.
+        one-line string, that holds another such string or binds the old name itself, or that is not an annotation, or a
+        decorator or parameter default reads the old name.
         """
         recipe = _run_in_memory(source, tmp_path)
 
@@ -444,6 +471,7 @@ class TestPrivateTypeParameterCheck:
         [
             pytest.param(CAPTURED_OUTER_NAME, 1, id="new_name_read_in_the_definition"),
             pytest.param(PARAMETER_WITH_THE_NEW_NAME, "TypeVar", id="new_name_is_a_parameter"),
+            pytest.param(GLOBAL_WITH_THE_NEW_NAME, "TypeVar", id="new_name_is_declared_global"),
         ],
     )
     def test_renaming_to_a_name_in_use_would_change_what_it_returns(self, tmp_path: Path, source: str, expected: object) -> None:
