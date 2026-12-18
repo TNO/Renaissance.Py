@@ -29,6 +29,7 @@ from renaissance.recipes.self_type import SelfType
 PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
 
 SELF_IMPORTED = "from typing import Self, TypeVar\n"
+ANNOTATED_IMPORTED = "from typing import Annotated, Self, TypeVar\n"
 SELF_NOT_IMPORTED = "from typing import TypeVar\n"
 SELF_TYPE_CHECKING = "from typing import TYPE_CHECKING, TypeVar\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 SELF_TYPE_CHECKING_FUTURE = f"from __future__ import annotations\n\n{SELF_TYPE_CHECKING}"
@@ -57,6 +58,7 @@ SAFETY_SOURCES = [
         _module(
             "    def __new__(cls: type[T]) -> T:\n        return object.__new__(cls)\n\n"
             f"{COPY}\n{MERGE}\n"
+            '    def tag(self: T, label: str = "T") -> T:\n        return self\n\n'
             "    @classmethod\n    def make(cls: type[T]) -> T:\n        return cls()\n",
             "from typing import Self, TypeVar, reveal_type\n",
         )
@@ -173,6 +175,26 @@ class TestSelfType:
                 id="default-values",
             ),
             pytest.param(
+                _module('    def tag(self: T, label: str = "T") -> T:\n        return self\n'),
+                _module('    def tag(self, label: str = "T") -> Self:\n        return self\n'),
+                id="default-value-with-the-name",
+            ),
+            pytest.param(
+                _module("    def scale(self: T, T: float) -> T:\n        return self\n"),
+                _module("    def scale(self, T: float) -> Self:\n        return self\n"),
+                id="parameter-with-the-name",
+            ),
+            pytest.param(
+                _module("    def merge(self: T, *others: T, **named: T) -> T:\n        return self\n"),
+                _module("    def merge(self, *others: Self, **named: Self) -> Self:\n        return self\n"),
+                id="variadic-parameters",
+            ),
+            pytest.param(
+                _module('    def scale(self: T, other: Annotated[T, "unit"]) -> T:\n        return self\n', ANNOTATED_IMPORTED),
+                _module('    def scale(self, other: Annotated[Self, "unit"]) -> Self:\n        return self\n', ANNOTATED_IMPORTED),
+                id="annotated-type",
+            ),
+            pytest.param(
                 _module(COPY, typevar='T = TypeVar("T")'),
                 _module(COPY_CONVERTED, typevar='T = TypeVar("T")'),
                 id="no-bound",
@@ -258,10 +280,10 @@ class TestSelfType:
         ],
     )
     def test_replaces_the_type_variable_by_self(self, mocker: MockerFixture, source: str, expected: str) -> None:
-        """Each use of a TypeVar in a method whose self or cls it annotates becomes Self, and self or cls loses its annotation.
+        """A TypeVar that annotates self or cls becomes Self in the other annotations, and self or cls loses its annotation.
 
-        A type parameter of the method is removed. A missing import of Self goes before the first import, after a
-        docstring and `from __future__` imports.
+        Default values and parameter names stay as they are. A type parameter of the method is removed. A missing import
+        of Self goes before the first import, after a docstring and `from __future__` imports.
         """
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
@@ -282,6 +304,17 @@ class TestSelfType:
                 id="other-bound-with-a-dot",
             ),
             pytest.param(f'{SELF_IMPORTED}\nT = TypeVar("T", bound="Meta")\n\n\nclass Meta(type):\n{COPY}', id="metaclass"),
+            pytest.param(f"{SELF_IMPORTED}from abc import ABCMeta\n\n\nclass Meta(ABCMeta):\n{COPY_GENERIC}", id="metaclass-from-abc"),
+            pytest.param(
+                f"{SELF_IMPORTED}\n\nclass Meta(type): ...\n\n\nclass SubMeta(Meta):\n{COPY_GENERIC}", id="subclass-of-a-metaclass"
+            ),
+            pytest.param(_module(f'    T = TypeVar("T", "Shape", int)\n\n{COPY}'), id="type-variable-in-the-class"),
+            pytest.param(_module("    def T(self: T) -> T:\n        return self\n"), id="method-with-the-name"),
+            pytest.param(
+                f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\ndef make[T: (int, str)](value: T) -> None:\n'
+                "    class Shape:\n        def copy(self: T) -> T:\n            return self\n",
+                id="type-parameter-of-a-function-around-the-class",
+            ),
             pytest.param(
                 f'from typing import Generic, Self, TypeVar\n\nT = TypeVar("T")\n\n\nclass Box(Generic[T]):\n{COPY}',
                 id="generic-class",
@@ -299,7 +332,22 @@ class TestSelfType:
                 _module('    def extend(self: T, others: "list[T]") -> T:\n        return self\n'),
                 id="type-variable-in-a-string",
             ),
+            pytest.param(
+                _module(
+                    '    def copy(self: T, mode: Literal["T"]) -> T:\n        return self\n', "from typing import Literal, Self, TypeVar\n"
+                ),
+                id="literal-with-the-name",
+            ),
+            pytest.param(
+                _module('    def copy(self: T, size: Annotated[int, "T"]) -> T:\n        return self\n', ANNOTATED_IMPORTED),
+                id="annotated-metadata-with-the-name",
+            ),
             pytest.param(_module(COPY, f"{SELF_NOT_IMPORTED}\nfrom mylib import Self\n"), id="other-self"),
+            pytest.param(f"from typing import Self\n\n\nclass Shape[Self]:\n{COPY_GENERIC}", id="self-as-a-type-parameter"),
+            pytest.param(
+                _generic_module("    def copy[T, Self](self: T, other: Self) -> T:\n        return self\n"),
+                id="self-as-a-type-parameter-of-the-method",
+            ),
             pytest.param(
                 _generic_module("    def copy[T: (Shape, int)](self: T) -> T:\n        return self\n"), id="type-parameter-constraints"
             ),
@@ -320,9 +368,10 @@ class TestSelfType:
         """A method that SelfType cannot rewrite safely stays as it is.
 
         That is a function outside a class, a static method, a method of a metaclass or of a class that is generic over
-        the TypeVar, a TypeVar with constraints, another bound or another file, a TypeVar used in the body or in a
-        string with more than its name, and a Self that is not typing's. A type parameter of the method must also be a
-        TypeVar without a default that no other type parameter uses.
+        the TypeVar, a TypeVar with constraints, another bound or another file, a TypeVar whose name a class or function
+        around the method binds, a TypeVar used in the body, in a string with more than its name, in a Literal or in the
+        metadata of Annotated, and a Self that is not typing's. A type parameter of the method must also be a TypeVar
+        without a default that no other type parameter uses.
         """
         assert_that(run_recipe(mocker, source), equal_to(source))
 
