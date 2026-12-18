@@ -13,8 +13,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Protocol, Self, runtime_checkable
 
-from more_itertools import flatten
-
 from renaissance.common import Rewriter
 from renaissance.syntax_tree.match_finder import PatternMatch
 from renaissance.utils.ast_utils import is_ancestor_of
@@ -195,6 +193,13 @@ class _RewriteAction:
         return []
 
 
+def _contains(outer: Sequence[Rewritable], inner: Sequence[Rewritable]) -> bool:
+    """Return whether outer contains inner: each inner node is in outer or inside one of its nodes, and they are not the same."""
+    if len(outer) == len(inner) and all(a is b for a, b in zip(outer, inner, strict=True)):
+        return False
+    return all(any(container is node or is_ancestor_of(container, node) for container in outer) for node in inner)
+
+
 class _RewriteActions:
     """Data container for a list of rewrite actions to be applied later on to the AST."""
 
@@ -228,13 +233,13 @@ class _RewriteActions:
         self.rewrites.append(rewrite)
 
     def apply(self) -> bytes:
+        """Return the content with the rewrites applied, without those on nodes that a replace or remove rewrite contains."""
         self.__check_for_conflicting_rewrites()
         rewriter = Rewriter(self.content[:])
+        replacing = self.__replacing_rewrites()
 
         for rewrite in self.rewrites:
-            # skip nested rewrites as they are handled recursively by the parent rewrite
-            # except for if the rewrite node is the root node
-            if any(self.__is_ancestor_in_nodes(n) for n in rewrite.nodes if n != self.node):
+            if any(_contains(other.nodes, rewrite.nodes) for other in replacing):
                 continue
             new_content, nodelist = self.__prepare_replacement_content(rewrite.replacement, rewrite.target, rewrite.transforms)
             if rewrite.action == _RewriteActionType.REPLACE:
@@ -275,71 +280,35 @@ class _RewriteActions:
     def apply_to_string(self) -> str:
         return self.apply().decode(self.encoding)
 
+    def __replacing_rewrites(self) -> list[_RewriteAction]:
+        """Return the replace and remove rewrites."""
+        return [r for r in self.rewrites if r.action in (_RewriteActionType.REPLACE, _RewriteActionType.REMOVE)]
+
     def __check_for_conflicting_rewrites(self) -> None:
         """Raise if two queued replace/remove rewrites target overlapping source ranges.
 
         Insert rewrites are ignored: they only add text before or after a node without
-        overwriting it, so they can be combined with any other rewrite. A node nested inside
-        another rewritten node is not treated as overlapping.
+        overwriting it, so they can be combined with any other rewrite. A rewrite whose nodes
+        contain those of the other is not treated as overlapping.
 
         TODO: this only turns silent corruption into a clear error - it doesn't merge
         conflicting rewrites into a correct result. Recipes must still avoid queuing more than
         one rewrite per node/range before a commit.
         """
         # INSERT_BEFORE/AFTER can work with each other and with REPLACE/REMOVE
-        replacing = [r for r in self.rewrites if r.action in (_RewriteActionType.REPLACE, _RewriteActionType.REMOVE)]
-        all_nodes = [(rewrite, node) for rewrite in replacing for node in rewrite.nodes if node != self.node]
+        all_nodes = [(rewrite, node) for rewrite in self.__replacing_rewrites() for node in rewrite.nodes if node != self.node]
         for i, (rewrite_a, node_a) in enumerate(all_nodes):
             for rewrite_b, node_b in all_nodes[i + 1 :]:
                 if rewrite_a is rewrite_b or is_ancestor_of(node_b, node_a) or is_ancestor_of(node_a, node_b):
                     continue
-                if not (node_a.end_offset < node_b.offset or node_a.offset > node_b.end_offset):
+                if node_a.end_offset < node_b.offset or node_a.offset > node_b.end_offset:
+                    continue
+                if not (_contains(rewrite_a.nodes, rewrite_b.nodes) or _contains(rewrite_b.nodes, rewrite_a.nodes)):
                     raise ValueError(
                         "Conflicting rewrites queued for overlapping source ranges "
                         f"({node_a.offset}-{node_a.end_offset} and {node_b.offset}-{node_b.end_offset}) "
                         "in the same file - applying both would corrupt the output.",
                     )
-
-    @staticmethod
-    def __is_nested(node: Rewritable, maybe_ancestor: Rewritable) -> bool:
-        """Return True if maybe_ancestor is an ancestor of node, walking .parent (works for every Rewritable)."""
-        parent = node.parent
-        while parent:
-            if parent is maybe_ancestor:
-                return True
-            parent = parent.parent
-        return False
-
-    def __is_ancestor_in_nodes(self, node: Rewritable) -> bool:
-        """Check if the given node is a descendant of any nodes in the rewrite list.
-
-        Args:
-            node (Rewritable): The node to check.
-
-        Returns:
-            bool: True if the node is a descendant of any nodes in the rewrite list, False otherwise.
-
-        """
-        rewrite_nodes = list(flatten(rewrite.nodes for rewrite in self.rewrites))
-
-        # need to test
-        # 1
-        # | node |
-        #               |rew|
-        # 2
-        # | rew |
-        #               |node|
-        def no_conflict(node1, rew) -> bool:
-            return not (node1.end_offset < rew.offset or node1.offset > rew.end_offset)
-
-        result = any(no_conflict(node, rew) for rew in rewrite_nodes)
-
-        # TODO(FrancescoPezzella): an outer rewrite should suppress the rewrites nested inside it, but both are applied.
-        #  Dropping `and False` is not enough: no_conflict also matches each node with its own rewrite, so result is almost
-        #  always True and apply() would skip nearly every rewrite. A fix has to leave out the node's own rewrite and use a
-        #  true ancestor check such as __is_nested.
-        #  https://github.com/TNO/Renaissance.Py/issues/286
-        return result and False  # TODO: Why `and False`
 
     def __replace(
         self,
@@ -562,9 +531,6 @@ class _RewriteActions:
         return TextUtils.shift_left(result, self.derive_indent(start), start_line=1)
 
     def __get_text(self, node: Rewritable) -> str:
-        if self._should_skip(node):
-            return ""
-
         if node == self.node:
             return node.text
         # the descendants may need to be rewritten as well
@@ -588,10 +554,6 @@ class _RewriteActions:
                 [target] if isinstance(target, Rewritable) else target
             )  # TODO How to make a Sequence[Rewritable] as type hints also show list[Rewritable]?
         return new_content, node_list
-
-    def _should_skip(self, node: Rewritable):
-        """If the node is not the first node of a pattern match it should be skipped."""
-        return any(node in rewrite.nodes[1:] for rewrite in self.rewrites if isinstance(rewrite.target, PatternMatch))
 
     @staticmethod
     def __correct_for_comments_and_whitespace(
