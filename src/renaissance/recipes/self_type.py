@@ -30,6 +30,7 @@ SELF_MODULES = frozenset({"typing", "typing_extensions"})
 TYPE_PARAMETERS = (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
 SELF_IMPORT = "from typing import Self\n"
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+METACLASSES = frozenset({"type", "ABCMeta", "EnumMeta", "EnumType"})
 
 
 class _SelfName(NamedTuple):
@@ -42,7 +43,7 @@ class _SelfName(NamedTuple):
 class SelfType(PythonRefactoring):
     """Replace a TypeVar that annotates `self` or `cls` of a method, and is its return type, by `Self`.
 
-    `self` or `cls` loses its annotation, and every other use of the TypeVar in the signature becomes `Self`. The
+    `self` or `cls` loses its annotation, and every other use of the TypeVar in an annotation becomes `Self`. The
     TypeVar is a type parameter of the method, removed from its brackets, or is declared in this module. It must have
     no constraints, no default, no bound or the class or one of its bases as bound, and must not be used in the body or
     by another type parameter. A static method, a method of a metaclass or of a class that is generic over the TypeVar
@@ -91,7 +92,7 @@ class SelfType(PythonRefactoring):
         runtime_self = [match.nodes[0].node for match in imports if _imports_self(match.nodes[0].node)]
         guarded_self = [match.nodes[0].node for match in guarded if _imports_self(match.nodes[0].node)]
         typing_self = [*runtime_self, *guarded_self]
-        bindings = [node for statement in self.body for node in ast.walk(statement.node) if _binds_self(node)]
+        bindings = [node for statement in self.body for node in ast.walk(statement.node) if _binds(node, "Self")]
         if any(not any(node is known for known in typing_self) for node in bindings):
             return None
         if runtime_self:
@@ -104,9 +105,10 @@ class SelfType(PythonRefactoring):
     def _can_be_self(self, method: PythonRstNode, name: str, declaration: ast.expr | None) -> bool:
         """Return whether name, a type parameter of method or a TypeVar declared by declaration, can become Self in method.
 
-        The method must be directly in a class that is not a metaclass and not generic over name, the TypeVar must be
-        plain and have no bound or the class or one of its bases as bound, and name must only be used in the signature,
-        never inside a string with more than name.
+        The method must be directly in a class that is not a metaclass and not generic over name, and no class or
+        function around it may bind name. The TypeVar must be plain and have no bound or the class or one of its bases
+        as bound. Name must not be used in the body, and in the annotations only as a type, never inside a string with
+        more than name.
         """
         function = method.node
         owner = method.parent.parent if method.parent else None
@@ -115,19 +117,21 @@ class SelfType(PythonRefactoring):
         cls = owner.node
         bases = self.class_base_arguments(owner)
         bound = _bound(function, name, declaration)
-        signature = [*ast.walk(function.args), *(ast.walk(function.returns) if function.returns else ())]
+        annotated = [node for annotation in _annotations(method) for node in ast.walk(annotation)]
+        values = [node for subscript in annotated for value in _value_arguments(subscript) for node in ast.walk(value)]
         return (
             _is_plain_type_variable(function, name, declaration)
             and (bound is None or _type_variable_name(bound) in {cls.name, *bases})
-            and "type" not in bases
+            and cls.name not in _metaclasses(self.body)
             and not any(_refers_to(node, name) for base in [*cls.bases, *cls.keywords] for node in ast.walk(base))
-            and not any(_is_type_parameter_named(parameter, name) for parameter in cls.type_params)
+            and not _is_bound_around(method, name)
             and not any(_refers_to(node, name) for statement in function.body for node in ast.walk(statement))
-            and not any(_refers_to(node, name) and _type_variable_name(node) != name for node in signature)
+            and not any(_refers_to(node, name) and _type_variable_name(node) != name for node in annotated)
+            and not any(_refers_to(node, name) for node in values)
         )
 
     def _convert(self, match: PatternMatch, name: str, self_text: str) -> None:
-        """Remove the annotation of `self` or `cls` of the method in match, and write self_text for each use of name.
+        """Remove the annotation of `self` or `cls` of the method in match, and write self_text for name in the others.
 
         A type parameter name of the method is removed, with the brackets if it is the only one.
         """
@@ -140,9 +144,8 @@ class SelfType(PythonRefactoring):
             others = [child.signature for child in type_parameters.children if child is not own]
             remaining = f"[{', '.join(others)}]" if others else ""
             self.replace(remaining, [type_parameters], include_whitespace=False, include_comments=False)
-        for node in _descendants(method, (parameter, type_parameters)):
-            if _type_variable_name(node.node) == name:
-                self.replace(self_text, [node], include_whitespace=False, include_comments=False)
+        for node in _annotation_uses(method, name, (parameter,)):
+            self.replace(self_text, [node], include_whitespace=False, include_comments=False)
 
 
 def _qualified_name(method: PythonRstNode) -> str:
@@ -162,6 +165,61 @@ def _descendants(node: PythonRstNode, skipped: tuple[PythonRstNode, ...]) -> Ite
         if not any(child is node for node in skipped):
             yield child
             yield from _descendants(child, skipped)
+
+
+def _annotations(method: PythonRstNode) -> list[ast.expr]:
+    """Return the annotations of the parameters of method and its return annotation."""
+    function = method.node
+    if not isinstance(function, ast.FunctionDef):
+        return []
+    parameters = [node for node in ast.walk(function.args) if isinstance(node, ast.arg)]
+    annotations = [*(parameter.annotation for parameter in parameters), function.returns]
+    return [annotation for annotation in annotations if annotation is not None]
+
+
+def _annotation_uses(method: PythonRstNode, name: str, skipped: tuple[PythonRstNode, ...]) -> list[PythonRstNode]:
+    """Return the nodes that refer to name in the annotations of method, without those inside a node in skipped."""
+    uses = [node for annotation in _annotations(method) for node in ast.walk(annotation) if _type_variable_name(node) == name]
+    return [node for node in _descendants(method, skipped) if any(node.node is use for use in uses)]
+
+
+def _value_arguments(node: ast.AST) -> list[ast.expr]:
+    """Return the arguments of node that are values, not types: those of `Literal`, and the metadata of `Annotated`."""
+    match node:
+        case ast.Subscript(value=ast.Name(id="Literal") | ast.Attribute(attr="Literal"), slice=argument):
+            return [argument]
+        case ast.Subscript(value=ast.Name(id="Annotated") | ast.Attribute(attr="Annotated"), slice=ast.Tuple(elts=[_, *metadata])):
+            return metadata
+        case _:
+            return []
+
+
+def _metaclasses(body: Sequence[PythonRstNode]) -> set[str]:
+    """Return the names in METACLASSES and those of the classes in body that inherit from one of them, also indirectly."""
+    names = set(METACLASSES)
+    for statement in body:
+        for node in ast.walk(statement.node):
+            if isinstance(node, ast.ClassDef) and any(ast.unparse(base).rpartition(".")[2] in names for base in node.bases):
+                names.add(node.name)
+    return names
+
+
+def _is_bound_around(method: PythonRstNode, name: str) -> bool:
+    """Return whether a class or function around method binds name, which then hides the name of the module."""
+    node = method.parent
+    while node is not None:
+        if isinstance(node.node, DEFINITIONS) and any(_binds(inner, name) for inner in _scope_nodes(node.node)):
+            return True
+        node = node.parent
+    return False
+
+
+def _scope_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """Yield the nodes inside node, without those inside a class or function that it holds."""
+    for child in ast.iter_child_nodes(node):
+        yield child
+        if not isinstance(child, DEFINITIONS):
+            yield from _scope_nodes(child)
 
 
 def _is_type_parameter_named(node: ast.AST, name: str) -> bool:
@@ -250,14 +308,16 @@ def _imports_self(statement: ast.AST) -> bool:
     )
 
 
-def _binds_self(node: ast.AST) -> bool:
-    """Return whether node binds the name Self: an import, an assignment, a function or a class."""
+def _binds(node: ast.AST, name: str) -> bool:
+    """Return whether node binds name: an import, an assignment, a parameter, a type parameter, a function or a class."""
     match node:
-        case ast.Import(names=names) | ast.ImportFrom(names=names):
-            return any((alias.asname or alias.name.split(".")[0]) == "Self" for alias in names)
-        case ast.Name(id="Self", ctx=ast.Store()):
-            return True
-        case ast.FunctionDef(name="Self") | ast.AsyncFunctionDef(name="Self") | ast.ClassDef(name="Self"):
-            return True
+        case ast.Import(names=aliases) | ast.ImportFrom(names=aliases):
+            return any((alias.asname or alias.name.split(".")[0]) == name for alias in aliases)
+        case ast.Name(id=bound, ctx=ast.Store()) | ast.arg(arg=bound):
+            return bound == name
+        case ast.FunctionDef(name=bound) | ast.AsyncFunctionDef(name=bound) | ast.ClassDef(name=bound):
+            return bound == name
+        case ast.TypeVar(name=bound) | ast.ParamSpec(name=bound) | ast.TypeVarTuple(name=bound):
+            return bound == name
         case _:
             return False
