@@ -56,8 +56,8 @@ class TestPythonRstNode:
         """AI: Verify a function definition's nodes expose the expected parser and semantic kinds for function, parameter, and name."""
         root = self.factory.create_from_text("def f(value):\n    return value\n")
         function = root.children[0]
-        parameter = function.children[0].children[1].children[0]
-        returned_name = function.children[1].children[0].children[0]
+        parameter = function.children[1].children[1].children[0]
+        returned_name = function.children[2].children[0].children[0]
 
         assert function.parser_kind == "FunctionDef"
         assert function.semantic_kind is SemanticKind.FUNCTION
@@ -127,7 +127,7 @@ class TestPythonRstNode:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
         ASTShower.show_node(src)
-        attr = src.children[2].children[0]
+        attr = src.children[3].children[0]
         assert_that(attr.signature, equal_to("@TUAT"))
 
     def test_node_family(self) -> None:
@@ -149,7 +149,7 @@ class Parent:
     """),
         )
         #          module  class     body        fun memem
-        me = src.children[-1].children[2].children[1]
+        me = src.children[-1].children[3].children[1]
         assert_that(
             me,
             has_properties(
@@ -159,7 +159,7 @@ class Parent:
                 parent=has_property("parent", has_property("name", "Parent")),
             ),
         )
-        assert_that(me.children[1].children, has_length(4))
+        assert_that(me.children[2].children, has_length(4))
 
     @pytest.mark.skip("don't use ast comment parser")
     def test_load_file_with_ignored_types(self) -> None:
@@ -330,6 +330,43 @@ class Parent:
         module = root.children[0].children[0]
         assert_that(module.parser_kind, equal_to("ImportFromModule"))
         assert_that(module.properties, equal_to({"module": expected_module, "level": expected_level}))
+
+    @pytest.mark.parametrize(
+        ("code", "expected_signature", "expected_offset"),
+        [
+            pytest.param("def f[T](x):\n    pass\n", "[T]", 5, id="function"),
+            pytest.param("async def f[T](x):\n    pass\n", "[T]", 11, id="async_function"),
+            pytest.param("class C[T]:\n    pass\n", "[T]", 7, id="class"),
+            pytest.param("type A[T] = list[T]\n", "[T]", 6, id="type_alias"),
+            pytest.param("def f[T, U](x):\n    pass\n", "[T, U]", 5, id="two_parameters"),
+            pytest.param("def f[T: list[int]](x):\n    pass\n", "[T: list[int]]", 5, id="bound_with_brackets"),
+            pytest.param("def f[\n    T,\n](x):\n    pass\n", "[\n    T,\n]", 5, id="multi_line"),
+            pytest.param("@d[int]\ndef f[T](x):\n    pass\n", "[T]", 13, id="decorated"),
+            pytest.param("class C:\n    def f[T](self):\n        pass\n", "[T]", 18, id="method"),
+            pytest.param("x = 'é'\ndef f[T](x):\n    pass\n", "[T]", 14, id="non_ascii"),
+        ],
+    )
+    def test_type_parameters_have_the_position_of_their_brackets(self, code: str, expected_signature: str, expected_offset: int) -> None:
+        """Verify the list of type parameters of a definition spans its brackets, with their source text and byte offset."""
+        root = PythonRstNode.load_from_text(code)
+        type_parameters = next(node for node in traverse(root) if node.name == "type_params" and node.children)
+
+        assert_that(type_parameters.signature, equal_to(expected_signature))
+        assert_that(type_parameters.offset, equal_to(expected_offset))
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param("def f(x):\n    pass\n", id="function"),
+            pytest.param("class C:\n    pass\n", id="class"),
+        ],
+    )
+    def test_type_parameters_without_brackets_have_no_position(self, code: str) -> None:
+        """Verify the empty list of type parameters of a definition without brackets keeps offset and length 0."""
+        type_parameters = next(node for node in traverse(PythonRstNode.load_from_text(code)) if node.name == "type_params")
+
+        assert_that(type_parameters.offset, equal_to(0))
+        assert_that(type_parameters.length, equal_to(0))
 
     def test_node_without_translation_unit_has_no_references(self) -> None:
         """Verify a node built from an `ast` node alone has no references in either direction."""

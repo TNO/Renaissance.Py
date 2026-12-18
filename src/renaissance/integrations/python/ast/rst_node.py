@@ -14,7 +14,7 @@ import textwrap
 import tokenize
 from pathlib import Path
 from typing import Any, ClassVar, Self
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Iterator, Sequence
 
 from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP, PYTHON_OPERATOR_MAP
 from renaissance.integrations.python.ast.util import convert
@@ -36,7 +36,10 @@ IMPLICIT = {"ImplicitNode"}
 
 
 class ImplicitNode(ast.Name):
-    """AI: Represent a synthetic AST node inserted where the real source has none."""
+    """A synthetic node for a list field of a node, such as its `body` or `type_params`.
+
+    Only the type parameters of a definition have a position: that of their brackets. Any other list has position 0.
+    """
 
     _fields = (
         "id",
@@ -48,13 +51,15 @@ class ImplicitNode(ast.Name):
         "body": list,
     }
 
-    def __init__(self, name: str, children: list[ast.AST | str | None] | None = None) -> None:
-        """AI: Represent a synthetic AST node inserted where the real source has none."""
+    def __init__(
+        self,
+        name: str,
+        children: list[ast.AST | str | None] | None = None,
+        position: tuple[int, int, int, int] = (0, 0, 0, 0),
+    ) -> None:
+        """Create the node for the list field name with children, at position (line, column, end line, end column)."""
         super().__init__(name, children or [])
-        self.lineno = 0
-        self.col_offset = 0
-        self.end_lineno = 0
-        self.end_col_offset = 0
+        self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
 
 
 class ImportFromModule(ast.AST):
@@ -71,32 +76,106 @@ class ImportFromModule(ast.AST):
         self.lineno, self.col_offset, self.end_lineno, self.end_col_offset = position
 
 
-def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
-    """Return the position of the tokens between `from` and `import` of statement in lines.
+type _NamedNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.arg | ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple
 
-    Lines are the UTF-8 encoded source lines, and columns count bytes, as in `ast`.
+_NAMED_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.arg, ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
+_KEYWORDS_BEFORE_NAME = frozenset({"async", "def", "class"})
+
+type _GenericDefinition = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.TypeAlias
+
+_GENERIC_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.TypeAlias)
+
+
+def _node_tokens(node: ast.stmt | ast.arg | ast.type_param, lines: Sequence[bytes]) -> Iterator[tokenize.TokenInfo]:
+    """Return the tokens of node in lines, the UTF-8 encoded source lines.
+
+    Rows count from the node's first line, and columns on that row from the node's start.
     """
-    first_line = statement.lineno - 1
-    source = b"\n".join(lines[first_line : statement.end_lineno])[statement.col_offset :]
-    tokens = tokenize.tokenize(io.BytesIO(source).readline)
+    first_line = node.lineno - 1
+    source = b"\n".join(lines[first_line : node.end_lineno])[node.col_offset :]
+    return tokenize.tokenize(io.BytesIO(source).readline)
+
+
+def _token_position(node: ast.stmt | ast.arg | ast.type_param, token_line: str, row: int, column: int) -> tuple[int, int]:
+    """Return the line number and byte column in the source of a (row, column) of a token of node.
+
+    Columns count bytes, as in `ast`.
+    """
+    line_start = node.col_offset if row == 1 else 0
+    return node.lineno - 1 + row, line_start + len(token_line[:column].encode())
+
+
+def _module_position(statement: ast.ImportFrom, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
+    """Return the position of the tokens between `from` and `import` of statement in lines."""
+    tokens = _node_tokens(statement, lines)
     next(token for token in tokens if token.type == tokenize.NAME and token.string == "from")
     module_tokens = list(itertools.takewhile(lambda token: token.string != "import", tokens))
     first, last = module_tokens[0], module_tokens[-1]
-
-    def byte_column(token_line: str, row: int, column: int) -> int:
-        line_start = statement.col_offset if row == 1 else 0
-        return line_start + len(token_line[:column].encode())
-
-    start = (first_line + first.start[0], byte_column(first.line, *first.start))
-    end = (first_line + last.end[0], byte_column(last.line, *last.end))
+    start = _token_position(statement, first.line, *first.start)
+    end = _token_position(statement, last.line, *last.end)
     return (*start, *end)
+
+
+def _type_parameters_position(definition: _GenericDefinition, lines: Sequence[bytes]) -> tuple[int, int, int, int]:
+    """Return the position of the brackets around the type parameters of definition in lines."""
+    tokens = _node_tokens(definition, lines)
+    opening = next(token for token in tokens if token.type == tokenize.OP and token.string == "[")
+    closing = opening
+    depth = 1
+    while depth:
+        closing = next(tokens)
+        depth += {"[": 1, "]": -1}.get(closing.string, 0)
+    start = _token_position(definition, opening.line, *opening.start)
+    end = _token_position(definition, closing.line, *closing.end)
+    return (*start, *end)
+
+
+def _list_node(
+    node: ast.AST,
+    field: str,
+    values: list[ast.AST | str | None],
+    translation_unit: PythonRstTranslationUnit | None,
+) -> ImplicitNode:
+    """Return the ImplicitNode for the list field of node, which holds values.
+
+    It is positioned on the brackets of the type parameters of a definition, and at 0 for any other list.
+    """
+    if field == "type_params" and values and translation_unit and isinstance(node, _GENERIC_DEFINITIONS):
+        return ImplicitNode(field, values, _type_parameters_position(node, translation_unit.lines))
+    return ImplicitNode(field, values)
+
+
+def _name_node(node: _NamedNode, lines: Sequence[bytes] | None) -> ast.Name:
+    """Return the name of node as a Name node that binds it, positioned on its token in lines.
+
+    Node is a `def`, `class`, parameter or type parameter. The position is that of the first name token that is not
+    `async`, `def` or `class`, since Python normalizes the name (`ª` becomes `a`). Without lines, the position is 0.
+    """
+    start = end = (0, 0)
+    if lines is not None:
+        tokens = _node_tokens(node, lines)
+        name = next(token for token in tokens if token.type == tokenize.NAME and token.string not in _KEYWORDS_BEFORE_NAME)
+        start = _token_position(node, name.line, *name.start)
+        end = _token_position(node, name.line, *name.end)
+    (lineno, col_offset), (end_lineno, end_col_offset) = start, end
+    return ast.Name(
+        node.arg if isinstance(node, ast.arg) else node.name,
+        ast.Store(),
+        lineno=lineno,
+        col_offset=col_offset,
+        end_lineno=end_lineno,
+        end_col_offset=end_col_offset,
+    )
 
 
 def _wrapped_fields(node: ast.AST) -> tuple[str, ...]:
     """Return the fields of node that become its children or properties.
 
-    The `module` and `level` of a `from` import are left out: they belong to its ImportFromModule child.
+    The `module` and `level` of a `from` import are left out: they belong to its ImportFromModule child. The `name` of
+    a `def`, `class` or type parameter and the `arg` of a parameter are left out: they are its first child, a Name node.
     """
+    if isinstance(node, _NAMED_NODES):
+        return tuple(field for field in node._fields if field not in {"name", "arg"})
     return ("names",) if isinstance(node, ast.ImportFrom) else node._fields
 
 
@@ -288,7 +367,7 @@ class PythonRstNode:
             self.filename = translation_unit.file_name
             self.derive_position(node, translation_unit, parent)
             self.add_node()
-        self._add_import_from_module()
+        self._add_name_child()
         for name in _wrapped_fields(node):
             try:
                 child = getattr(node, name)
@@ -306,7 +385,7 @@ class PythonRstNode:
                             if name == "body":
                                 self.body = self.children
                         else:
-                            self.children.append(PythonRstNode(ImplicitNode(name, child), translation_unit, self))
+                            self.children.append(PythonRstNode(_list_node(node, name, child, translation_unit), translation_unit, self))
                             if name in ["body", "cases"]:
                                 self.body = self.children[-1].children
 
@@ -373,15 +452,22 @@ class PythonRstNode:
         for child in self.children:
             child.process(function)
 
-    def _add_import_from_module(self) -> None:
-        """Add the ImportFromModule child of a `from` import, which holds its `module` and `level`.
+    def _add_name_child(self) -> None:
+        """Add the child for a name that `ast` stores as a plain value.
 
-        Without a translation unit, there is no source text, so the child's position is 0.
+        That is the ImportFromModule of a `from` import, which holds its `module` and `level`, or the Name of a `def`,
+        `class`, parameter or type parameter. Without a translation unit, there is no source text, so the child's
+        position is 0.
         """
+        lines = self.translation_unit.lines if self.translation_unit else None
         if isinstance(self.node, ast.ImportFrom):
-            position = _module_position(self.node, self.translation_unit.lines) if self.translation_unit else (0, 0, 0, 0)
-            module = ImportFromModule(self.node.module, self.node.level, position)
-            self.children.append(PythonRstNode(module, self.translation_unit, self))
+            position = _module_position(self.node, lines) if lines is not None else (0, 0, 0, 0)
+            child: ast.AST = ImportFromModule(self.node.module, self.node.level, position)
+        elif isinstance(self.node, _NAMED_NODES):
+            child = _name_node(self.node, lines)
+        else:
+            return
+        self.children.append(PythonRstNode(child, self.translation_unit, self))
 
     def derive_position(self, node: ast.AST, translation_unit: PythonRstTranslationUnit, parent: PythonRstNode | None) -> None:
         """AI: Compute and set this node's offset and length in the source text from its ast position attributes."""

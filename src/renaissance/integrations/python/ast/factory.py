@@ -12,14 +12,11 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 from libcst import SimpleStatementLine
-lazy import tree_sitter_python
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.integrations.tree_sitter.adapter import TreeSitterAdapter
-from renaissance.integrations.tree_sitter.lst import LSTNode
 from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -34,6 +31,23 @@ _MATCH_ONE_RE = re.compile(r"^" + re.escape(MATCH_ONE) + r"\w+$")
 _PLACEHOLDER_PARSER_KINDS = frozenset(
     {"Name", "Expr", "alias", "arg", "Param", "ImportFromModule", "keyword", "TypeVar", "ParamSpec", "TypeVarTuple"}
 )
+
+
+def _is_annotated_parameter(node: object) -> bool:
+    """Return whether node wraps a parameter with an annotation, as in `$a: int`.
+
+    Its name is then a placeholder of its own, and the annotation is compared.
+    """
+    parameter = getattr(node, "node", None)
+    return isinstance(parameter, ast.arg) and parameter.annotation is not None
+
+
+def _is_type_parameter(node: object) -> bool:
+    """Return whether node wraps a type parameter, as in `[$t]`, `[**$p]` or `[*$ts]`.
+
+    A `$` placeholder is then its name, and the rest is compared. A `$$` placeholder, as in `[$$tps]`, is the whole list.
+    """
+    return isinstance(getattr(node, "node", None), ast.type_param)
 
 
 def _placeholder_name(node: NodeProtocol) -> str:
@@ -88,22 +102,20 @@ class PythonPattern:
         else:
             signature = _placeholder_name(node)
 
-        if node.parser_kind in _PLACEHOLDER_PARSER_KINDS:
+        if node.parser_kind in _PLACEHOLDER_PARSER_KINDS and not _is_annotated_parameter(node):
             if _MATCH_ALL_RE.prefixmatch(signature):
                 self.pattern_kind = PatternKind.MATCH_ALL
-            elif _MATCH_ONE_RE.prefixmatch(signature):
+            elif _MATCH_ONE_RE.prefixmatch(signature) and not _is_type_parameter(node):
                 self.pattern_kind = PatternKind.MATCH_ONE
 
 
 class PythonFactory:
     """AI: Factory for creating Python AST nodes of a configured node-implementation type."""
 
-    def __init__(self, clazz: type[PythonRstNode | PythonCstNode | LSTNode | ast.AST]) -> None:
+    def __init__(self, clazz: type[PythonRstNode | PythonCstNode | ast.AST]) -> None:
         """AI: Configure a factory that creates Python AST nodes of the given node-implementation type."""
         self.clazz = clazz
-        if clazz == LSTNode:
-            clazz.load_from_text = self.load_from_lst
-        elif clazz == ast.AST:
+        if clazz == ast.AST:
             clazz.load_from_text = ASTExtension.load_from_ast
             # matcher
             clazz.node = ASTExtension.ast_node
@@ -128,18 +140,11 @@ class PythonFactory:
         assert isinstance(atu, self.clazz)
         return atu
 
-    def create_from_text(self, text: str, file_name: str = "snippet.py") -> PythonRstNode | PythonCstNode | LSTNode | ast.AST:
+    def create_from_text(self, text: str, file_name: str = "snippet.py") -> PythonRstNode | PythonCstNode | ast.AST:
         """AI: Parse Python source text (attributed to file_name) into an AST node tree."""
         atu = self.clazz.load_from_text(text, file_name)
         assert isinstance(atu, self.clazz)
         return atu
-
-    @staticmethod
-    def load_from_lst(text: str, _file_name: str) -> LSTNode:
-        """AI: Parse Python source text with tree-sitter into an LST node tree."""
-        adapter = TreeSitterAdapter(tree_sitter_python)
-        tree = adapter.parse_code(text)
-        return adapter.to_lst(text, tree).root
 
 
 class PythonPatternFactory:
@@ -184,13 +189,14 @@ class PythonPatternFactory:
         my_pattern = self.create_statement(text)
         if isinstance(my_pattern.node, PythonRstNode):
             return PythonPattern(my_pattern.node.expression)
-        if isinstance(my_pattern.node, (LSTNode, PythonCstNode)):
+        if isinstance(my_pattern.node, PythonCstNode):
             return PythonPattern(my_pattern.node.children[-1])
         return PythonPattern(my_pattern.node.children[0])
 
     def create_decorators(self, param):
         """AI: Parse param as a decorator applied to a dummy test function and return the decorator pattern node."""
-        return self.create_statement(param + "\ndef test(): pass").children[2]
+        function = self.create_statement(param + "\ndef test(): pass")
+        return next(child for child in function.children if child.name == "decorator_list")
 
     @staticmethod
     def create_kwargs(kw_str) -> Sequence[PythonPattern]:

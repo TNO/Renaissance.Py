@@ -53,9 +53,18 @@ Three cases
 
 - `[$$tps]` in `def $f[$$tps]($$args) -> $r:` or `class $c[$$tps]($$bases):` matches any number of type parameters
   (`TypeVar`, `ParamSpec` and `TypeVarTuple`).
-- `[$t]` matches exactly one type parameter.
-- Each captured type parameter is an AST node.
+- `[$t]` matches one `TypeVar` without a bound or a default, and captures its name as an AST node. `[$t: $b]`,
+  `[**$p]` and `[*$ts]` do the same for a `TypeVar` with a bound, a `ParamSpec` and a `TypeVarTuple`.
+- Each type parameter captured by `[$$tps]` is an AST node.
 - A type parameter written in the pattern, such as `[T]`, matches only that name.
+- A placeholder used in a type parameter and again elsewhere matches only the same name: `def $f[$t]($s: $t) -> $t:`
+  matches `def copy[T](self: T) -> T:`, not `def copy[T](self: U) -> T:`.
+
+## Scenario: Placeholders for the name of a function or class
+
+- `$f` in `def $f` or `async def $f`, and `$c` in `class $c`, captures the name as an AST node.
+- A placeholder used in a name and again elsewhere matches only the same name: `class $c:\n    def $f(self) -> $c:`
+  matches `class Shape:` with `-> Shape`, not `class Other:` with `-> Shape`.
 
 ## Scenario: Placeholders for keyword arguments
 
@@ -81,6 +90,9 @@ Three cases
   matches every function, whatever kinds of parameters it has.
 - `$$args` alone, as in `def $f($$args):`, matches only positional-or-keyword parameters without a default value.
   What a lone `$$args` should match is open in [issue 22](https://github.com/TNO/Renaissance.Py/issues/22).
+- `$a` alone, as in `def $f($a):`, captures a whole parameter, with its annotation: `x: int`.
+- In `$a: int`, `$a` captures the parameter's name as an AST node, and the annotation must match: `def $f($a: int):`
+  matches `def f(x: int):`, not `def f(x: str):` or `def f(x):`.
 
 ## Scenario: Robustness for occurrence of implicit placeholders
 
