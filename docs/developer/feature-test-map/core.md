@@ -90,4 +90,4 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
 - **Test file(s):**
     - `test/recipes/test_self_type.py`
-- **Code file(s):** `src/renaissance/recipes/self_type.py`
+- **Code file(s):** `src/renaissance/recipes/self_type.py`, `src/renaissance/recipes/outcome.py`

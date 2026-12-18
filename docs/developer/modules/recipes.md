@@ -39,7 +39,9 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones
   that fixed something.
 - `src/renaissance/recipes/python_refactoring.py`: the base class. `typed_root` gives the root node as the recipe's node
-  class.
+  class. `outcomes` holds what the last `run()` decided about each subject.
+- `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why
+  not.
 - `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
   `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
   the names each project file imports from the others.
@@ -90,7 +92,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits. `lazy_imports` then holds the number of import
   statements in those blocks. It is run with `cli.py refactor`.
 
-- `SelfType.run()` rewrites every eligible method and commits. It is run with `cli.py refactor`.
+- `SelfType.run()` rewrites every eligible method and commits. Each converted method is a changed `Outcome`, named
+  `Class.method`. It is run with `cli.py refactor`.
 
 ## Internal structure
 
