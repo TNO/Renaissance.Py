@@ -30,6 +30,10 @@ T = 1
 def f[_T](x: _T) -> _T:
     return T
 """
+PARAMETER_WITH_THE_NEW_NAME = """\
+def f[_T](T: int) -> str:
+    return type(_T).__name__
+"""
 OUTER_NAME_IN_A_DEFAULT = """\
 _T = 1
 
@@ -142,6 +146,15 @@ class TestPrivateTypeParameterCheck:
                 def f[T](x: 'dict[é, T]') -> T: ...
                 """,
                 id="non_ascii_in_string_annotation",
+            ),
+            pytest.param(
+                """\
+                def f[_\uff2b](x: "list[_\uff2b]") -> _\uff2b: ...
+                """,
+                """\
+                def f[K](x: "list[K]") -> K: ...
+                """,
+                id="name_that_python_normalises_in_string_annotation",
             ),
             pytest.param(
                 """\
@@ -313,6 +326,10 @@ class TestPrivateTypeParameterCheck:
             pytest.param("def f[_class](x: _class) -> _class: ...\n", id="new_name_is_a_keyword"),
             pytest.param("def f[_T, T](x: _T, y: T) -> _T:\n    return x\n", id="new_name_already_a_type_parameter"),
             pytest.param(CAPTURED_OUTER_NAME, id="new_name_read_in_the_definition"),
+            pytest.param(PARAMETER_WITH_THE_NEW_NAME, id="new_name_is_a_parameter"),
+            pytest.param("class Box[_T]:\n    def put[T](self, value: _T): ...\n", id="new_name_is_a_nested_type_parameter"),
+            pytest.param("class Box[_T]:\n    def put[__T](self, key: __T, value: _T): ...\n", id="nested_names_that_become_the_same"),
+            pytest.param("def f[_T](x: \"tuple[_T, list['_T']]\") -> _T: ...\n", id="use_in_a_string_inside_a_string"),
             pytest.param('def f[_T](x: "list[" "_T]") -> _T: ...\n', id="use_in_a_concatenated_string"),
             pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', id="use_in_a_prefixed_string"),
             pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', id="use_in_a_string_with_an_escape"),
@@ -325,7 +342,7 @@ class TestPrivateTypeParameterCheck:
         """Nothing is renamed when the name is public, or when renaming is not safe.
 
         That is when the new name is invalid, taken or would capture a name, or a use is in a string that is not a plain
-        one-line string.
+        one-line string, or in a string inside another string.
         """
         assert_that(_run_recipe(source, tmp_path), equal_to(source))
 
@@ -365,13 +382,20 @@ class TestPrivateTypeParameterCheck:
         assert_that(hints["x"], same_instance(type_parameter))
         assert_that(hints["y"], equal_to(list[type_parameter]))
 
-    def test_renaming_a_captured_name_would_change_what_it_returns(self, tmp_path: Path) -> None:
-        """Renaming `_T` where `T` is read would make the function return its type parameter instead of the outer `T`."""
-        (tmp_path / "before.py").write_text(CAPTURED_OUTER_NAME)
-        (tmp_path / "after.py").write_text(CAPTURED_OUTER_NAME.replace("_T", "T"))
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(CAPTURED_OUTER_NAME, 1, id="new_name_read_in_the_definition"),
+            pytest.param(PARAMETER_WITH_THE_NEW_NAME, "TypeVar", id="new_name_is_a_parameter"),
+        ],
+    )
+    def test_renaming_to_a_name_in_use_would_change_what_it_returns(self, tmp_path: Path, source: str, expected: object) -> None:
+        """Renaming `_T` where `T` is read or bound would make a name refer to something else, so the result changes."""
+        (tmp_path / "before.py").write_text(source)
+        (tmp_path / "after.py").write_text(source.replace("_T", "T"))
 
         before = runpy.run_path(str(tmp_path / "before.py"))["f"](0)
         after = runpy.run_path(str(tmp_path / "after.py"))["f"](0)
 
-        assert_that(before, equal_to(1))
+        assert_that(before, equal_to(expected))
         assert_that(after, not_(equal_to(before)))
