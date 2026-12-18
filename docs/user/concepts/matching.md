@@ -208,6 +208,8 @@ and the pattern matches `a = a + 1;` but not `a = b + 1;`.
 * nested `if` statements and `for` loops in code
 * nested parentheses such as `(a(b(c)))` in text-like structures
 
+For finding them with a pattern, see [Matches inside a match](../features/pattern-matching.md#scenario-matches-inside-a-match).
+
 ## 4. Multi-matches
 
 Patterns can admit more than one valid decomposition, for example:

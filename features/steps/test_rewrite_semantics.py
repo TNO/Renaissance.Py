@@ -6,12 +6,6 @@
 
 """Step implementations for features/rewrite_semantics.feature.
 
-Scenarios 1 and 2 are marked xfail because the corresponding behaviour is not
-yet fully implemented:
-  - Scenario 1: dominated-change filtering is disabled in _RewriteActions
-    (``__is_ancestor_in_nodes`` always returns False).
-  - Scenario 2: the Rewriter merges overlapping rewrites instead of raising.
-
 The prepend/append ordering scenarios each fail for only ONE collection
 order (the Rewriter orders insertions by collection order, not AST
 structure, so the other order passes by coincidence). The failing Example
@@ -26,6 +20,8 @@ Outline for representative examples. The universal property test is in:
 """
 
 from __future__ import annotations
+
+from typing import TypedDict
 
 import pytest
 from pytest_bdd import given, parsers, scenario, then, when
@@ -51,10 +47,6 @@ def test_replacements_of_same_node_produce_error() -> None:
     """AI: Scenario test for 'Replacements of the same node produce an error'."""
 
 
-@pytest.mark.xfail(
-    reason="Dominated-change filtering not yet active: _RewriteActions.__is_ancestor_in_nodes always returns False",
-    strict=True,
-)
 @scenario(_FEATURE, "Dominated change is not applied")
 def test_dominated_change_not_applied() -> None:
     """AI: Scenario test for 'Dominated change is not applied'."""
@@ -90,19 +82,11 @@ def test_replacements_of_same_sibling_range_produce_error() -> None:
     """AI: Scenario test for 'Replacements of the same sibling range produce an error'."""
 
 
-@pytest.mark.xfail(
-    reason="Range dominance filtering not yet active: _RewriteActions has no logic to suppress a dominated sibling-range replacement",
-    strict=True,
-)
 @scenario(_FEATURE, "Sibling range dominates a proper subrange regardless of collection order")
 def test_sibling_range_dominates_proper_subrange() -> None:
     """AI: Scenario test for 'Sibling range dominates a proper subrange regardless of collection order'."""
 
 
-@pytest.mark.xfail(
-    reason="Range dominance filtering not yet active: _RewriteActions has no logic to suppress a dominated sibling-range replacement",
-    strict=True,
-)
 @scenario(_FEATURE, "Sibling range dominates a single contained sibling regardless of collection order")
 def test_sibling_range_dominates_single_sibling() -> None:
     """AI: Scenario test for 'Sibling range dominates a single contained sibling regardless of collection order'."""
@@ -280,6 +264,13 @@ def context() -> dict:
     return {}
 
 
+class _ChildContext(TypedDict):
+    """The scenario state that the steps on the child node use."""
+
+    rewriter: ASTRewriter
+    child: PythonRstNode
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
@@ -428,6 +419,25 @@ def when_replace_node(context: dict, text: str) -> None:
 def when_replace_parent(context: dict, text: str) -> None:
     """AI: Replace the parent node with the given text."""
     context["rewriter"].replace(text, [context["parent"]])
+
+
+@when(parsers.parse("the child node is replaced with '{text}'"))
+def when_replace_child(context: _ChildContext, text: str) -> None:
+    """Replace the child node with the given text."""
+    context["rewriter"].replace(text, [context["child"]], include_whitespace=False, include_comments=False)
+
+
+@when(parsers.parse("the child node is appended with '{text}'"))
+def when_append_child(context: _ChildContext, text: str) -> None:
+    """Insert the given text after the child node."""
+    context["rewriter"].insert_after(text, [context["child"]], include_whitespace=False, include_comments=False)
+
+
+@when(parsers.parse("the child node is surrounded with '{before}' and '{after}'"))
+def when_surround_child(context: _ChildContext, before: str, after: str) -> None:
+    """Insert the given texts before and after the child node."""
+    context["rewriter"].insert_before(before, [context["child"]], include_whitespace=False, include_comments=False)
+    context["rewriter"].insert_after(after, [context["child"]], include_whitespace=False, include_comments=False)
 
 
 @when(parsers.parse("the child node is prepended with '{text}'"))

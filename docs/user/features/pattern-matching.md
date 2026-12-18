@@ -32,6 +32,21 @@ The system supports sequence-based, kind-based, and structural matching with pla
 - With a `PythonFactory(PythonCstNode)`, the `create*` methods of `PythonPatternFactory` and
   `PythonRefactoring.replace_stmt` raise `NotImplementedError` instead of matching.
 
+## Scenario: Matches inside a match
+
+- A search returns either only the outermost matches or every match, also those inside another match.
+- By default, `match_pattern` and `find_all`, also on `MatchFinder`, return only the outermost matches:
+  `def $f($$args):` finds `outer`, not the `inner` defined in its body.
+- The default is faster, as it does not search inside a match. It also prevents unnecessary changes: a change to an inner
+  match is ignored when the outer match is replaced.
+- With `contained=True`, they return every match, each one after the match that contains it: `outer`, then `inner`.
+  With several patterns, `find_all` returns the matches pattern by pattern, so this order holds only within a pattern.
+- A match inside another match lies completely within it, so the two never partly overlap. When both are replaced
+  separately, the inner replacement is a dominated change and is ignored, see
+  [Rewrite semantics](../concepts/rewrite-semantics.md#particular-combinations).
+- A find-and-replace also rewrites the matches inside the code captured by a placeholder, so both the outer and the
+  inner match change, see [issue 100](https://github.com/TNO/Renaissance.Py/issues/100).
+
 ## Scenario: Independent of layout (whitespaces)
 
 ## Scenario: Independent of comments
