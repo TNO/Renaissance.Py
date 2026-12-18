@@ -76,9 +76,12 @@ The private type parameters of a definition all keep their underscore when one o
 
 - the new name is not a valid name: `_` would become empty, `_class` would become `class`;
 - the new name would appear twice in the brackets, as in `def f[_T, T]`;
-- the new name is already read in the definition;
+- the new name is already used in the definition: it is read there, or it names a parameter, import or nested
+  definition, for example;
+- another name in the definition differs only in its leading underscores, such as `__T` next to `_T`;
 - a use is in a string that is not a plain one-line string, such as `"list[" "_T]"`, a string with a prefix or one with
-  an escape.
+  an escape;
+- a string inside a string annotation holds the old name, as in `"list['_T']"`.
 
 Renaming `_T` here would make `return T` return the type parameter instead of the module-level `T`:
 
@@ -98,11 +101,13 @@ def f[_T](x: _T) -> _T:
 ## Verified by test modules
 
 - `test/recipes/test_private_type_parameter_check.py`
+- `test/python/ast/test_python_ast_util.py`
 
 ## Implemented by code modules
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/private_type_parameter_check.py`
+- `src/renaissance/integrations/python/ast/util.py`
 
 ## API entry points
 

@@ -48,6 +48,8 @@ pages describe what they change and refuse; this page says where it is decided.
 - `src/renaissance/utils/import_resolution.py`: the import statements of a module and what they bind, the resolution of
   `from X import Y` to a project file, the re-anchoring of a relative import on another file, and `ProjectImportGraph`,
   the names each project file imports from the others.
+- `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, shared by
+  `PrivateTypeParameterCheck` and `SelfType`.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they read or bind and the comment
   trailing a statement's line.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
@@ -181,12 +183,14 @@ that file.
 ### Private type parameters
 
 `PrivateTypeParameterCheck` uses the RST backend. `DECLARATIONS` holds the patterns of a `def` with and without a
-return annotation and of a `class`, each with `[$$tps]`; they are matched with `within_matches=True`, so the
+return annotation and of a `class`, each with `[$$tps]`; they are matched with `contained=True`, so the
 definitions nested in a match are found too. The name of a type parameter is its first child, and its uses come from
 `referenced_by`, so a module-level `_T` of the same name is left alone. `_renames` refuses all private type parameters
-of a definition when a new name is not a valid identifier, would appear twice in its brackets, or is read in the
-definition (`_names_read`, which also parses strings), when a decorator or parameter default reads an old name
-(`_names_read_outside_the_type_parameters`), or when a use is a string that `_string_expression` does not accept. The
+of a definition when a new name is not a valid identifier, would appear twice in its brackets, or is read
+(`_names_read`, which also parses strings) or bound (`bound_names`) in the definition. That comparison ignores leading
+underscores, because `__T` and `_T` of nested definitions would both become `T`. It also refuses them when a decorator
+or parameter default reads an old name (`_names_read_outside_the_type_parameters`), or when a use is a string that
+`_string_expression` does not accept or that holds another string with an old name (`_has_nested_use`). The
 decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope, so
 `referenced_by` lists their reads of the old name as uses. `run` collects the renames by offset before it replaces
 anything, because one string can hold the type parameters of a method and of its class; `_renamed_string` renames the
@@ -214,7 +218,7 @@ pattern covers both syntaxes. A pattern without decorators does not match a deco
 method with another decorator are not matched. `TYPE_VARIABLE` matches the module-level declarations. `_can_be_self`
 checks the bound against the bases of the class with `class_base_arguments`, and the type parameter or declaration and
 the uses of the name with `ast`. `_metaclasses` collects the metaclasses of the module, and `_is_bound_around` checks
-whether a class or function around the method binds the name. `_value_arguments` finds the arguments of `Literal` and
+whether a class or function around the method binds the name (`bound_names`). `_value_arguments` finds the arguments of `Literal` and
 `Annotated` that are not types. `_self_imports` and `_guarded_self_imports` find the imports of `Self` at module level
 and inside `TYPE_CHECKING_BLOCKS`, which the recipe shares with `TypeCheckingToLazy`, and `_binds_another_self` refuses
 the module when another statement binds `Self`. `import_edits` adds the missing imports: `add_type_checking_import`
