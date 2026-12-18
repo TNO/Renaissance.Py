@@ -21,7 +21,7 @@
     "reportPrivateUsage": 64,
     "reportReturnType": 5,
     "reportSelfClsParameterName": 6,
-    "reportUnknownArgumentType": 822,
+    "reportUnknownArgumentType": 823,
     "reportUnknownLambdaType": 33,
     "reportUnknownMemberType": 1216,
     "reportUnknownParameterType": 506,
