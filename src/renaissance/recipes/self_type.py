@@ -11,6 +11,7 @@ import re
 from typing import NamedTuple
 lazy from collections.abc import Iterator, Sequence
 
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.type_checking_to_lazy import TYPE_CHECKING_BLOCKS
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
@@ -51,7 +52,11 @@ class SelfType(PythonRefactoring):
     """
 
     def run(self) -> None:
-        """Rewrite every eligible method, then commit the result."""
+        """Rewrite every eligible method, then commit the result.
+
+        Each converted method becomes a changed Outcome, named `Class.method`.
+        """
+        self.outcomes = []
         create = self.pattern_factory.create_statements
         self_name = self._self_name()
         if self_name is None:
@@ -59,14 +64,13 @@ class SelfType(PythonRefactoring):
         type_variables = {
             match["$t"]: match.nodes[0].node.value for match in match_pattern(self.body, create(TYPE_VARIABLE), recursive=False)
         }
-        converted = False
         for text in METHODS:
             for match in match_pattern(self.body, create(text)):
                 name = _type_variable_name(match.expansions["$t"][0].node)
                 if name and self._can_be_self(match.nodes[0], name, type_variables.get(name)):
                     self._convert(match, name, self_name.text)
-                    converted = True
-        if converted and self_name.import_target is not None:
+                    self.outcomes.append(Outcome(_qualified_name(match.nodes[0]), changed=True))
+        if self.outcomes and self_name.import_target is not None:
             target = self_name.import_target
             self.insert_before(_self_import(target.node), [target], include_whitespace=False, include_comments=False)
         self.commit()
@@ -139,6 +143,17 @@ class SelfType(PythonRefactoring):
         for node in _descendants(method, (parameter, type_parameters)):
             if _type_variable_name(node.node) == name:
                 self.replace(self_text, [node], include_whitespace=False, include_comments=False)
+
+
+def _qualified_name(method: PythonRstNode) -> str:
+    """Return the name of method with the name of its class in front, as in `Shape.copy`."""
+    owner = method.parent.parent if method.parent else None
+    match owner.node if owner else None, method.node:
+        case ast.ClassDef(name=class_name), ast.FunctionDef(name=name):
+            return f"{class_name}.{name}"
+        case _:
+            message = "a method must be a function directly in a class"
+            raise ValueError(message)
 
 
 def _descendants(node: PythonRstNode, skipped: tuple[PythonRstNode, ...]) -> Iterator[PythonRstNode]:

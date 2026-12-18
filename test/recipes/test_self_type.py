@@ -23,6 +23,7 @@ from hamcrest import assert_that, equal_to, has_item, has_key, has_property, not
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.self_type import SelfType
 
 PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
@@ -121,8 +122,8 @@ def _evaluated_annotations(cls: type) -> list[dict[str, object]]:
     return [annotationlib.get_annotations(method, format=annotationlib.Format.VALUE) for method in methods]
 
 
-def run_recipe(mocker: MockerFixture, source: str) -> str:
-    """Run SelfType in memory on source and return the resulting code."""
+def run_in_memory(mocker: MockerFixture, source: str) -> SelfType:
+    """Run SelfType in memory on source and return the recipe."""
     mocker.patch(
         "renaissance.integrations.python.ast.factory.PythonFactory.create",
         return_value=PythonRstNode.load_from_text(source),
@@ -130,7 +131,12 @@ def run_recipe(mocker: MockerFixture, source: str) -> str:
     recipe = SelfType(Path("x.py"))
     recipe.in_memory = True
     recipe.run()
-    return recipe.apply_to_string()
+    return recipe
+
+
+def run_recipe(mocker: MockerFixture, source: str) -> str:
+    """Run SelfType in memory on source and return the resulting code."""
+    return run_in_memory(mocker, source).apply_to_string()
 
 
 class TestSelfType:
@@ -319,6 +325,21 @@ class TestSelfType:
         TypeVar without a default that no other type parameter uses.
         """
         assert_that(run_recipe(mocker, source), equal_to(source))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(
+                _module(COPY + MERGE),
+                [Outcome("Shape.copy", changed=True), Outcome("Shape.merge", changed=True)],
+                id="two-methods",
+            ),
+            pytest.param(_generic_module("    def copy[*T](self: T) -> T:\n        return self\n"), [], id="left-unchanged"),
+        ],
+    )
+    def test_outcomes_list_each_converted_method(self, mocker: MockerFixture, source: str, expected: list[Outcome]) -> None:
+        """Each converted method is one changed outcome, named after its class and itself."""
+        assert_that(run_in_memory(mocker, source).outcomes, equal_to(expected))
 
     @pytest.mark.parametrize("source", SAFETY_SOURCES)
     def test_converted_code_keeps_its_types(self, mocker: MockerFixture, tmp_path: Path, source: str) -> None:
