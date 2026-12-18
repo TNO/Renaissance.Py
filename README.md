@@ -167,7 +167,9 @@ To use it:
     installers add it, on macOS run **Shell Command: Install 'code' command in PATH** from the Command Palette.
 
 - Select the interpreter: run **Python: Select Interpreter** from the Command Palette (`Ctrl+Shift+P`) and choose the
-  one in `.venv`. VS Code often selects it automatically.
+  entry with the path `.\.venv\Scripts\python.exe` on Windows or `./.venv/bin/python` elsewhere; it is usually marked
+  as recommended. VS Code often selects it automatically. If it is not listed, choose **Enter interpreter path...** >
+  **Find...** and browse to that file in the project directory.
   A new integrated terminal then shows `(renaissance)` before the prompt, meaning that the virtual environment, named
   after the project, is active. The Ruff extension then uses the ruff in `.venv`, the version that the checks use.
 
