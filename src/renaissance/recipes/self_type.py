@@ -8,9 +8,9 @@
 
 import ast
 import re
-from typing import NamedTuple
 lazy from collections.abc import Iterator, Sequence
 
+from renaissance.recipes.import_edits import add_future_annotations, add_type_checking_import
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.type_checking_to_lazy import TYPE_CHECKING_BLOCKS
@@ -24,20 +24,11 @@ METHODS = (
     f"def __new__[$$type_parameters]($s: type[$t], {_PARAMETERS}) -> $t:\n    $$body",
 )
 TYPE_VARIABLE = "$t = TypeVar($$args, **$$keywords)"
-FROM_IMPORT = "from $module import $$names"
-FUTURE_ANNOTATIONS = "from __future__ import annotations"
 SELF_MODULES = frozenset({"typing", "typing_extensions"})
 TYPE_PARAMETERS = (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)
-SELF_IMPORT = "from typing import Self\n"
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 METACLASSES = frozenset({"type", "ABCMeta", "EnumMeta", "EnumType"})
-
-
-class _SelfName(NamedTuple):
-    """How a converted method writes Self, and the statement to put the import of Self before if it is missing."""
-
-    text: str
-    import_target: PythonRstNode | None
+DEFERRED_ANNOTATIONS_MINIMUM = (3, 14)
 
 
 class SelfType(PythonRefactoring):
@@ -47,10 +38,15 @@ class SelfType(PythonRefactoring):
     TypeVar is a type parameter of the method, removed from its brackets, or is declared in this module. It must have
     no constraints, no default, no bound or the class or one of its bases as bound, and must not be used in the body or
     by another type parameter. A static method, a method of a metaclass or of a class that is generic over the TypeVar
-    stays unchanged. `Self` is written `"Self"` when it is only imported under `TYPE_CHECKING` and annotations are
-    evaluated; when it is not imported, `from typing import Self` is added before the first import, after a docstring
-    and `from __future__` imports.
+    stays unchanged. A missing import of `Self` is added under `if TYPE_CHECKING:`. When `Self` is not bound before a
+    converted method and min_python evaluates annotations, `from __future__ import annotations` is added too.
+
+    Attributes:
+        min_python: The oldest Python version that the project of the file supports.
+
     """
+
+    min_python: tuple[int, int] = (3, 12)
 
     def run(self) -> None:
         """Rewrite every eligible method, then commit the result.
@@ -59,48 +55,39 @@ class SelfType(PythonRefactoring):
         """
         self.outcomes = []
         create = self.pattern_factory.create_statements
-        self_name = self._self_name()
-        if self_name is None:
+        runtime_imports = _self_imports(self.body)
+        guarded_imports = self._guarded_self_imports()
+        if self._binds_another_self([*runtime_imports, *guarded_imports]):
             return
         type_variables = {
             match["$t"]: match.nodes[0].node.value for match in match_pattern(self.body, create(TYPE_VARIABLE), recursive=False)
         }
+        converted: list[PythonRstNode] = []
         for text in METHODS:
             for match in match_pattern(self.body, create(text)):
                 name = _type_variable_name(match.expansions["$t"][0].node)
                 if name and self._can_be_self(match.nodes[0], name, type_variables.get(name)):
-                    self._convert(match, name, self_name.text)
-                    self.outcomes.append(Outcome(_qualified_name(match.nodes[0]), changed=True))
-        if self.outcomes and self_name.import_target is not None:
-            target = self_name.import_target
-            self.insert_before(_self_import(target.node), [target], include_whitespace=False, include_comments=False)
+                    self._convert(match, name)
+                    converted.append(match.nodes[0])
+        self.outcomes = [Outcome(_qualified_name(method), changed=True) for method in converted]
+        if converted:
+            is_bound_first = any(node.offset < min(method.offset for method in converted) for node in runtime_imports)
+            if not is_bound_first and self.min_python < DEFERRED_ANNOTATIONS_MINIMUM:
+                add_future_annotations(self)
+            if not runtime_imports and not guarded_imports:
+                add_type_checking_import(self, "from typing import Self")
         self.commit()
 
-    def _self_name(self) -> _SelfName | None:
-        """Return how to write Self in this module, and the statement to import it before if it is missing.
+    def _guarded_self_imports(self) -> list[PythonRstNode]:
+        """Return the statements in the `if TYPE_CHECKING:` blocks of the module that import typing's Self."""
+        patterns = [self.pattern_factory.create_statements(block) for block in TYPE_CHECKING_BLOCKS]
+        blocks = [match for pattern in patterns for match in match_pattern(self.body, pattern, recursive=False)]
+        return [node for block in blocks for node in _self_imports(block.expansions["$$includes"])]
 
-        Return None if a name Self that is not typing's is bound.
-        """
-        create = self.pattern_factory.create_statements
-        imports = match_pattern(self.body, create(FROM_IMPORT), recursive=False)
-        blocks = [
-            match.expansions["$$includes"]
-            for block in TYPE_CHECKING_BLOCKS
-            for match in match_pattern(self.body, create(block), recursive=False)
-        ]
-        guarded = [match for statements in blocks for match in match_pattern(statements, create(FROM_IMPORT), recursive=False)]
-        runtime_self = [match.nodes[0].node for match in imports if _imports_self(match.nodes[0].node)]
-        guarded_self = [match.nodes[0].node for match in guarded if _imports_self(match.nodes[0].node)]
-        typing_self = [*runtime_self, *guarded_self]
+    def _binds_another_self(self, self_imports: Sequence[PythonRstNode]) -> bool:
+        """Return whether the module binds the name Self in another statement than self_imports."""
         bindings = [node for statement in self.body for node in ast.walk(statement.node) if _binds(node, "Self")]
-        if any(not any(node is known for known in typing_self) for node in bindings):
-            return None
-        if runtime_self:
-            return _SelfName("Self", None)
-        if guarded_self:
-            evaluated = not match_pattern(self.body, create(FUTURE_ANNOTATIONS), recursive=False)
-            return _SelfName('"Self"' if evaluated else "Self", None)
-        return _SelfName("Self", _import_target(self.body))
+        return any(not any(node is known.node for known in self_imports) for node in bindings)
 
     def _can_be_self(self, method: PythonRstNode, name: str, declaration: ast.expr | None) -> bool:
         """Return whether name, a type parameter of method or a TypeVar declared by declaration, can become Self in method.
@@ -130,8 +117,8 @@ class SelfType(PythonRefactoring):
             and not any(_refers_to(node, name) for node in values)
         )
 
-    def _convert(self, match: PatternMatch, name: str, self_text: str) -> None:
-        """Remove the annotation of `self` or `cls` of the method in match, and write self_text for name in the others.
+    def _convert(self, match: PatternMatch, name: str) -> None:
+        """Remove the annotation of `self` or `cls` of the method in match, and write `Self` for name in the others.
 
         A type parameter name of the method is removed, with the brackets if it is the only one.
         """
@@ -145,7 +132,7 @@ class SelfType(PythonRefactoring):
             remaining = f"[{', '.join(others)}]" if others else ""
             self.replace(remaining, [type_parameters], include_whitespace=False, include_comments=False)
         for node in _annotation_uses(method, name, (parameter,)):
-            self.replace(self_text, [node], include_whitespace=False, include_comments=False)
+            self.replace("Self", [node], include_whitespace=False, include_comments=False)
 
 
 def _qualified_name(method: PythonRstNode) -> str:
@@ -256,33 +243,6 @@ def _bound(function: ast.FunctionDef, name: str, declaration: ast.expr | None) -
     return None
 
 
-def _import_target(body: Sequence[PythonRstNode]) -> PythonRstNode | None:
-    """Return the statement of body to put an import before: the first import, or else the first statement.
-
-    A docstring and `from __future__` imports are skipped.
-    """
-    statements = [
-        statement
-        for index, statement in enumerate(body)
-        if not (index == 0 and _is_docstring(statement.node))
-        and not (isinstance(statement.node, ast.ImportFrom) and statement.node.module == "__future__")
-    ]
-    imports = [statement for statement in statements if isinstance(statement.node, (ast.Import, ast.ImportFrom))]
-    return next(iter(imports or statements), None)
-
-
-def _is_docstring(statement: ast.AST) -> bool:
-    """Return whether statement is a string on its own."""
-    return isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)
-
-
-def _self_import(target: ast.AST) -> str:
-    """Return the import of Self to put before target, separated by blank lines unless target is an import."""
-    if isinstance(target, (ast.Import, ast.ImportFrom)):
-        return SELF_IMPORT
-    return SELF_IMPORT + ("\n\n" if isinstance(target, DEFINITIONS) else "\n")
-
-
 def _type_variable_name(node: ast.AST) -> str | None:
     """Return the name that node refers to as a type: the id of a Name, or a string as in `"T"`."""
     if isinstance(node, ast.Name):
@@ -297,6 +257,11 @@ def _refers_to(node: ast.AST, name: str) -> bool:
     if isinstance(node, ast.Name):
         return node.id == name
     return isinstance(node, ast.Constant) and isinstance(node.value, str) and re.search(rf"\b{re.escape(name)}\b", node.value) is not None
+
+
+def _self_imports(body: Sequence[PythonRstNode]) -> list[PythonRstNode]:
+    """Return the statements of body that import typing's Self."""
+    return [statement for statement in body if _imports_self(statement.node)]
 
 
 def _imports_self(statement: ast.AST) -> bool:
