@@ -37,7 +37,9 @@ The system supports sequence-based, kind-based, and structural matching with pla
 - A search returns either only the outermost matches or every match, also those inside another match.
 - By default, `match_pattern` and `find_all`, also on `MatchFinder`, return only the outermost matches:
   `def $f($$args):` finds `outer`, not the `inner` defined in its body.
-- With `within_matches=True`, they return every match, each one after the match that contains it: `outer`, then `inner`.
+- The default is faster, as it does not search inside a match. It also prevents unnecessary changes: a change to an inner
+  match is ignored when the outer match is replaced.
+- With `contained=True`, they return every match, each one after the match that contains it: `outer`, then `inner`.
 - A match inside another match lies completely within it, so the two never partly overlap. When both are replaced
   separately, the inner replacement is a dominated change and is ignored, see
   [Rewrite semantics](../concepts/rewrite-semantics.md#particular-combinations).
