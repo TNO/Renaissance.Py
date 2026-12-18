@@ -11,7 +11,9 @@ import keyword
 lazy from collections.abc import Sequence
 
 from renaissance.integrations.python.ast.util import bound_names
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
 
@@ -97,12 +99,13 @@ def _renamed_string(string: PythonRstNode, renames: dict[str, str]) -> str:
     return f"{quote}{value.decode()}{quote}"
 
 
-def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]) -> list[_Rename] | None:
+def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]) -> list[_Rename] | UnsafeReason:
     """Return each name or string to change, with the old and new name, to rename the private type_parameters of definition.
 
-    Return None if they cannot all be renamed safely: a new name is not a valid identifier, would appear twice in the
-    brackets or is already read or bound in definition, with or without leading underscores, an old name is read by a
-    decorator or parameter default, or a use is neither a name nor a plain one-line string literal without nested uses.
+    Return why they cannot all be renamed safely instead: NEW_NAME_NOT_FREE if a new name is not a valid identifier,
+    would appear twice in the brackets or is already read or bound in definition, with or without leading underscores,
+    READ_BY_DECORATOR_OR_DEFAULT if an old name is read by a decorator or parameter default, and USE_NOT_RENAMEABLE if a
+    use is neither a name nor a plain one-line string literal without nested uses.
     """
     declared = [type_parameter.children[0] for type_parameter in type_parameters]
     new_names = {name.name: name.name.lstrip("_") for name in declared if name.name.startswith("_")}
@@ -115,18 +118,19 @@ def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]
         not all(new.isidentifier() and not keyword.iskeyword(new) for new in new_names.values())
         or len(set(final_names)) != len(final_names)
         or set(new_names.values()) & {name.lstrip("_") for name in other_names}
-        or set(new_names) & _names_read_outside_the_type_parameters(definition.node)
     ):
-        return None
+        return UnsafeReason.NEW_NAME_NOT_FREE
+    if set(new_names) & _names_read_outside_the_type_parameters(definition.node):
+        return UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
     renames: list[_Rename] = []
     for name in declared:
         if name.name not in new_names:
             continue
         uses = [reference.node for reference in name.referenced_by]
         if not all(use.parser_kind == "Name" or _string_expression(use) is not None for use in uses):
-            return None
+            return UnsafeReason.USE_NOT_RENAMEABLE
         if any(_has_nested_use(use, set(new_names)) for use in uses):
-            return None
+            return UnsafeReason.USE_NOT_RENAMEABLE
         renames.extend((node, name.name, new_names[name.name]) for node in [name, *uses])
     return renames
 
@@ -141,12 +145,25 @@ class PrivateTypeParameterCheck(PythonRefactoring):
     """
 
     def run(self) -> None:
-        """Rename the private type parameters of every definition where that is safe, then commit the result."""
+        """Rename the private type parameters of every definition where that is safe, then commit the result.
+
+        Each private type parameter of each definition becomes an Outcome with its kind, and with an UnsafeReason if it
+        keeps its underscore.
+        """
+        self.outcomes = []
         # A string can hold the type parameters of several definitions, so its renames are collected first, by offset.
         renames_at: dict[int, tuple[PythonRstNode, dict[str, str]]] = {}
         for text in DECLARATIONS:
             for match in match_pattern(self.body, self.pattern_factory.create_statements(text), contained=True):
-                for node, old, new in _renames(match.nodes[0], match.expansions["$$tps"]) or []:
+                type_parameters = match.expansions["$$tps"]
+                renames = _renames(match.nodes[0], type_parameters)
+                reason = renames if isinstance(renames, UnsafeReason) else None
+                self.outcomes += [
+                    Outcome(type_parameter.children[0].name, changed=reason is None, reason=reason, kind=type(type_parameter.node).__name__)
+                    for type_parameter in type_parameters
+                    if type_parameter.children[0].name.startswith("_")
+                ]
+                for node, old, new in [] if isinstance(renames, UnsafeReason) else renames:
                     renames_at.setdefault(node.offset, (node, {}))[1][old] = new
         for node, renames in renames_at.values():
             text = renames[node.name] if node.parser_kind == "Name" else _renamed_string(node, renames)
