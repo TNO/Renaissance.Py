@@ -22,6 +22,7 @@ from renaissance.syntax_tree import ASTProcessor
 from renaissance.syntax_tree.match_finder import match_pattern
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.text_utils import snake_case
+lazy from renaissance.recipes.outcome import Outcome
 
 
 class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](ASTProcessor):
@@ -31,6 +32,10 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
     CST backend with PythonRefactoring[PythonCstNode] and passes the same class as node_class; NodeT then types body.
     See PEP 695 (https://peps.python.org/pep-0695/) for the bound and PEP 696 (https://peps.python.org/pep-0696/)
     for the default.
+
+    Attributes:
+        outcomes: What the last run() decided about each subject it looked at; empty before run().
+
     """
 
     def __init__(self, file: Path, node_class: type[NodeT] = PythonRstNode) -> None:
@@ -41,6 +46,7 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         self.pattern_factory = PythonPatternFactory(self.factory)
         self.black_list_pattern = ".git"
         self.white_list_pattern = ""
+        self.outcomes: list[Outcome] = []
 
     def replace_stmt(self, find, repl) -> None:
         """Replace all statements matching the find pattern with the repl template, expanding captures.
