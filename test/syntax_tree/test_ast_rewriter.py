@@ -1122,7 +1122,6 @@ class TestComposeReplacement:
             rewriter.replace(replacement, match, include_whitespace=False, include_comments=False, transforms=transforms)
         assert_that(rewriter.apply_to_string(), equal_to(expected))
 
-    @pytest.mark.xfail(strict=True, reason="the outer apply() also applies the nested rewrite, see issue #286")
     def test_python_multi_node_placeholder_with_nested_rewrite(self) -> None:
         """Verify a rewrite inside one of the nodes bound to a `$$` placeholder is kept when the placeholder expands."""
         root = PythonRstNode.load_from_text("def f():\n    if TYPE_CHECKING:\n        first()\n        second()\n    return 0\n", "test.py")
@@ -1229,88 +1228,55 @@ class TestAroundComposition:
 
 
 class TestContainedOperations:
-    """Test case to capture the requirements for a (completely) contained operation: it is ignore.
+    """Tests that a change is ignored when a replacement contains it, see the rewrite semantics."""
 
-    See https://github.com/TNO/Renaissance-Experiments/wiki/Transform-%E2%80%90-AST%E2%80%90aware-changes#scenario-contained-changes
-    """
-
-    def setup(self) -> tuple[ASTRewriter, PatternMatch]:
-        """AI: Build a rewriter and a single match for the expression 'x = a * b' against pattern '$a * $b'."""
+    @pytest.mark.parametrize("outer_first", [pytest.param(True, id="outer_first"), pytest.param(False, id="inner_first")])
+    @pytest.mark.parametrize(
+        ("method", "texts"),
+        [
+            pytest.param("replace", ["term"], id="replace"),
+            pytest.param("remove", [], id="remove"),
+            pytest.param("insert_before", ["term"], id="prepend"),
+            pytest.param("insert_after", ["term"], id="append"),
+        ],
+    )
+    def test_change_inside_a_replaced_node_is_ignored(self, method: str, texts: list[str], *, outer_first: bool) -> None:
+        """Verify that only the replacement of `a * b` is applied when its operand `a` is changed too, in either order."""
         factory = PythonFactory(PythonRstNode)
-        atu = factory.create_from_text("x = a * b", "temp.py")
-        pattern = PythonPatternFactory(factory).create_expression("$a * $b")
-        matches = list(find_all([atu], [pattern]))  # Use list, since we want to access its content multiple times
-        assert matches, "A match expected"
-        nrof_matches = len(matches)
-        assert nrof_matches == 1, f"One match expected, yet got {nrof_matches}"
-        match = matches[0]
+        root = factory.create_from_text("x = a * b", "temp.py")
+        match = match_pattern([root], [PythonPatternFactory(factory).create_expression("$a * $b")])[0]
+        rewriter = ASTRewriter(root)
+        if outer_first:
+            rewriter.replace("product", match.nodes)
+        getattr(rewriter, method)(*texts, match.expansions["$a"])
+        if not outer_first:
+            rewriter.replace("product", match.nodes)
+        assert_that(rewriter.apply_to_string(), equal_to("x = product"))
 
-        rewriter = ASTRewriter(atu)
-        return rewriter, match
+    @pytest.mark.parametrize("outer_first", [pytest.param(True, id="outer_first"), pytest.param(False, id="inner_first")])
+    def test_replaced_match_inside_a_replaced_match_is_ignored(self, *, outer_first: bool) -> None:
+        """Verify that replacing an outer and an inner match gives the same code as replacing the outer match."""
+        factory = PythonFactory(PythonRstNode)
+        root = factory.create_from_text("f(f(x))\n", "temp.py")
+        pattern = [PythonPatternFactory(factory).create_expression("f($$args)")]
+        matches = match_pattern([root], pattern, within_matches=True)
+        assert_that(matches, has_length(2))
+        rewriter = ASTRewriter(root)
+        for match in matches if outer_first else reversed(matches):
+            rewriter.replace("g($$args)", match, include_whitespace=False, include_comments=False)
+        assert_that(rewriter.apply_to_string(), equal_to("g(f(x))\n"))
 
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_replace_contained_replace(self) -> None:
-        """AI: Verify replacing the parent then the contained child collapses to the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.replace("product", match.nodes)
-        rewriter.replace("term", match.expansions["$a"])
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_contained_replace_replace(self) -> None:
-        """AI: Verify replacing the contained child then the parent collapses to the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.replace("term", match.expansions["$a"])
-        rewriter.replace("product", match.nodes)
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_replace_contained_remove(self) -> None:
-        """AI: Verify replacing the parent then removing a contained child leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.replace("product", match.nodes)
-        rewriter.remove(match.expansions["$a"])
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_contained_remove_replace(self) -> None:
-        """AI: Verify removing a contained child then replacing the parent leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.remove(match.expansions["$a"])
-        rewriter.replace("product", match.nodes)
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_replace_contained_prepend(self) -> None:
-        """AI: Verify replacing the parent then prepending to a contained child leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.replace("product", match.nodes)
-        rewriter.insert_before("term", match.expansions["$a"])
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_contained_prepend_replace(self) -> None:
-        """AI: Verify prepending to a contained child then replacing the parent leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.insert_before("term", match.expansions["$a"])
-        rewriter.replace("product", match.nodes)
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_replace_contained_append(self) -> None:
-        """AI: Verify replacing the parent then appending to a contained child leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.replace("product", match.nodes)
-        rewriter.insert_after("term", match.expansions["$a"])
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
-
-    @pytest.mark.skip("TODO: fix impl.")
-    def test_contained_append_replace(self) -> None:
-        """AI: Verify appending to a contained child then replacing the parent leaves only the parent's replacement (currently fails)."""
-        rewriter, match = self.setup()
-        rewriter.insert_after("term", match.expansions["$a"])
-        rewriter.replace("product", match.nodes)
-        assert rewriter.apply_to_string() == "x = product", "Unexpected replacement"
+    def test_ignored_match_of_several_statements_keeps_its_code(self) -> None:
+        """Verify that code captured by the outer match is kept when an ignored match covers several of its statements."""
+        factory = PythonFactory(PythonRstNode)
+        root = factory.create_from_text("if a:\n    first()\n    second()\n", "temp.py")
+        patterns = PythonPatternFactory(factory)
+        outer = match_pattern([root], patterns.create_statements("if $c:\n    $$body"))[0]
+        inner = match_pattern([root], patterns.create_statements("first()\nsecond()"))[0]
+        rewriter = ASTRewriter(root)
+        rewriter.replace("$$body", outer, include_whitespace=False, include_comments=False)
+        rewriter.replace("both()", inner, include_whitespace=False, include_comments=False)
+        assert_that(rewriter.apply_to_string(), equal_to("first()\nsecond()\n"))
 
 
 class TestOverlappingOperations:

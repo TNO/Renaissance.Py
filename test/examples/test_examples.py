@@ -63,12 +63,8 @@ if(isAOne){
 f2(a,c);
 ;
 }
-      //changed function f1 to f2
-      f2(a,c);
     ;
     }
-            //changed function f1 to f2
-            f2(a,c);
     if (a==2) {
         c++;
 
@@ -79,7 +75,6 @@ f2(a,c);
     //changed function f1 to f2
     f2(a,c);
 }"""
-        assert result == expected_result_nested
         assert_that(result, equal_to(expected_result_nested))
 
 
