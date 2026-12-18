@@ -44,7 +44,11 @@ class RstScopes:
         source = translation_unit.content.decode(sys.getfilesystemencoding())
         cst_root = PythonCstNode.load_from_text(source, translation_unit.file_name)
         self._lines = translation_unit.lines
-        self._cst_at = {node.offset: node for node in traverse(cst_root) if node.parser_kind in {"Name", "SimpleString"}}
+        self._cst_at: dict[int, PythonCstNode] = {}
+        for cst_node in traverse(cst_root):
+            if cst_node.parser_kind in {"Name", "SimpleString", "ConcatenatedString"}:
+                # A concatenated string is visited before its first part, which begins at the same offset.
+                self._cst_at.setdefault(cst_node.offset, cst_node)
         self._rst_at: dict[int, PythonRstNode] = {}
         for node in traverse(root):
             start = self._start(node)

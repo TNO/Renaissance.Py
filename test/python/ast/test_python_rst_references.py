@@ -55,6 +55,7 @@ class TestPythonRstReferences:
             pytest.param(SHADOWED_TYPE_PARAMETER, 0, [1, 2], id="outer_type_parameter"),
             pytest.param(SHADOWED_TYPE_PARAMETER, 3, [4, 5], id="shadowing_type_parameter"),
             pytest.param('def f[_T](x: "list[_T]") -> _T: ...\n', 0, [1, 2], id="string_annotation"),
+            pytest.param('def f[_T](x: "" "_T") -> _T: ...\n', 0, [1, 2], id="concatenated_string_annotation"),
             pytest.param('s = "é"\n\n' + TYPE_PARAMETER_IN_FUNCTION, 0, [1, 2], id="non_ascii_before"),
         ],
     )
