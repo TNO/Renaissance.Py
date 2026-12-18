@@ -4,7 +4,7 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests for finding a match inside another match with `within_matches=True`."""
+"""Tests for finding a match inside another match with `contained=True`."""
 
 lazy from collections.abc import Callable, Sequence
 
@@ -28,7 +28,7 @@ def _found_names(code: str, finder: Callable[..., Sequence[PatternMatch]] = matc
     return [match.expansions["$f"][0].signature for match in finder([root], pattern, **options)]
 
 
-class TestPatternWithinMatches:
+class TestPatternContained:
     """See module docstring."""
 
     @pytest.mark.parametrize(
@@ -64,9 +64,9 @@ class TestPatternWithinMatches:
             pytest.param(f"{NESTED_FUNCTION}def after():\n    pass\n", ["outer", "inner", "after"], id="before_the_next_statement"),
         ],
     )
-    def test_within_matches_finds_a_match_inside_a_match(self, code: str, expected_names: list[str]) -> None:
-        """Verify that with within_matches=True each match inside a match is found, after the match that contains it."""
-        assert_that(_found_names(code, within_matches=True), equal_to(expected_names))
+    def test_contained_finds_a_match_inside_a_match(self, code: str, expected_names: list[str]) -> None:
+        """Verify that with contained=True each match inside a match is found, after the match that contains it."""
+        assert_that(_found_names(code, contained=True), equal_to(expected_names))
 
     @pytest.mark.parametrize(
         "finder",
@@ -76,6 +76,6 @@ class TestPatternWithinMatches:
             pytest.param(MatchFinder.match_pattern, id="MatchFinder.match_pattern"),
         ],
     )
-    def test_other_entry_points_pass_within_matches_on(self, finder: Callable[..., Sequence[PatternMatch]]) -> None:
-        """Verify that the other entry points also find a match inside a match with within_matches=True."""
-        assert_that(_found_names(NESTED_FUNCTION, finder, within_matches=True), equal_to(["outer", "inner"]))
+    def test_other_entry_points_pass_contained_on(self, finder: Callable[..., Sequence[PatternMatch]]) -> None:
+        """Verify that the other entry points also find a match inside a match with contained=True."""
+        assert_that(_found_names(NESTED_FUNCTION, finder, contained=True), equal_to(["outer", "inner"]))

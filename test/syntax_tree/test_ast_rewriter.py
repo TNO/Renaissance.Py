@@ -1259,7 +1259,7 @@ class TestContainedOperations:
         factory = PythonFactory(PythonRstNode)
         root = factory.create_from_text("f(f(x))\n", "temp.py")
         pattern = [PythonPatternFactory(factory).create_expression("f($$args)")]
-        matches = match_pattern([root], pattern, within_matches=True)
+        matches = match_pattern([root], pattern, contained=True)
         assert_that(matches, has_length(2))
         rewriter = ASTRewriter(root)
         for match in matches if outer_first else reversed(matches):
