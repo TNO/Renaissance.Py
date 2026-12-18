@@ -234,13 +234,12 @@ class _RewriteActions:
 
     def apply(self) -> bytes:
         """Return the content with the rewrites applied, without those on nodes that a replace or remove rewrite contains."""
-        self.__check_for_conflicting_rewrites()
+        replacing = self.__replacing_rewrites(self.rewrites)
+        rewrites = [rewrite for rewrite in self.rewrites if not any(_contains(other.nodes, rewrite.nodes) for other in replacing)]
+        self.__check_for_conflicting_rewrites(rewrites)
         rewriter = Rewriter(self.content[:])
-        replacing = self.__replacing_rewrites()
 
-        for rewrite in self.rewrites:
-            if any(_contains(other.nodes, rewrite.nodes) for other in replacing):
-                continue
+        for rewrite in rewrites:
             new_content, nodelist = self.__prepare_replacement_content(rewrite.replacement, rewrite.target, rewrite.transforms)
             if rewrite.action == _RewriteActionType.REPLACE:
                 self.__replace(
@@ -280,30 +279,29 @@ class _RewriteActions:
     def apply_to_string(self) -> str:
         return self.apply().decode(self.encoding)
 
-    def __replacing_rewrites(self) -> list[_RewriteAction]:
-        """Return the replace and remove rewrites."""
-        return [r for r in self.rewrites if r.action in (_RewriteActionType.REPLACE, _RewriteActionType.REMOVE)]
+    @staticmethod
+    def __replacing_rewrites(rewrites: Sequence[_RewriteAction]) -> list[_RewriteAction]:
+        """Return the replace and remove rewrites among rewrites."""
+        return [r for r in rewrites if r.action in (_RewriteActionType.REPLACE, _RewriteActionType.REMOVE)]
 
-    def __check_for_conflicting_rewrites(self) -> None:
-        """Raise if two queued replace/remove rewrites target overlapping source ranges.
+    def __check_for_conflicting_rewrites(self, rewrites: Sequence[_RewriteAction]) -> None:
+        """Raise if two replace/remove rewrites among rewrites target overlapping source ranges.
 
         Insert rewrites are ignored: they only add text before or after a node without
-        overwriting it, so they can be combined with any other rewrite. A rewrite whose nodes
-        contain those of the other is not treated as overlapping.
+        overwriting it, so they can be combined with any other rewrite. A node nested inside
+        another rewritten node is not treated as overlapping.
 
         TODO: this only turns silent corruption into a clear error - it doesn't merge
         conflicting rewrites into a correct result. Recipes must still avoid queuing more than
         one rewrite per node/range before a commit.
         """
         # INSERT_BEFORE/AFTER can work with each other and with REPLACE/REMOVE
-        all_nodes = [(rewrite, node) for rewrite in self.__replacing_rewrites() for node in rewrite.nodes if node != self.node]
+        all_nodes = [(rewrite, node) for rewrite in self.__replacing_rewrites(rewrites) for node in rewrite.nodes if node != self.node]
         for i, (rewrite_a, node_a) in enumerate(all_nodes):
             for rewrite_b, node_b in all_nodes[i + 1 :]:
                 if rewrite_a is rewrite_b or is_ancestor_of(node_b, node_a) or is_ancestor_of(node_a, node_b):
                     continue
-                if node_a.end_offset < node_b.offset or node_a.offset > node_b.end_offset:
-                    continue
-                if not (_contains(rewrite_a.nodes, rewrite_b.nodes) or _contains(rewrite_b.nodes, rewrite_a.nodes)):
+                if not (node_a.end_offset < node_b.offset or node_a.offset > node_b.end_offset):
                     raise ValueError(
                         "Conflicting rewrites queued for overlapping source ranges "
                         f"({node_a.offset}-{node_a.end_offset} and {node_b.offset}-{node_b.end_offset}) "
