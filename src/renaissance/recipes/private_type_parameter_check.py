@@ -10,6 +10,7 @@ import ast
 import keyword
 lazy from collections.abc import Sequence
 
+from renaissance.integrations.python.ast.util import bound_names
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -53,8 +54,16 @@ def _names_read(node: ast.AST) -> set[str]:
                 expression = ast.parse(child.value, mode="eval")
             except SyntaxError:
                 continue
-            names |= {name.id for name in ast.walk(expression) if isinstance(name, ast.Name)}
+            names |= _names_read(expression)
     return names
+
+
+def _has_nested_use(string: PythonRstNode, names: set[str]) -> bool:
+    """Return whether the expression string holds contains another string that reads one of names, as in `"list['_T']"`."""
+    expression = _string_expression(string)
+    if expression is None:
+        return False
+    return any(names & _names_read(child) for child in ast.walk(expression) if isinstance(child, ast.Constant))
 
 
 def _names_read_outside_the_type_parameters(definition: ast.AST) -> set[str]:
@@ -82,7 +91,7 @@ def _renamed_string(string: PythonRstNode, renames: dict[str, str]) -> str:
     value = source[1:-1].encode()
     for name in sorted(names, key=lambda name: name.col_offset, reverse=True):
         start = name.col_offset
-        end = start + len(name.id.encode())
+        end = name.end_col_offset
         value = value[:start] + renames[name.id].encode() + value[end:]
     quote = source[0]
     return f"{quote}{value.decode()}{quote}"
@@ -92,18 +101,20 @@ def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]
     """Return each name or string to change, with the old and new name, to rename the private type_parameters of definition.
 
     Return None if they cannot all be renamed safely: a new name is not a valid identifier, would appear twice in the
-    brackets or is already read in definition, an old name is read by a decorator or parameter default, or a use is
-    neither a name nor a plain one-line string literal.
+    brackets or is already read or bound in definition, with or without leading underscores, an old name is read by a
+    decorator or parameter default, or a use is neither a name nor a plain one-line string literal without nested uses.
     """
     declared = [type_parameter.children[0] for type_parameter in type_parameters]
     new_names = {name.name: name.name.lstrip("_") for name in declared if name.name.startswith("_")}
     if not new_names:
         return []
+    names_bound = {name for node in ast.walk(definition.node) for name in bound_names(node)}
+    other_names = (_names_read(definition.node) | names_bound) - set(new_names)
     final_names = [new_names.get(name.name, name.name) for name in declared]
     if (
         not all(new.isidentifier() and not keyword.iskeyword(new) for new in new_names.values())
         or len(set(final_names)) != len(final_names)
-        or set(new_names.values()) & _names_read(definition.node)
+        or set(new_names.values()) & {name.lstrip("_") for name in other_names}
         or set(new_names) & _names_read_outside_the_type_parameters(definition.node)
     ):
         return None
@@ -113,6 +124,8 @@ def _renames(definition: PythonRstNode, type_parameters: Sequence[PythonRstNode]
             continue
         uses = [reference.node for reference in name.referenced_by]
         if not all(use.parser_kind == "Name" or _string_expression(use) is not None for use in uses):
+            return None
+        if any(_has_nested_use(use, set(new_names)) for use in uses):
             return None
         renames.extend((node, name.name, new_names[name.name]) for node in [name, *uses])
     return renames
@@ -132,7 +145,7 @@ class PrivateTypeParameterCheck(PythonRefactoring):
         # A string can hold the type parameters of several definitions, so its renames are collected first, by offset.
         renames_at: dict[int, tuple[PythonRstNode, dict[str, str]]] = {}
         for text in DECLARATIONS:
-            for match in match_pattern(self.body, self.pattern_factory.create_statements(text), within_matches=True):
+            for match in match_pattern(self.body, self.pattern_factory.create_statements(text), contained=True):
                 for node, old, new in _renames(match.nodes[0], match.expansions["$$tps"]) or []:
                     renames_at.setdefault(node.offset, (node, {}))[1][old] = new
         for node, renames in renames_at.values():
