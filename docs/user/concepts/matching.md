@@ -197,9 +197,9 @@ What equivalent means depends on the conceptual view:
 
 For ASTs, the kind of a repeated placeholder is not determined by its first occurrence.
 It is the kind of the highest AST node that is correct at all occurrences.
-For example, in the pattern `$f; var = $f;`, the first occurrence on its own could bind the expression statement `foo();`,
+For example, in the pattern `$f(); var = $f();`, the first occurrence on its own could bind the expression statement `foo();`,
 but the second occurrence can only bind an expression.
-Hence, `$f` binds the expression `foo()` at both occurrences,
+Hence, `$f()` binds the expression `foo()` at both occurrences,
 and the pattern matches `foo(); var = foo();` but not `foo(); var = bar();`.
 
 ## 3. Nested matches
