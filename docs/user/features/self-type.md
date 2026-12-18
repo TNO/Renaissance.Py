@@ -58,8 +58,8 @@ A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exi
 
 - A method `def f(self: T, ...) -> T`, a class method `def f(cls: type[T], ...) -> T` and `__new__(cls: type[T], ...)`
   are converted, also with `"T"` in place of `T`.
-- `self` or `cls` loses its annotation. Every other `T` in the signature becomes `Self`, also inside a subscript such
-  as `list[T]`.
+- `self` or `cls` loses its annotation. `T` in every other annotation of the signature becomes `Self`, also inside a
+  subscript such as `list[T]`. Default values and parameter names stay as they are.
 - A type parameter `T` of the method is removed from its brackets: `def pair[T, U](self: T, other: U) -> T` becomes
   `def pair[U](self, other: U) -> Self`. Without other type parameters the brackets go.
 - A declaration `T = TypeVar(...)` stays, also when nothing uses it any more.
@@ -82,7 +82,8 @@ A `.py` file whose project targets Python 3.11 or later, where `typing.Self` exi
 - A method that returns `self` with the class as return type (`-> Shape`) is not converted. With `Self`, a call on a
   subclass returns the subclass, which can break a caller: `[Circle().scale()]` becomes a `list[Circle]`, which
   cannot be assigned to a `list[Shape]`.
-- A metaclass is only recognised by a direct base `type`.
+- A class is recognised as a metaclass when it inherits from `type`, `ABCMeta`, `EnumMeta` or `EnumType`, directly or
+  through classes in the same file. A metaclass that inherits from another imported metaclass is not recognised.
 - When other type parameters stay, their brackets are written on one line, without the comments and line breaks
   inside them.
 
@@ -92,11 +93,13 @@ A method stays unchanged when:
 
 - it is not directly in a class body, or is a static method;
 - its class is a metaclass or is generic over `T`, as in `class Box(Generic[T])` or `class Box[T]`;
+- a class or function around it binds the name `T`, such as a `T = TypeVar(...)` in the class body;
 - the `TypeVar` has constraints, a keyword other than `bound`, or a bound that is not the class or one of its bases;
 - the type parameter has constraints (`[T: (A, B)]`), a default (`[T = Shape]`), is a `*T` or `**T`, or is used by
   another type parameter (`[T, U: list[T]]`);
 - `T` is used in the body, or in a string with more than its name, as in `"list[T]"`;
-- the module binds a name `Self` that is not `typing`'s.
+- `T` is a value in an annotation, as in `Literal["T"]` or `Annotated[int, "T"]`;
+- the module binds a name `Self` that is not `typing`'s, also as a type parameter (`class Shape[Self]`).
 
 A constrained `TypeVar` gives a subclass the type of its constraint, and `Self` does not. Here `C().copy()` is an `A`;
 with `Self` it would be a `C`:
