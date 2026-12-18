@@ -187,7 +187,21 @@ Patterns may use ordinary source notation already known to developers.
 
 ### 2.3 Matching constraints inside a pattern
 
-Repeated occurrences of the same placeholder act as a back-reference style constraint.
+A placeholder may occur more than once in a pattern.
+Every occurrence of a placeholder, except the first, is a _back reference_.
+By repeating a placeholder, a pattern expresses an equivalence constraint: all occurrences of the placeholder must be bound to equivalent values.
+What equivalent means depends on the conceptual view:
+
+* for ASTs, the bound nodes must be of the same kind and syntactically equivalent;
+* for strings and regular expressions, the bound texts must be identical.
+
+For ASTs, the kind of a repeated placeholder is not determined by its first occurrence.
+It is the kind of the largest AST node that fits every occurrence.
+For example, in the C++ pattern `$x = $x + $v;`,
+the first `$x` can only bind an lvalue expression,
+while the second occurrence is, on its own, an implicit lvalue-to-rvalue conversion around that expression.
+Hence, `$x` binds the variable reference `a` at both occurrences,
+and the pattern matches `a = a + 1;` but not `a = b + 1;`.
 
 ## 3. Nested matches
 
