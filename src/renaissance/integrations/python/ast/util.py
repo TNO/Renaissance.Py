@@ -14,6 +14,9 @@ def convert(lines: Sequence[bytes], line_nr: int, col: int) -> int:
 
     A line past the last one gives 0.
     """
+    # TODO(FrancescoPezzella): this counts one byte per line ending, so each CRLF shifts the offsets after it, and it adds up
+    #  all preceding lines on every call. In `x = 1\r\ny = x`, the signature of the second statement is `\ny = `.
+    #  https://github.com/TNO/Renaissance.Py/issues/488
     if line_nr > len(lines):
         return 0
     return sum(len(lines[i]) + 1 for i in range(line_nr - 1)) + col

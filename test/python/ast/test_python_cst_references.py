@@ -55,6 +55,24 @@ class TestPythonCstReferences:
                 id="type-alias-string",
                 marks=pytest.mark.xfail(reason="libcst's ScopeProvider doesn't read the string value of a TypeAlias.", strict=True),
             ),
+            pytest.param(
+                "match 1:\n    case T:\n        pass\n",
+                [],
+                id="match-capture",
+                marks=pytest.mark.xfail(reason="libcst takes a match capture for a use, see #489.", raises=AssertionError, strict=True),
+            ),
+            pytest.param(
+                "def b(x: \uff34) -> None: ...\n",
+                ["\uff34"],
+                id="name-normalised-to-T",
+                marks=pytest.mark.xfail(reason="libcst does not normalise names, see #489.", raises=AssertionError, strict=True),
+            ),
+            pytest.param(
+                'def b(x: "\\ud800", y: T) -> None: ...\n',
+                ["T"],
+                id="string-annotation-that-cannot-be-encoded",
+                marks=pytest.mark.xfail(reason="libcst fails to parse the string, see #489.", raises=UnicodeEncodeError, strict=True),
+            ),
         ],
     )
     def test_definition_and_uses_point_at_each_other(self, body: str, expected_uses: list[str]) -> None:
