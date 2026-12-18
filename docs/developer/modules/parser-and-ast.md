@@ -111,7 +111,12 @@ parser can provide the same analysis. Keep the original parser node available
 when callers need parser-specific data. The Python CST adapter resolves them
 with libcst's scope analysis, which also finds names used inside string
 annotations. An annotation or type hint written above a definition in the
-same scope still refers to it, since it is evaluated lazily.
+same scope still refers to it, since it is evaluated lazily. The Python RST
+adapter takes the same references from the CST adapter, matching nodes by
+byte offset: ask a definition's `Name` child for `referenced_by`, and a use
+for `references`. A use inside a string annotation is the whole string. A
+binding without a `Name` node, such as an import or an `except ... as` name,
+has no references on the RST adapter.
 
 The native Python `ast.AST` adapter is a lightweight structural adapter and
 does not preserve source trivia in the same way as the lossless Python RST/CST

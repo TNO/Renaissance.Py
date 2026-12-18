@@ -6,13 +6,18 @@
 
 """AI: Utility helpers for converting between source positions and node representations."""
 
+lazy from collections.abc import Sequence
 
-def convert(lines, line_nr, col):
-    """AI: Convert a (line, column) source position into an absolute character offset."""
-    if line_nr > len(lines):
+
+def convert(line_starts: Sequence[int], line_nr: int, col: int) -> int:
+    """Return the byte offset of line line_nr, counted from 1, and byte column col.
+
+    The line_starts are the byte offsets where each line begins, followed by the length of the source. Line 0, of a
+    node without a position, counts as the first line. A line past the last one gives 0.
+    """
+    if line_nr >= len(line_starts):
         return 0
-    return sum(len(lines[i]) + 1 for i in range(line_nr - 1)) + col
-    # add node to the node list for references
+    return line_starts[max(line_nr - 1, 0)] + col
 
 
 def to_str(node) -> str:

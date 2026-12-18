@@ -123,6 +123,11 @@ class TestPythonRstNode:
         assert_that(second_stmt.filename, equal_to("apple.py"))
         assert_that(atu.translation_unit, same_instance(second_stmt.translation_unit))
 
+    def test_crlf_line_endings_keep_signatures(self) -> None:
+        """Verify a statement after a CRLF line ending has its own source text as signature."""
+        atu = PythonRstNode.load_from_text("x = 1\r\ny = x\r\n")
+        assert_that([statement.signature for statement in atu.children], equal_to(["x = 1", "y = x"]))
+
     def test_attribute_signature_has_at(self) -> None:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")

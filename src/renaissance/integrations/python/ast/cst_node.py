@@ -61,6 +61,9 @@ class PythonCstTranslationUnit:
             return self._uses_of
         uses_of: defaultdict[CSTNode, list[_Link]] = defaultdict(list)
         definitions_of: defaultdict[CSTNode, list[_Link]] = defaultdict(list)
+        # TODO(FrancescoPezzella): libcst takes the capture in `case x:` for a use of x, does not normalise names, so that `a`
+        #  does not refer to `class ª: ...`, and raises UnicodeEncodeError for an annotation such as `"\ud800"`.
+        #  https://github.com/TNO/Renaissance.Py/issues/489
         scopes = {scope for scope in self.wrapper.resolve(ScopeProvider).values() if scope is not None}
         for scope in scopes:
             for assignment in scope.assignments:
