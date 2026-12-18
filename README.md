@@ -112,6 +112,9 @@ uv sync --group dev
 This creates the virtual environment in `.venv`, installs the interpreter pinned by `requires-python`, and installs the
 development tools, such as `pytest` and `ruff`, at the versions pinned in `uv.lock`.
 These tools need no separate installation: `uv run <tool>` runs them from `.venv`.
+The virtual environment does not need to be activated for this. When it is activated explicitly, for example with
+`.venv\Scripts\activate` on Windows or `source .venv/bin/activate` elsewhere, the terminal prompt starts with
+`(renaissance)`, the name of the project. `uv run` uses the environment implicitly and does not change the prompt.
 
 ## Verification
 
