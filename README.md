@@ -49,6 +49,9 @@ in a generic way using multiple abstract syntax trees.
 
 ## Prerequisites
 
+The project is managed with [uv](https://docs.astral.sh/uv/); see its
+[installation instructions](https://docs.astral.sh/uv/getting-started/installation/) to install it.
+
 The Python dependencies, including the pinned `libclang` library used by `ClangASTNode`, are installed by `uv sync`.
 
 The `clang` compiler driver is a separate, external requirement: `ClangJsonASTNode` runs it as a subprocess to obtain a JSON AST dump.
@@ -95,7 +98,7 @@ If the concrete AST has a different language then also a `PatternFactory` must b
 
 ## Installation Procedure
 
-The project is managed with [uv](https://docs.astral.sh/uv/). From the project directory:
+With [uv](#prerequisites) installed, run from the project directory:
 
 ```sh
 uv sync --group dev
