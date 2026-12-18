@@ -192,6 +192,8 @@ class PythonRstTranslationUnit:
         self.file_name = file_name
         PythonRstTranslationUnit.cache[file_name] = content
         self.lines: list[bytes] = self.content.splitlines()
+        line_lengths = map(len, self.content.splitlines(keepends=True))
+        self.line_starts: list[int] = list(itertools.accumulate(line_lengths, initial=0))
         self.scopes: RstScopes | None = None
 
     def check_diagnostics(self, *, continue_with_warning: bool = True) -> None:
@@ -337,19 +339,19 @@ class PythonRstNode:
         """AI: Compute and set this node's offset and length in the source text from its ast position attributes."""
         if node._attributes:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.decorator_list:
-                self.offset = convert(translation_unit.lines, node.decorator_list[0].lineno, node.decorator_list[0].col_offset) - 1
+                self.offset = convert(translation_unit.line_starts, node.decorator_list[0].lineno, node.decorator_list[0].col_offset) - 1
             elif parent is not None and parent.name == "decorator_list":
                 # also include the @ in the decorator
-                self.offset = convert(translation_unit.lines, node.lineno, node.col_offset) - 1  # type: ignore[attr-defined]
+                self.offset = convert(translation_unit.line_starts, node.lineno, node.col_offset) - 1  # type: ignore[attr-defined]
             else:
-                self.offset = convert(translation_unit.lines, node.lineno, node.col_offset)  # type: ignore[attr-defined]
+                self.offset = convert(translation_unit.line_starts, node.lineno, node.col_offset)  # type: ignore[attr-defined]
             # TODO(FrancescoPezzella): `content` is bytes, so `c == " "` is always False and the offset never moves, e.g.
             #  `x = 1` in `def f():\n    x = 1` keeps its offset after the indentation.
             #  https://github.com/TNO/Renaissance.Py/issues/450
             all_space = all(c == " " for c in translation_unit.content[self.offset - node.col_offset : self.offset])
             if all_space:
                 self.offset = max(self.offset - node.col_offset, 0)
-            self.length = convert(translation_unit.lines, node.end_lineno, node.end_col_offset) - self.offset  # type: ignore[attr-defined]
+            self.length = convert(translation_unit.line_starts, node.end_lineno, node.end_col_offset) - self.offset  # type: ignore[attr-defined]
         elif isinstance(node, ast.Module) and translation_unit:
             self.offset = 0
             self.length = len(translation_unit.content)

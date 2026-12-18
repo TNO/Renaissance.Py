@@ -9,17 +9,15 @@
 lazy from collections.abc import Sequence
 
 
-def convert(lines: Sequence[bytes], line_nr: int, col: int) -> int:
-    """Return the byte offset of line line_nr, counted from 1, and byte column col in the source split into lines.
+def convert(line_starts: Sequence[int], line_nr: int, col: int) -> int:
+    """Return the byte offset of line line_nr, counted from 1, and byte column col.
 
-    A line past the last one gives 0.
+    The line_starts are the byte offsets where each line begins, followed by the length of the source. Line 0, of a
+    node without a position, counts as the first line. A line past the last one gives 0.
     """
-    # TODO(FrancescoPezzella): this counts one byte per line ending, so each CRLF shifts the offsets after it, and it adds up
-    #  all preceding lines on every call. In `x = 1\r\ny = x`, the signature of the second statement is `\ny = `.
-    #  https://github.com/TNO/Renaissance.Py/issues/488
-    if line_nr > len(lines):
+    if line_nr >= len(line_starts):
         return 0
-    return sum(len(lines[i]) + 1 for i in range(line_nr - 1)) + col
+    return line_starts[max(line_nr - 1, 0)] + col
 
 
 def to_str(node) -> str:

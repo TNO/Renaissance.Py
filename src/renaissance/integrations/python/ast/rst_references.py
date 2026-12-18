@@ -43,7 +43,7 @@ class RstScopes:
             raise ValueError(msg)
         source = translation_unit.content.decode(sys.getfilesystemencoding())
         cst_root = PythonCstNode.load_from_text(source, translation_unit.file_name)
-        self._lines = translation_unit.lines
+        self._line_starts = translation_unit.line_starts
         self._cst_at: dict[int, PythonCstNode] = {}
         for cst_node in traverse(cst_root):
             if cst_node.parser_kind in {"Name", "SimpleString", "ConcatenatedString"}:
@@ -72,7 +72,7 @@ class RstScopes:
         """
         if node.parser_kind not in {"Name", "Constant"} or not isinstance(node.node, (ast.Name, ast.Constant)):
             return None
-        return convert(self._lines, node.node.lineno, node.node.col_offset)
+        return convert(self._line_starts, node.node.lineno, node.node.col_offset)
 
     def _cst_node(self, node: PythonRstNode) -> PythonCstNode | None:
         """Return the Name or string of the PythonCstNode tree where node begins, or None if there is none."""
