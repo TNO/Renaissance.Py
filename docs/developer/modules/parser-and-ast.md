@@ -229,9 +229,8 @@ installed separately. Without it, every `clang_json` test fails.
 Both backends are compared against the same expectations in the cross-backend
 tests, so the driver should have the same LLVM major version as the bundled
 library. The bundled version is the one pinned in `pyproject.toml`. Print the
-LLVM version it corresponds to. Run it from the project directory (the folder
-containing `pyproject.toml`); like `uv sync`, it creates or updates the virtual
-environment in `.venv` within that folder and writes nothing else:
+LLVM version it corresponds to by running this command from the project
+directory (the folder containing `pyproject.toml`):
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"

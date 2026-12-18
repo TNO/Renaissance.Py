@@ -56,8 +56,7 @@ The Python dependencies, including the pinned `libclang` library used by `ClangA
 
 The `clang` compiler driver is a separate, external requirement: `ClangJsonASTNode` runs it as a subprocess to obtain a JSON AST dump.
 It should have the same LLVM major version as the bundled library. Print the version to install by running this
-command from the project directory (the folder containing `pyproject.toml`). Like `uv sync`, it creates or updates
-the virtual environment in `.venv` within that folder; it writes nothing else:
+command from the project directory (the folder containing `pyproject.toml`):
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
