@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Self
 lazy from collections.abc import Callable, Iterator, Sequence
 
-from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP, PYTHON_OPERATOR_MAP
+from renaissance.integrations.python.ast.kinds import PYTHON_AST_KIND_MAP, PYTHON_OPERATOR_MAP
 from renaissance.integrations.python.ast.util import convert
 from renaissance.syntax_tree.match_finder import find_in_list
 from renaissance.syntax_tree.node_comparer import NodeComparer
@@ -222,7 +222,7 @@ class PythonRstNode:
         self.parent = parent
         self.translation_unit = translation_unit
         self.parser_kind = type(node).__name__
-        self.semantic_kind = PYTHON_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
+        self.semantic_kind = PYTHON_AST_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 
         self.indent = ""
         self.name: str = self._derive_name()
