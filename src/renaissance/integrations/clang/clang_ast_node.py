@@ -21,6 +21,7 @@ from renaissance.integrations.clang.cpp_utils import matches_node_kind
 from renaissance.integrations.clang.kinds import CLANG_KIND_MAP
 from renaissance.integrations.clang.predicates import is_clang_compound_statement, is_clang_macro_definition
 from renaissance.syntax_tree import ASTFinder, ASTNode, ASTReference
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import match_children, match_props
@@ -32,6 +33,10 @@ EMPTY_LIST = []
 DECLARATION_EXPRESSION_PARSER_KINDS = {"DeclRefExpr", "DECL_REF_EXPR"}
 IRRELEVANT_PROPS = {"comment"}
 IRRELEVANT_NODES = {"comment"}
+CLANG_NODE_COMPARER = NodeComparer(
+    is_relevant_property=lambda name: name != "macro_expansion",
+    is_relevant_node=lambda _node: True,
+)
 
 
 class Clangastreference:
@@ -88,6 +93,8 @@ class ClangTranslationUnit:
 
 class ClangASTNode(ASTNode[Cursor, ClangTranslationUnit]):
     """AI: ASTNode implementation backed by libclang cursors."""
+
+    comparer = CLANG_NODE_COMPARER
 
     @staticmethod
     def set_library_path() -> None:

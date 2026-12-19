@@ -15,11 +15,13 @@ from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import use_dollar
 
-IRRELEVANT_PROPS = {"macro_expansion", "start_point", "end_point", "source_code", "location", "type"}
-
 MIS_MATCH = -12
 INCOMPLETE_MATCH = -11
 _TOP_LEVEL_KINDS = {"Module", "TRANSLATION_UNIT"}
+_COMPARES_EVERYTHING = NodeComparer(
+    is_relevant_property=lambda _name: True,
+    is_relevant_node=lambda _node: True,
+)
 
 
 def pattern_kind(node: NodeProtocol) -> PatternKind | None:
@@ -153,15 +155,21 @@ def is_match_tree(src: Sequence | None, cmp: Sequence | None, expansions=None) -
 
 
 def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> list[Variant]:
-    """AI: Return the list of matching Variants of a single src node against a single cmp pattern node."""
+    """Return the list of matching Variants of a single src node against a single cmp pattern node.
+
+    The NodeComparer of cmp decides which properties and children are compared; without one, all of them are.
+    """
     if pattern_kind(cmp) is PatternKind.MATCH_ONE and cmp.name:
         matched = _resolve_match_one(cmp, src, expansions)
         return [Variant(0, expansions, None, 0, 0)] if matched else []
-    if is_match_dict(src.properties, cmp.properties, expansions) and node_kinds_match(src, cmp):
-        if not cmp.children and src.children:
+    comparer = getattr(cmp, "comparer", None) or _COMPARES_EVERYTHING
+    if is_match_dict(comparer.relevant_properties(src), comparer.relevant_properties(cmp), expansions) and node_kinds_match(src, cmp):
+        src_children = comparer.relevant_children(src)
+        cmp_children = comparer.relevant_children(cmp)
+        if not cmp_children and src_children:
             return []
-        variants = find_variants(src.children, cmp.children, expansions)
-        return [v for v in variants if v.end_index == len(src.children) - 1]
+        variants = find_variants(src_children, cmp_children, expansions)
+        return [v for v in variants if v.end_index == len(src_children) - 1]
     return []
 
 
@@ -342,7 +350,7 @@ def is_match_dict(src: Mapping[str, Any], cmp: Mapping[str, Any], expansions: di
             return s == expansions[key][0] if key in expansions else (expansions.update({key: [s]}) or True)
         return s == c
 
-    return all(match_property(n) for n in (src.keys() | cmp.keys()) - IRRELEVANT_PROPS)
+    return all(match_property(n) for n in src.keys() | cmp.keys())
 
 
 def match_pattern(
