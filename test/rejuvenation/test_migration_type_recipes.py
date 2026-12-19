@@ -19,11 +19,12 @@ lazy from pathlib import Path
 
 import libcst as cst
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, none, not_, not_none, same_instance, string_contains_in_order
+from hamcrest import assert_that, contains_string, equal_to, not_, not_none, same_instance, string_contains_in_order
 lazy from pytest_mock import MockerFixture
 
 from rejuvenation import migration_type_recipes as migration
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.recipes.type_parameter_rules import DOCS_BASE_URL, UNSAFE_RULES, UnsafeReason
 
@@ -138,7 +139,7 @@ class TestProcessFile:
         report = migration.process_file(target, min_python=(3, 12), project_wide_imported_names=frozenset[str]())
 
         assert_that(report.error, not_none())
-        assert_that(report.result, none())
+        assert_that(report.result, equal_to({}))
 
 
 class TestRuffCleanup:
@@ -851,6 +852,35 @@ class TestMainBatchErrorIsolation:
         assert_that(output, not_(contains_string(f"File {good} failed")))
         assert_that(good.read_text(), contains_string("def identity[T]"))
 
+    def test_changes_made_before_an_error_are_reported(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """A file converted to PEP 695 before private-names raises is listed under both MODIFIED and ERRORS."""
+        (tmp_path / "mod.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        mocker.patch.object(PrivateTypeParameterCheck, "run", side_effect=ValueError("cannot rename"))
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 1 errors"))
+        assert_that(report, contains_string("**MODIFIED (1)**\n  `mod.py`\n    `T`: converted to PEP 695 in functions\n"))
+        assert_that(report, contains_string("**ERRORS (1)**\n  `mod.py`: ValueError: cannot rename"))
+
+    def test_name_to_review_in_a_file_that_no_longer_parses_is_listed_without_a_line(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """When a rule breaks a file after pep695 refused `T`, the report still lists `T`, without a link to its line."""
+        target = tmp_path / "mod.py"
+        target.write_text(f'from typing_extensions import TypeVar\n\nT = TypeVar("T", default=int){_FIRST_FUNCTION}')
+
+        def break_file(_recipe: PrivateTypeParameterCheck) -> None:
+            """Write a syntax error to the file, and raise."""
+            target.write_text("def broken(:\n")
+            message = "cannot rename"
+            raise ValueError(message)
+
+        mocker.patch.object(PrivateTypeParameterCheck, "run", break_file)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF)
+
+        assert_that(report, contains_string("  [`mod.py`](mod.py): `T`\n"))
+        assert_that(report, contains_string("**ERRORS (1)**\n  `mod.py`: ValueError: cannot rename"))
+
     @pytest.mark.parametrize(
         "broken_source",
         [
@@ -1325,7 +1355,7 @@ class TestLazyImports:
                 assert_that(client_module.T, same_instance(shapes.T))
 
     def test_error_in_one_file_does_not_abort_the_batch(self, tmp_path: Path, mocker: MockerFixture) -> None:
-        """The file that raises is listed under ERRORS with exit code 3, and the next file is still converted."""
+        """The file that raises is listed under ERRORS with exit code 3 and not counted as clean, and the next file is converted."""
         (tmp_path / "bad.py").write_text(_TYPE_CHECKING_SOURCE)
         good = tmp_path / "good.py"
         good.write_text(_TYPE_CHECKING_SOURCE)
@@ -1344,6 +1374,7 @@ class TestLazyImports:
         exit_code = migration.main([str(tmp_path), "--py", "3.15", *_NO_RUFF, "--report", str(report)])
 
         assert_that(exit_code, equal_to(3))
+        assert_that(report.read_text(), contains_string("1 modified, 0 need manual review, 0 clean, 1 errors"))
         assert_that(report.read_text(), contains_string("**ERRORS (1)**\n  `bad.py`: ValueError: cannot rewrite"))
         assert_that(good.read_text(), contains_string("lazy from pathlib import Path\n"))
 

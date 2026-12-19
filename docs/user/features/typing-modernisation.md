@@ -58,9 +58,10 @@ only written when `--py` allows it: `default=` from 3.13 (see
 - Files are changed in place, then cleaned up by the ruff rules (see *The ruff rules*).
 - With `--report`, each refused change is listed with its reason (see *Constraints*). Without it, only the number of
   files left for manual review and their reasons are printed.
-- A file under `ERRORS` may be partly changed, since each phase is saved before the next one runs. A file that is not
-  valid UTF-8 is listed there with its `UnicodeDecodeError`, and left unchanged. When it declares its encoding, as with
-  `# coding: latin-1`, its imports still count, so the declarations it imports stay.
+- A file under `ERRORS` may be partly changed, since each rule saves its changes before the next one runs. The report
+  and the commit message include what the rules before the error did.
+- A file that is not valid UTF-8 is listed under `ERRORS` with its `UnicodeDecodeError`, and left unchanged. When it
+  declares its encoding, as with `# coding: latin-1`, its imports still count, so the declarations it imports stay.
 
 ### Known limitations
 
@@ -224,8 +225,8 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
 **ERRORS (0)**
 ````
 
-- Paths are relative to `<path>`. A file can be both modified and in need of review, so the first line can add up to
-  more than the total.
+- Paths are relative to `<path>`. A file can be modified, in need of review and under `ERRORS` at the same time, so the
+  first line can add up to more than the total. A clean file is none of these.
 - `NEEDS MANUAL REVIEW` links each file by its path from the report, and each name to its line in the file as the run
   leaves it: its declaration or import, or each PEP 695 type parameter that keeps its underscore. The links open in
   the Markdown preview of VS Code and on GitHub.

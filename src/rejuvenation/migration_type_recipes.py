@@ -97,10 +97,10 @@ _RULE_DESCRIPTIONS = {
 
 @dataclass
 class FileReport:
-    """Outcome of running the recipes against a single file."""
+    """Outcome of running the recipes against a single file; with an error, of those that finished before it."""
 
     path: Path
-    result: dict[str, dict[str, str]] | None
+    result: dict[str, dict[str, str]]
     error: str | None
     reasons: dict[str, dict[str, UnsafeReason]] | None = None
     kinds: dict[str, str] | None = None
@@ -195,8 +195,6 @@ def _parse_paths(text: str) -> list[Path]:
 
 def has_fixed(report: FileReport) -> bool:
     """Return True if any phase of report.result fixed at least one name, a method uses Self or an import was made lazy."""
-    if report.result is None:
-        return False
     return report.self_methods > 0 or report.lazy_imports > 0 or any("fixed" in phase.values() for phase in report.result.values())
 
 
@@ -206,10 +204,8 @@ def has_unsafe(report: FileReport) -> bool:
 
 
 def is_clean(report: FileReport) -> bool:
-    """Return True if report.result found no type parameter usage at all, and has_fixed is False."""
-    if report.result is None:
-        return False
-    return not has_fixed(report) and not any(phase for phase in report.result.values())
+    """Return True if the file has no error, report.result found no type parameter usage at all, and has_fixed is False."""
+    return report.error is None and not has_fixed(report) and not any(report.result.values())
 
 
 def _convert_methods_to_self(path: Path, min_python: tuple[int, int]) -> int:
@@ -268,12 +264,15 @@ def process_file(
     phase, and private-names PrivateTypeParameterCheck as the renamed phase. self-type runs SelfType before converted,
     so a method gets Self and not a type parameter. With imported_declarations, converted also handles the type parameters
     the file imports from the other files of the project.
-    The FileReport holds only the phases that ran. Any exception is caught, logged at debug level and stored on
+    The FileReport holds only the phases that finished. Any exception is caught, logged at debug level and stored on
     FileReport.error, so one bad file never aborts a batch run.
     """
+    phases: dict[str, NameChanges] = {}
+    self_methods = 0
+    error: str | None = None
     try:
-        phases: dict[str, NameChanges] = {}
-        self_methods = _convert_methods_to_self(path, min_python) if Rule.SELF_TYPE in selection.rules else 0
+        if Rule.SELF_TYPE in selection.rules:
+            self_methods = _convert_methods_to_self(path, min_python)
         # RemoveOrphanedTypeParameters takes the tree of ConvertTypeParameters, which a commit parses again.
         tree: PythonCstNode | None = None
         if Rule.PEP695 in selection.rules:
@@ -292,11 +291,11 @@ def process_file(
             phases["renamed"] = _run(PrivateTypeParameterCheck(path))
     except Exception as exc:
         _LOGGER.debug("%s failed", path, exc_info=True)
-        return FileReport(path=path, result=None, error=f"{type(exc).__name__}: {exc}")
+        error = f"{type(exc).__name__}: {exc}"
     return FileReport(
         path=path,
         result={phase: changes.statuses for phase, changes in phases.items()},
-        error=None,
+        error=error,
         reasons={phase: changes.reasons for phase, changes in phases.items()},
         kinds={name: kind for changes in phases.values() for name, kind in changes.kinds.items()},
         self_methods=self_methods,
@@ -348,7 +347,7 @@ def _remove_newly_orphaned(
     modified: list[Path] = []
     for report in reports:
         names = graph.imported_names(report.path)
-        if report.result is None or "orphaned" not in report.result or not names < before[report.path]:
+        if "orphaned" not in report.result or not names < before[report.path]:
             updated.append(report)
             continue
         try:
@@ -456,7 +455,7 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
 def _name_statuses(report: FileReport) -> dict[str, str]:
     """Return {name: "fixed" | "unsafe"} over all phases of report.result; "unsafe" wins if any phase gave the name a reason."""
     statuses: dict[str, str] = {}
-    for phase in (report.result or {}).values():
+    for phase in report.result.values():
         for name, status in phase.items():
             if statuses.get(name) != "unsafe":
                 statuses[name] = status
@@ -468,8 +467,7 @@ def _name_statuses(report: FileReport) -> dict[str, str]:
 def count_by_kind(reports: Sequence[FileReport]) -> dict[str, KindCount]:
     """Count the type parameters the reports list, per kind (TypeVar, ParamSpec, TypeVarTuple).
 
-    A name counts once per file, as needing review if any phase left it unsafe and as fixed otherwise. Files that
-    errored are skipped.
+    A name counts once per file, as needing review if any phase left it unsafe and as fixed otherwise.
     """
     counts = {kind: KindCount() for kind in _TYPE_PARAM_KINDS}
     for report in reports:
@@ -545,10 +543,9 @@ def _fixed_descriptions(report: FileReport) -> dict[str, list[str]]:
 
     A converted name isn't described as removed, because its declaration is always removed afterwards.
     """
-    result = report.result or {}
-    converted = {name for name, status in result.get("converted", {}).items() if status == "fixed"}
+    converted = {name for name, status in report.result.get("converted", {}).items() if status == "fixed"}
     descriptions: dict[str, list[str]] = {}
-    for phase, names in result.items():
+    for phase, names in report.result.items():
         for name, status in names.items():
             if status == "fixed" and not (phase == "orphaned" and name in converted):
                 descriptions.setdefault(name, []).append(_FIXED_DESCRIPTIONS[phase])
@@ -602,8 +599,11 @@ class _BindingLines:
 
 
 def _binding_lines(path: Path) -> _BindingLines:
-    """Parse the file at path and return the lines where it binds each name."""
-    unit = PythonCstNode.load(path).translation_unit
+    """Parse the file at path and return the lines where it binds each name; none if a failed rule left a syntax error in it."""
+    try:
+        unit = PythonCstNode.load(path).translation_unit
+    except cst.ParserSyntaxError:
+        return _BindingLines({}, {})
     spans = unit.spans
     module_level: dict[str, int] = {}
     for statement in module_statements(unit.atu):
