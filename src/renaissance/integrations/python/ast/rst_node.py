@@ -31,8 +31,8 @@ lazy from renaissance.syntax_tree.ast_node import ASTReference
 
 IMPLICIT = {"ImplicitNode"}
 RST_NODE_COMPARER = NodeComparer(
-    # The kind and the fields of the ast node describe the code; every other attribute is a position or a link.
-    is_relevant_property=lambda name: name in {"kind_key", "properties"},
+    # The kind, the fields and the declared names describe the code; kind_key is the same for `yield` and `yield from`.
+    is_relevant_property=lambda name: name in {"parser_kind", "properties", "declared_names"},
     # ast has no comment nodes, so every child is relevant.
     is_relevant_node=lambda _node: True,
 )
@@ -278,6 +278,11 @@ class PythonRstNode:
     def kind_key(self) -> SemanticKind | str:
         """AI: Return the semantic kind, or the raw parser kind when no semantic kind applies."""
         return self.semantic_kind if self.semantic_kind is not SemanticKind.NODE else self.parser_kind
+
+    @property
+    def declared_names(self) -> tuple[str, ...]:
+        """Return the names that a `global` or `nonlocal` statement declares, and no names for any other node."""
+        return tuple(self.node.names) if isinstance(self.node, (ast.Global, ast.Nonlocal)) else ()
 
     def __contains__(self, item: PythonRstNode | list[PythonRstNode]) -> bool:
         """AI: Return whether item(s) are found among this node's children."""
