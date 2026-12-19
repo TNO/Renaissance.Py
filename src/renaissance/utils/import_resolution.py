@@ -99,7 +99,8 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
     - `from module import name`: `alias.name` (the name as declared in the origin module, not
       `alias.asname`) - an aliased import still depends on the original name existing.
     - An attribute read through an imported project module (`import pkg.mod` then `pkg.mod.T`,
-      `import pkg.mod as m` then `m.T`, `from pkg import mod` then `mod.T`): the attribute name.
+      `import pkg.mod as m` then `m.T`, `from pkg import mod` then `mod.T`): the attribute name. When
+      the file binds `m` to several modules, as in two functions, it is recorded against each of them.
 
     Imports that don't resolve inside `project_root` (stdlib/third-party) are skipped. A file that
     can't be read or parsed imports nothing.
@@ -108,7 +109,7 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
     if module is None:
         return {}
     imported: dict[Path, set[str]] = {}
-    module_bindings: dict[str, Path] = {}
+    module_bindings: dict[str, set[Path]] = {}
     for statement in _import_statements(module):
         if isinstance(statement, AnyImportFrom):
             _record_from_import(file, project_root, statement, imported, module_bindings)
@@ -164,7 +165,7 @@ def _record_from_import(
     project_root: Path,
     statement: AnyImportFrom,
     imported: dict[Path, set[str]],
-    module_bindings: dict[str, Path],
+    module_bindings: dict[str, set[Path]],
 ) -> None:
     """Record `statement`'s imported names against their origin, and bind any alias that is itself a project module."""
     module = import_from_module(statement)
@@ -177,16 +178,16 @@ def _record_from_import(
         submodule = f"{module}.{alias.evaluated_name}" if module is not None else alias.evaluated_name
         submodule_origin = resolve_project_module(file, project_root, submodule, level)
         if submodule_origin is not None:
-            module_bindings[imported_name(alias)] = submodule_origin
+            module_bindings.setdefault(imported_name(alias), set()).add(submodule_origin)
 
 
-def _bind_imported_modules(file: Path, project_root: Path, statement: AnyImport, module_bindings: dict[str, Path]) -> None:
-    """Bind the dotted name(s) `statement` makes available to the project module file each one refers to."""
+def _bind_imported_modules(file: Path, project_root: Path, statement: AnyImport, module_bindings: dict[str, set[Path]]) -> None:
+    """Bind each dotted name `statement` makes available to the project module file it refers to, next to earlier ones."""
     for alias in statement.names:
         if alias.evaluated_alias is not None:
             origin = resolve_project_module(file, project_root, alias.evaluated_name, 0)
             if origin is not None:
-                module_bindings[alias.evaluated_alias] = origin
+                module_bindings.setdefault(alias.evaluated_alias, set()).add(origin)
             continue
         # `import a.b.c` binds `a`, and makes `a.b` and `a.b.c` reachable through it.
         parts = alias.evaluated_name.split(".")
@@ -194,18 +195,19 @@ def _bind_imported_modules(file: Path, project_root: Path, statement: AnyImport,
             prefix = ".".join(parts[:end])
             origin = resolve_project_module(file, project_root, prefix, 0)
             if origin is not None:
-                module_bindings[prefix] = origin
+                module_bindings.setdefault(prefix, set()).add(origin)
 
 
-def _record_module_attribute_reads(module: cst.Module, module_bindings: dict[str, Path], imported: dict[Path, set[str]]) -> None:
-    """Record every `<bound module>.<attr>` in `module` as a dependency on `attr` in that module's file."""
+def _record_module_attribute_reads(module: cst.Module, module_bindings: dict[str, set[Path]], imported: dict[Path, set[str]]) -> None:
+    """Record every `<bound name>.<attr>` in `module` as a dependency on `attr` in each module file bound to the name."""
     if not module_bindings:
         return
     for node in matchers.findall(module, matchers.Attribute()):
         attribute = cast("cst.Attribute", node)
         dotted = _dotted_name(attribute.value)
-        origin = module_bindings.get(dotted) if dotted is not None else None
-        if origin is not None:
+        if dotted is None:
+            continue
+        for origin in module_bindings.get(dotted, ()):
             imported.setdefault(origin, set()).add(attribute.attr.value)
 
 

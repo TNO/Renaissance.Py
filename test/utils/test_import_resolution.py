@@ -182,6 +182,29 @@ class TestImportedModuleAttributeAccess:
     @pytest.mark.parametrize(
         "consumer_source",
         [
+            pytest.param(
+                "def f():\n    import first as m\n    return m.T\n\n\ndef g():\n    import second as m\n    return m.T\n",
+                id="two-functions",
+            ),
+            pytest.param("try:\n    import first as m\nexcept ImportError:\n    import second as m\nx = m.T\n", id="import-with-fallback"),
+            pytest.param("if x:\n    from . import first as m\nelse:\n    from . import second as m\ny = m.T\n", id="from-import"),
+        ],
+    )
+    def test_records_attribute_against_every_module_bound_to_the_name(self, tmp_path: Path, consumer_source: str) -> None:
+        """When `m` is bound to first.py in one place and to second.py in another, `m.T` is recorded against both files."""
+        first, second = tmp_path / "first.py", tmp_path / "second.py"
+        first.write_text("T = 1\n")
+        second.write_text("T = 2\n")
+        consumer = tmp_path / "consumer.py"
+        consumer.write_text(consumer_source)
+
+        result = imported_project_names(consumer, tmp_path)
+
+        assert_that(result, equal_to({first: frozenset({"T"}), second: frozenset({"T"})}))
+
+    @pytest.mark.parametrize(
+        "consumer_source",
+        [
             pytest.param("import pkg.mod\n", id="module-imported-but-unused"),
             pytest.param("import pkg.mod\nx = other.T\n", id="attribute-on-unimported-name"),
             pytest.param("import typing\nx = typing.TypeVar\n", id="stdlib-module"),
