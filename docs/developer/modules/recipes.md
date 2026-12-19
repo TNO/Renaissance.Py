@@ -70,8 +70,8 @@ refuse; this page says where it is decided.
   (`"TypeVar"`, `"ParamSpec"` or `"TypeVarTuple"`), and with an `UnsafeReason` when it refused (`outcomes_of`). A
   converted name that a generic class still uses has `USED_IN_GENERIC_CLASS` too.
 
-- `TypeParameterCheck.run()` runs the two recipes in that order and passes its own attributes on. Its `outcomes` are
-  theirs, in the same order.
+- `TypeParameterCheck.run()` runs the two recipes in that order and passes its own attributes on, `in_memory` included.
+  Its `outcomes` are theirs, in the same order, and its `root` is the tree the second one leaves.
 
 - The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `self-type` runs
   `SelfType`, `pep695` runs `ConvertTypeParameters` as the `converted` phase, and `orphans` runs

@@ -12,6 +12,7 @@ from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.convert_type_parameters import MIN_SUPPORTED_PYTHON, ConvertTypeParameters
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
+from renaissance.syntax_tree import ASTProcessor
 
 
 class TypeParameterCheck(PythonRefactoring[PythonCstNode]):
@@ -35,12 +36,19 @@ class TypeParameterCheck(PythonRefactoring[PythonCstNode]):
         super().__init__(file, PythonCstNode, tree)
 
     def run(self) -> None:
-        """Run the two recipes in order, the second on the tree the first left; outcomes holds theirs, in that order."""
+        """Run the two recipes in order, the second on the tree the first left, and take over the tree the second leaves.
+
+        Outcomes holds theirs, in that order. With in_memory, neither writes the file.
+        """
         path = Path(self.filename)
         convert = ConvertTypeParameters(path, self.root)
+        convert.in_memory = self.in_memory
         convert.min_python = self.min_python
         convert.run()
         remove = RemoveOrphanedTypeParameters(path, convert.root)
+        remove.in_memory = self.in_memory
         remove.project_wide_imported_names = self.project_wide_imported_names
         remove.run()
+        # The root and its rewriter can only be set together, by the constructor of ASTProcessor.
+        ASTProcessor.__init__(self, remove.root, self.factory, self.in_memory)
         self.outcomes = [*convert.outcomes, *remove.outcomes]
