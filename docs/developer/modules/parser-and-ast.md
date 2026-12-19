@@ -166,16 +166,14 @@ The binding decides which properties and child nodes are relevant:
 
 ```python
 RST_NODE_COMPARER = NodeComparer(
-    is_relevant_property=lambda name: name in {"kind_key", "properties"},
+    is_relevant_property=lambda name: name in {"parser_kind", "properties", "declared_names"},
     is_relevant_node=lambda _node: True,
 )
 ```
 
-The kind takes part as a property: the semantic kind when it is mapped, and the exact parser kind otherwise:
-
-```python
-kind_key = semantic_kind if semantic_kind is not SemanticKind.NODE else parser_kind
-```
+The exact parser kind takes part as a property, because different constructs can share a semantic kind:
+`yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
+`declared_names` holds the names of a `global` or `nonlocal` statement, which are neither child nodes nor in `properties`.
 
 Only the Python binding has a `NodeComparer`; tree-sitter and Clang nodes still compare structurally with `__eq__`
 ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
