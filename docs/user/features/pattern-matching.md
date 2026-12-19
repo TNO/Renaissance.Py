@@ -63,6 +63,8 @@ Three cases
 - Support of explicit and implicit placeholders
 - A `$x` placeholder for an optional part matches only code that has that part: `import $m as $alias` does not match
   `import os`, and `except $e as $n:` does not match `except E:`.
+- A placeholder used twice matches only structurally equal code: `g($x, $x)` matches `g(f(1), f(1))`, not
+  `g(f(1), f(1, 2))`.
 
 ## Scenario: Placeholders for type parameters
 

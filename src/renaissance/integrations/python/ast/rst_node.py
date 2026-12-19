@@ -19,20 +19,23 @@ lazy from collections.abc import Callable, Iterator, Sequence
 from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP, PYTHON_OPERATOR_MAP
 from renaissance.integrations.python.ast.util import convert
 from renaissance.syntax_tree.match_finder import find_in_list
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import (
     format_node,
-    match_children,
-    match_props,
     next_sibling,
     preceding_sibling,
 )
 lazy from renaissance.integrations.python.ast.rst_references import RstScopes
 lazy from renaissance.syntax_tree.ast_node import ASTReference
 
-IRRELEVANT_PROPS = {"comment"}
-IRRELEVANT_NODES = {"comment"}
 IMPLICIT = {"ImplicitNode"}
+RST_NODE_COMPARER = NodeComparer(
+    # The kind and the fields of the ast node describe the code; every other attribute is a position or a link.
+    is_relevant_property=lambda name: name in {"kind_key", "properties"},
+    # ast has no comment nodes, so every child is relevant.
+    is_relevant_node=lambda _node: True,
+)
 
 
 class ImplicitNode(ast.Name):
@@ -275,15 +278,6 @@ class PythonRstNode:
     def kind_key(self) -> SemanticKind | str:
         """AI: Return the semantic kind, or the raw parser kind when no semantic kind applies."""
         return self.semantic_kind if self.semantic_kind is not SemanticKind.NODE else self.parser_kind
-
-    def __eq__(self, other: object) -> bool:
-        """AI: Return whether this node is structurally equal to `other`, ignoring irrelevant properties/children."""
-        return (
-            isinstance(other, type(self))
-            and self.kind_key == other.kind_key
-            and match_props(self.properties, other.properties, IRRELEVANT_PROPS)
-            and match_children(self.children, other.children, IRRELEVANT_NODES)
-        )
 
     def __contains__(self, item: PythonRstNode | list[PythonRstNode]) -> bool:
         """AI: Return whether item(s) are found among this node's children."""

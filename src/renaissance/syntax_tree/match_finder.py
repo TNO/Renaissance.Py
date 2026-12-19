@@ -9,6 +9,7 @@
 from typing import Any
 lazy from collections.abc import Iterable, Mapping, Sequence
 
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.node_protocol import NodeProtocol
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -127,11 +128,22 @@ class PatternMatch:
         return self.expansions[key][-1].offset + self.expansions[key][-1].length - self.expansions[key][0].offset
 
 
-def _resolve_match_one(name: str, src: NodeProtocol, expansions: dict) -> bool:
-    """Handle a MATCH_ONE pattern node: bind or verify the named expansion. Returns True if matched."""
-    if name in expansions:
-        return src == expansions[name][0]
-    expansions[name] = [src]
+def _equals_bound(src: NodeProtocol, bound: NodeProtocol | str, pattern: NodeProtocol) -> bool:
+    """Return whether src equals bound, the code that a placeholder of pattern was bound to before.
+
+    The NodeComparer of pattern compares two nodes, if pattern has one; otherwise == compares them.
+    """
+    comparer = getattr(pattern, "comparer", None)
+    if isinstance(comparer, NodeComparer) and not isinstance(bound, str):
+        return comparer.are_nodes_equal(src, bound)
+    return src == bound
+
+
+def _resolve_match_one(pattern: NodeProtocol, src: NodeProtocol, expansions: dict) -> bool:
+    """Bind src to the MATCH_ONE placeholder pattern, or return whether src equals the code it is already bound to."""
+    if pattern.name in expansions:
+        return _equals_bound(src, expansions[pattern.name][0], pattern)
+    expansions[pattern.name] = [src]
     return True
 
 
@@ -143,7 +155,7 @@ def is_match_tree(src: Sequence | None, cmp: Sequence | None, expansions=None) -
 def variant_in_match_stmt(src: NodeProtocol, cmp: NodeProtocol, expansions) -> list[Variant]:
     """AI: Return the list of matching Variants of a single src node against a single cmp pattern node."""
     if pattern_kind(cmp) is PatternKind.MATCH_ONE and cmp.name:
-        matched = _resolve_match_one(cmp.name, src, expansions)
+        matched = _resolve_match_one(cmp, src, expansions)
         return [Variant(0, expansions, None, 0, 0)] if matched else []
     if is_match_dict(src.properties, cmp.properties, expansions) and node_kinds_match(src, cmp):
         if not cmp.children and src.children:
@@ -219,7 +231,7 @@ def _advance_greedy(variant: Variant, cmp: Sequence[NodeProtocol], src: Sequence
             variant.end_index = i
             variant.index += 1
     elif exp_index < len(exp_for_key):
-        src_node_matches = src[i] == exp_for_key[exp_index]
+        src_node_matches = _equals_bound(src[i], exp_for_key[exp_index], cmp[variant.index])
         expansion_complete = exp_index == len(exp_for_key) - 1
         if not src_node_matches:
             variant.end_index = MIS_MATCH
