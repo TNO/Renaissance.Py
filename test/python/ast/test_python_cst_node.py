@@ -27,6 +27,8 @@ from python.ast.factories import CST_PATTERNS_UNSUPPORTED
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.syntax_tree import ASTShower
+from renaissance.syntax_tree.ast_finder import find_nodes
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 
 class TestPythonCstNode:
@@ -178,3 +180,56 @@ def test_load_builds_every_node_from_the_subclass(source: str, tmp_path: Path) -
             if related is not None:
                 assert_that(related, instance_of(_SubclassNode))
         pending.extend(node.children)
+
+
+def _first_of_kind(code: str, parser_kind: str) -> NodeProtocol:
+    """Return the first node with parser_kind in the tree of code."""
+    return find_nodes(PythonCstNode.load_from_text(code), lambda node: node.parser_kind == parser_kind)[0]
+
+
+class TestPythonCstNodeDescription:
+    """Tests for the properties and the name of a PythonCstNode."""
+
+    @pytest.mark.parametrize(
+        ("code", "parser_kind", "properties"),
+        [
+            pytest.param("pass", "Pass", {}, id="no-value"),
+            pytest.param("a", "Name", {"value": "a"}, id="name"),
+            pytest.param("16", "Integer", {"value": 16}, id="integer"),
+            pytest.param("0x10", "Integer", {"value": 16}, id="hexadecimal-integer"),
+            pytest.param("1.5", "Float", {"value": 1.5}, id="float"),
+            pytest.param("2j", "Imaginary", {"value": 2j}, id="imaginary-number"),
+            pytest.param("'a'", "SimpleString", {"value": "a"}, id="single-quoted-string"),
+            pytest.param('"a"', "SimpleString", {"value": "a"}, id="double-quoted-string"),
+            pytest.param("b'a'", "SimpleString", {"value": b"a"}, id="bytes"),
+            pytest.param("f'a'", "FormattedStringText", {"value": "a"}, id="text-in-f-string"),
+            pytest.param("f'{a!r}'", "FormattedStringExpression", {"conversion": "r"}, id="conversion-in-f-string"),
+            pytest.param("f(a)", "Arg", {"star": ""}, id="argument"),
+            pytest.param("f(*a)", "Arg", {"star": "*"}, id="unpacked-argument"),
+            pytest.param("def f(**a): pass", "Param", {"star": "**"}, id="keyword-parameters"),
+            pytest.param("a[*b]", "Index", {"star": "*"}, id="unpacked-index"),
+            pytest.param("a  # b", "Comment", {}, id="comment"),
+        ],
+    )
+    def test_properties_hold_the_values_in_the_code(self, code: str, parser_kind: str, properties: dict[str, object]) -> None:
+        """The properties hold the values a node has itself, without its layout."""
+        assert_that(_first_of_kind(code, parser_kind).properties, equal_to(properties))
+
+    @pytest.mark.parametrize(
+        ("code", "parser_kind", "name"),
+        [
+            pytest.param("pass", "Pass", "", id="no-name"),
+            pytest.param("a", "Name", "a", id="name"),
+            pytest.param("class A: pass", "ClassDef", "A", id="class"),
+            pytest.param("def f(): pass", "FunctionDef", "f", id="function"),
+            pytest.param("def f(a=1): pass", "Param", "a", id="parameter"),
+            pytest.param("def f[T: int](): pass", "TypeVar", "T", id="type-variable"),
+            pytest.param("def f[*Ts](): pass", "TypeVarTuple", "Ts", id="type-variable-tuple"),
+            pytest.param("def f[**P](): pass", "ParamSpec", "P", id="parameter-specification"),
+            pytest.param("type A = int", "TypeAlias", "A", id="type-alias"),
+            pytest.param("import a.b", "ImportAlias", "", id="dotted-import"),
+        ],
+    )
+    def test_name_is_the_identifier_of_the_node(self, code: str, parser_kind: str, name: str) -> None:
+        """The name is the identifier a node consists of or declares, or an empty string."""
+        assert_that(_first_of_kind(code, parser_kind).name, equal_to(name))
