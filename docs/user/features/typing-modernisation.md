@@ -155,7 +155,9 @@ The CLI runs two commands on the modified files:
 
 1. `ruff-imports`: `ruff check --fix --select F401,I001` removes unused imports, such as `TYPE_CHECKING`, and sorts
    the imports. A declaration that no file imports any more after this is removed by `orphans`, and that file is
-   cleaned up the same way.
+   cleaned up the same way. A file from which another project file imports a name that it imports itself, such as
+   `from bridge import Shape` where `bridge.py` has `from origin import Shape`, keeps all its imports and only gets
+   them sorted.
 1. `ruff-format`: `ruff format` formats the files.
 
 - Both change whole files, including imports and lines the tool did not touch.

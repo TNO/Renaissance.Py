@@ -12,16 +12,17 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 
-def run_ruff_import_cleanup(paths: Sequence[Path]) -> None:
-    """Remove unused imports and sort the imports of each file in place.
+def run_ruff_import_cleanup(paths: Sequence[Path], *, remove_unused: bool = True) -> None:
+    """Remove unused imports, unless remove_unused is False, and sort the imports of each file in place.
 
-    Runs `ruff check --fix --select F401,I001` with the ruff settings that apply to each path. Does nothing when
-    paths is empty.
+    Runs `ruff check --fix --select F401,I001`, without F401 when remove_unused is False, with the ruff settings that
+    apply to each path. Does nothing when paths is empty.
     """
     if not paths:
         return
+    rules = "F401,I001" if remove_unused else "I001"
     subprocess.run(  # noqa: S603 (fixed arguments plus the caller's paths, no shell)
-        [sys.executable, "-m", "ruff", "check", "--fix", "--select", "F401,I001", *(str(path) for path in paths)],
+        [sys.executable, "-m", "ruff", "check", "--fix", "--select", rules, *(str(path) for path in paths)],
         capture_output=True,
         check=False,
     )

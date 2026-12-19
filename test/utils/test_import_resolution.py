@@ -223,3 +223,25 @@ class TestProjectImportGraph:
         graph.refresh(tmp_path / "consumer.py")
 
         assert_that(graph.imported_names(tmp_path / "origin.py"), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("bridge_source", "consumer_source", "expected"),
+        [
+            pytest.param("from origin import X\n", "", False, id="imported-by-no-file"),
+            pytest.param("from origin import X\nY = 1\n", "from bridge import Y\n", False, id="declared-name"),
+            pytest.param("from origin import X\n", "from bridge import X\n", True, id="imported-name"),
+            pytest.param("from origin import X as Z\n", "from bridge import Z\n", True, id="imported-name-with-as"),
+            pytest.param("import os.path\n", "from bridge import os\n", True, id="imported-module"),
+            pytest.param("from origin import X\n", "from bridge import *\n", True, id="star-import"),
+        ],
+    )
+    def test_re_exports_tells_whether_a_file_passes_on_an_imported_name(
+        self, tmp_path: Path, bridge_source: str, consumer_source: str, *, expected: bool
+    ) -> None:
+        """bridge.py re-exports when consumer.py imports a name from it that bridge.py imports itself."""
+        bridge, consumer = tmp_path / "bridge.py", tmp_path / "consumer.py"
+        bridge.write_text(bridge_source)
+        consumer.write_text(consumer_source)
+        graph = ProjectImportGraph([bridge, consumer], tmp_path)
+
+        assert_that(graph.re_exports(bridge), equal_to(expected))

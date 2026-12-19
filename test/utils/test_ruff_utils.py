@@ -45,6 +45,16 @@ def test_cleans_up_the_imports_of_each_file(tmp_path: Path, cases: list[tuple[st
     assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
 
 
+def test_keeps_unused_imports_when_asked(tmp_path: Path) -> None:
+    """With remove_unused=False the imports are sorted, and the unused ones stay."""
+    path = tmp_path / "module.py"
+    path.write_text("import sys\nimport os\n")
+
+    run_ruff_import_cleanup([path], remove_unused=False)
+
+    assert_that(path.read_text(), equal_to("import os\nimport sys\n"))
+
+
 @pytest.mark.parametrize(
     "cases",
     [

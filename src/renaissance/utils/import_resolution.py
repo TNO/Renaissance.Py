@@ -71,6 +71,27 @@ def resolve_project_module(importing_file: Path, project_root: Path, module: str
     return None
 
 
+def _parsed_module(file: Path) -> cst.Module | None:
+    """Return the parsed module of `file`, or None if it can't be read, decoded as UTF-8 or parsed."""
+    try:
+        return cst.parse_module(file.read_text())
+    # TODO(FrancescoPezzella): libcst raises CSTLogicError on an implicit concatenation of t-strings, like `t"a" t"b"`,
+    #  which is valid code.
+    #  https://github.com/Instagram/LibCST/issues/1485
+    except OSError, UnicodeDecodeError, cst.ParserSyntaxError, cst.CSTLogicError:
+        return None
+
+
+def _names_bound_by_imports(module: cst.Module) -> set[str]:
+    """Return the names the import statements of module bind, nested ones included; `import *` adds none."""
+    names: set[str] = set()
+    for statement in _import_statements(module):
+        if not isinstance(statement.names, cst.ImportStar):
+            # `import a.b` binds `a`.
+            names.update(imported_name(alias).split(".")[0] for alias in statement.names)
+    return names
+
+
 def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozenset[str]]:
     """Map each project file to the names `file` imports or reads from it.
 
@@ -84,12 +105,8 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
     Imports that don't resolve inside `project_root` (stdlib/third-party) are skipped. A file that
     can't be read, decoded as UTF-8 or parsed imports nothing.
     """
-    try:
-        module = cst.parse_module(file.read_text())
-    # TODO(FrancescoPezzella): libcst raises CSTLogicError on an implicit concatenation of t-strings, like `t"a" t"b"`,
-    #  which is valid code.
-    #  https://github.com/Instagram/LibCST/issues/1485
-    except OSError, UnicodeDecodeError, cst.ParserSyntaxError, cst.CSTLogicError:
+    module = _parsed_module(file)
+    if module is None:
         return {}
     imported: dict[Path, set[str]] = {}
     module_bindings: dict[str, Path] = {}
@@ -126,6 +143,21 @@ class ProjectImportGraph:
         if file not in self._graph:
             return frozenset()
         return frozenset[str]().union(*(self._imports[importer][file] for importer in self._graph.predecessors(file)))
+
+    def re_exports(self, file: Path) -> bool:
+        """Return whether another file of the graph imports or reads a name from `file` that `file` itself imports.
+
+        With `import *` of `file`, any name it imports counts. A `file` that can't be parsed counts as re-exporting when
+        another file imports from it.
+        """
+        wanted = self.imported_names(file)
+        if not wanted:
+            return False
+        module = _parsed_module(file)
+        if module is None:
+            return True
+        bound = _names_bound_by_imports(module)
+        return bool(bound) if "*" in wanted else not bound.isdisjoint(wanted)
 
 
 def _record_from_import(

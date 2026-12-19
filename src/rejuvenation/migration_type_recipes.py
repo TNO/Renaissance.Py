@@ -325,6 +325,13 @@ def _process_files(
     return reports
 
 
+def _clean_up_imports(paths: Sequence[Path], graph: ProjectImportGraph) -> None:
+    """Remove the unused imports of each file in paths and sort its imports; a file that re-exports a name keeps them all."""
+    re_exporting = [path for path in paths if graph.re_exports(path)]
+    run_ruff_import_cleanup([path for path in paths if path not in re_exporting])
+    run_ruff_import_cleanup(re_exporting, remove_unused=False)
+
+
 def _remove_newly_orphaned(
     reports: Sequence[FileReport], graph: ProjectImportGraph, changed: Sequence[Path]
 ) -> tuple[list[FileReport], list[Path]]:
@@ -845,14 +852,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     modified_paths = [report.path for report in reports if has_fixed(report)]
     if Rule.RUFF_IMPORTS in rules:
-        run_ruff_import_cleanup(modified_paths)
+        _clean_up_imports(modified_paths, graph)
         if Rule.ORPHANS in rules:
             # Removing an import of a type parameter that a converted file no longer uses can leave its declaration unused.
             # TODO(FrancescoPezzella): ruff keeps such an import when its target version is 3.14 or later, so the
             #  declaration stays: `from shapes import T` above `def first[T: int](x: T) -> T`.
             #  https://github.com/astral-sh/ruff/issues/30449
             reports, orphaned_paths = _remove_newly_orphaned(reports, graph, modified_paths)
-            run_ruff_import_cleanup(orphaned_paths)
+            _clean_up_imports(orphaned_paths, graph)
             modified_paths = list(dict.fromkeys([*modified_paths, *orphaned_paths]))
     for report in reports:
         if report.error is not None:

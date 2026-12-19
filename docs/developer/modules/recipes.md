@@ -49,13 +49,14 @@ refuse; this page says where it is decided.
   not.
 - `src/renaissance/utils/import_resolution.py`: the eager and lazy import statements of a module (`AnyImport`,
   `AnyImportFrom`) and what they bind, the resolution of `from X import Y` to a project file, and
-  `ProjectImportGraph`, the names each project file imports from the others.
+  `ProjectImportGraph`, the names each project file imports from the others and whether a file re-exports one.
 - `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, shared by
   `PrivateTypeParameterCheck` and `SelfType`.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements, the names they bind when the module runs
   (`runtime_module_names`), the names an expression reads, and the comment trailing a statement's line.
-- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and
-  `run_ruff_format` (`ruff format`, returns the files it changed), which the CLI runs on the changed files.
+- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`, or only
+  `I001` with `remove_unused=False`) and `run_ruff_format` (`ruff format`, returns the files it changed), which the CLI
+  runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI. It turns `--select` and `--ignore` into the `Rule`s to run,
   sets the recipe attributes from `ProjectImportGraph`, runs the phases of the selected rules, `TypeCheckingToLazy` and
   the ruff rules, removes the declarations that became unused (see *Processing order*), and writes the report. The
@@ -183,6 +184,10 @@ A converted importer no longer uses `from shapes import T`, which `ruff-imports`
 reads the imports of the changed files again (`ProjectImportGraph.refresh`), and runs `RemoveOrphanedTypeParameters`
 again on each file that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase, and
 `ruff-imports` runs on the files it changed. Without `ruff-imports` the imports stay, so this step is skipped.
+
+ruff checks one file at a time, so `F401` also removes an import that only another file uses. `_clean_up_imports`
+therefore runs only `I001` on a file that re-exports a name (`ProjectImportGraph.re_exports`). That file keeps its other
+unused imports too, such as `TypeVar`.
 
 ### Private type parameters
 

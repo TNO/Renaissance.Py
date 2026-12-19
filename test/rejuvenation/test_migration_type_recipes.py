@@ -946,6 +946,23 @@ class TestMainProjectWideImportSafety:
             client_module, shapes = importlib.import_module("client"), importlib.import_module("shapes")
             assert_that(client_module.T, same_instance(shapes.T))
 
+    @pytest.mark.parametrize(
+        "consumer_source", [pytest.param("from bridge import Shape\n", id="name"), pytest.param("from bridge import *\n", id="star")]
+    )
+    def test_unused_import_that_another_file_imports_from_a_converted_file_is_kept(self, tmp_path: Path, consumer_source: str) -> None:
+        """bridge.py is converted but keeps its unused import of Shape, so consumer.py still gets Shape from it."""
+        (tmp_path / "origin.py").write_text("class Shape: ...\n")
+        bridge = tmp_path / "bridge.py"
+        bridge.write_text(f"from origin import Shape\n{LEGACY_TYPEVAR_SOURCE}")
+        (tmp_path / "consumer.py").write_text(consumer_source)
+
+        migration.main([str(tmp_path), "--py", "3.12"])
+
+        assert_that(bridge.read_text(), contains_string("def identity[T](x: T) -> T:"))
+        with _importable(tmp_path):
+            consumer, origin = importlib.import_module("consumer"), importlib.import_module("origin")
+            assert_that(consumer.Shape, same_instance(origin.Shape))
+
     @pytest.mark.xfail(
         strict=True,
         reason="`import *` is not checked when deciding whether a declaration is imported elsewhere in the project: "
