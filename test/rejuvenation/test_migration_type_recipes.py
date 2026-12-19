@@ -761,6 +761,22 @@ class TestReportOutput:
         assert_that(capsys.readouterr().err, contains_string(f"{message}: {report}"))
         assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
+    def test_report_on_a_link_to_a_project_file_is_a_usage_error_and_changes_nothing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A --report path that is another name of a project file on disk exits with code 2, before any file changes."""
+        target = tmp_path / "mod.py"
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
+        report = tmp_path / "report.md"
+        report.hardlink_to(target)
+
+        with pytest.raises(SystemExit) as excinfo:
+            migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
+
+        assert_that(excinfo.value.code, equal_to(2))
+        assert_that(capsys.readouterr().err, contains_string(f"--report: is a link to a Python file of the project: {report}"))
+        assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
+
     @pytest.mark.skipif(sys.platform != "win32", reason="only Windows paths have drives")
     def test_report_on_another_drive_is_a_usage_error_and_changes_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """A --report path on another drive than the scanned path exits with code 2, since the report could not link to the files."""
@@ -810,6 +826,17 @@ class TestExclude:
         assert_that(shared.read_text(), equal_to(shared_source))
         assert_that(output, contains_string(report_lines))
         assert_that(capsys.readouterr().out, not_(contains_string("shared.py checked")))
+
+    def test_link_to_an_excluded_file_is_excluded_too(self, tmp_path: Path) -> None:
+        """alias.py is another name of shared.py on disk, so it is not processed either and shared.py does not change."""
+        shared = tmp_path / "shared.py"
+        shared.write_text(LEGACY_TYPEVAR_SOURCE)
+        (tmp_path / "alias.py").hardlink_to(shared)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12", *_NO_RUFF, "--exclude", "shared.py")
+
+        assert_that(shared.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
+        assert_that(report, contains_string("Processed 0 files"))
 
     def test_missing_path_is_a_usage_error(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """An --exclude path that is neither a file nor a directory exits with code 2, naming the path."""

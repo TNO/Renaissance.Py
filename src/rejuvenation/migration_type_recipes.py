@@ -23,7 +23,7 @@ from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
 from urllib.parse import quote
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Sequence
 
 import libcst as cst
 from termcolor import cprint
@@ -119,7 +119,7 @@ class KindCount:
 
 @dataclass(frozen=True)
 class ExcludedPath:
-    """An --exclude path as given, and the absolute paths of the Python files it stands for."""
+    """An --exclude path as given, and the absolute paths of the Python files it stands for, links to them included."""
 
     path: Path
     files: frozenset[Path]
@@ -797,11 +797,25 @@ def _selected_rules(parser: argparse.ArgumentParser, args: argparse.Namespace) -
     return rules
 
 
-def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, project_root: Path, rules: frozenset[Rule]) -> Selection:
+def _same_files(files: Iterable[Path], paths: Iterable[Path]) -> frozenset[Path]:
+    """Return each of files that is one of paths on disk, also through a symbolic or hard link; a missing file is none."""
+
+    def identity(path: Path) -> tuple[int, int]:
+        """Return the device and the inode of the file that path leads to."""
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino
+
+    identities = {identity(path) for path in paths if path.exists()}
+    return frozenset(file for file in files if file.exists() and identity(file) in identities)
+
+
+def _selection(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, project_root: Path, project_files: Sequence[Path], rules: frozenset[Rule]
+) -> Selection:
     """Build the Selection from rules and --exclude, whose paths are resolved against project_root.
 
-    A directory stands for every Python file under it. Calls parser.error, which exits with code 2, if an --exclude
-    path is neither a file nor a directory.
+    A directory stands for every Python file under it, and a file also for its links in project_files. Calls
+    parser.error, which exits with code 2, if an --exclude path is neither a file nor a directory.
     """
     excluded: list[ExcludedPath] = []
     for given in args.exclude:
@@ -812,7 +826,7 @@ def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, projec
             files = frozenset(path.resolve() for path in resolve_target_files(full))
         else:
             parser.error(f"--exclude: path does not exist: {given}")
-        excluded.append(ExcludedPath(path=given, files=files, is_directory=full.is_dir()))
+        excluded.append(ExcludedPath(path=given, files=files | _same_files(project_files, files), is_directory=full.is_dir()))
     return Selection(rules=rules, excluded=tuple(excluded))
 
 
@@ -857,10 +871,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Absolute and normalized, so file paths match the paths ProjectImportGraph resolves imports to.
     target: Path = args.path.resolve()
     files = resolve_target_files(target)
+    if args.report is not None and _same_files(files, [args.report]):
+        parser.error(f"--report: is a link to a Python file of the project: {args.report}")
     project_root = target if target.is_dir() else target.parent
     graph = ProjectImportGraph(files, project_root)
 
-    selection = _selection(parser, args, project_root, rules)
+    selection = _selection(parser, args, project_root, files, rules)
 
     processed = [path for path in files if path not in selection.excluded_files]
     reports = _process_files(processed, graph, project_root, min_python=args.py, selection=selection)

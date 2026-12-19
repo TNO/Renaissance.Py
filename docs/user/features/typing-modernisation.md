@@ -38,8 +38,8 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`).
 
 The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
 lists it. To keep a shared file such as `types.py`, name it with `--exclude`, relative to `<path>`. A directory
-stands for every Python file under it. The files are not processed, and a type parameter imported from one of them
-is not converted in the importing files.
+stands for every Python file under it. The files, and any symbolic or hard link to them, are not processed, and a type
+parameter imported from one of them is not converted in the importing files.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --exclude pkg/types.py,pkg/aliases.py,tests
@@ -250,12 +250,12 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                                                         |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The run completed, also when names need manual review                                                                                                                                                                                                                                           |
-| 1    | The run stopped on an uncaught exception                                                                                                                                                                                                                                                        |
-| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), a missing `--exclude` path or `--report` directory, or a `--report` path that is a directory, a `.py` file or on another drive than `<path>` |
-| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                                                                                                            |
+| Code | Meaning                                                                                                                                                                                                                                                                                                                          |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The run completed, also when names need manual review                                                                                                                                                                                                                                                                            |
+| 1    | The run stopped on an uncaught exception                                                                                                                                                                                                                                                                                         |
+| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), a missing `--exclude` path or `--report` directory, or a `--report` path that is a directory, a `.py` file, a link to a file of the project or on another drive than `<path>` |
+| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                                                                                                                                             |
 
 ## Change considerations
 
