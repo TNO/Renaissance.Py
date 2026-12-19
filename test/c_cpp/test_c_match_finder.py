@@ -539,3 +539,20 @@ class TestIndividualCases:
 
         found = match_pattern(atu.children[-1].children[-1].children, stmt_nodes)
         assert_that(found, has_length(3))
+
+    @pytest.mark.parametrize("node_type", [ClangASTNode, ClangJsonASTNode])
+    @pytest.mark.parametrize(
+        ("pattern", "call"),
+        [
+            pytest.param("f(1)", "f(ONE)", id="literal"),
+            pytest.param("g($x, $x)", "g(ONE, 1)", id="repeated-placeholder"),
+        ],
+    )
+    def test_macro_matches_its_value(self, node_type: type[ClangASTNode | ClangJsonASTNode], pattern: str, call: str) -> None:
+        """A macro matches the value it expands to, in a pattern and for a repeated placeholder."""
+        factory = ASTFactory(node_type)
+        declarations = ["int f(int a);", "int g(int a, int b);"]
+        code = "\n".join(["#define ONE 1", *declarations, f"void m() {{ {call}; }}"])
+        atu = factory.create_from_text(code, "test.c")
+        expression = CPatternFactory(factory).create_expression(pattern, declarations)
+        assert_that(match_pattern([atu], [expression]), has_length(1))
