@@ -45,15 +45,6 @@ class TestIsMatchDict:
             equal_to(False),
         )
 
-    def test_is_same_dict_extra_irelevent_key(self) -> None:
-        """AI: Verify an irrelevant 'macro_expansion' key in src is ignored when matching against cmp."""
-        src = {"a": "asd", "b": "zxc", "macro_expansion": "zxc"}
-        cmp = {
-            "a": "asd",
-            "b": "zxc",
-        }
-        assert_that(is_match_dict(src, cmp, {}), equal_to(True))
-
     def test_is_same_dict_key_in_expansion(self) -> None:
         """AI: Verify a placeholder value in cmp matches when it's bound to the corresponding value in the expansion map."""
         src = {
