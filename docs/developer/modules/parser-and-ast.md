@@ -162,18 +162,19 @@ Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `P
 
 A node keeps Python's identity `==`, so `in`, `list.index` and dictionary keys find the node itself.
 A `NodeComparer` compares two nodes structurally; the matcher uses the comparer of a pattern to check a repeated placeholder.
-The binding decides which properties and child nodes are relevant:
+Equal nodes have the same parser kind, equal relevant `properties` and equal relevant children.
+The binding decides which properties and children are relevant; for `ast`, all of them are:
 
 ```python
 RST_NODE_COMPARER = NodeComparer(
-    is_relevant_property=lambda name: name in {"parser_kind", "properties", "declared_names"},
+    is_relevant_property=lambda _name: True,
     is_relevant_node=lambda _node: True,
 )
 ```
 
-The exact parser kind takes part as a property, because different constructs can share a semantic kind:
+The comparer uses the exact parser kind, because different constructs can share a semantic kind:
 `yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
-`declared_names` holds the names of a `global` or `nonlocal` statement, which are neither child nodes nor in `properties`.
+The names of a `global` or `nonlocal` statement must be compared too ([issue 326](https://github.com/TNO/Renaissance.Py/issues/326)).
 
 Only the Python binding has a `NodeComparer`; tree-sitter and Clang nodes still compare structurally with `__eq__`
 ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
