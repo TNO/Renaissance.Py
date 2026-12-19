@@ -10,15 +10,23 @@ import sys
 from typing import Any, Self, cast
 
 from renaissance.integrations.tree_sitter.kinds import TREE_SITTER_KIND_MAP
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import format_node, match_children, match_props, next_sibling, preceding_sibling
 
 IRRELEVANT_PROPS = {"source_code", "end_point", "start_point", "location", "type"}
 IRRELEVANT_NODE = {"comment"}
+LST_NODE_COMPARER = NodeComparer(
+    is_relevant_property=lambda name: name not in IRRELEVANT_PROPS,
+    # A `$$x` placeholder keeps the comments in the code it binds.
+    is_relevant_node=lambda _node: True,
+)
 
 
 class LSTNode:
     """AI: Lossless syntax tree (LST) node implementation backed by tree-sitter."""
+
+    comparer = LST_NODE_COMPARER
 
     def __init__(
         self,
