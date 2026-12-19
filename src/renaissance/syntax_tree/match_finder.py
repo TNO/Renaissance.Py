@@ -128,13 +128,13 @@ class PatternMatch:
         return self.expansions[key][-1].offset + self.expansions[key][-1].length - self.expansions[key][0].offset
 
 
-def _equals_bound(src: NodeProtocol, bound: NodeProtocol | str, pattern: NodeProtocol) -> bool:
-    """Return whether src equals bound, the code that a placeholder of pattern was bound to before.
+def _equals_bound(src: NodeProtocol, bound: object, pattern: NodeProtocol) -> bool:
+    """Return whether src equals bound, the node or property value that a placeholder of pattern was bound to before.
 
     The NodeComparer of pattern compares two nodes, if pattern has one; otherwise == compares them.
     """
     comparer = getattr(pattern, "comparer", None)
-    if isinstance(comparer, NodeComparer) and not isinstance(bound, str):
+    if isinstance(comparer, NodeComparer) and isinstance(bound, NodeProtocol):
         return comparer.are_nodes_equal(src, bound)
     return src == bound
 
