@@ -282,6 +282,8 @@ class PythonRstNode:
     @property
     def declared_names(self) -> tuple[str, ...]:
         """Return the names that a `global` or `nonlocal` statement declares, and no names for any other node."""
+        # TODO(FrancescoPezzella): remove this once the names are child nodes; the pattern `global a` still matches `global b`.
+        #  https://github.com/TNO/Renaissance.Py/issues/326
         return tuple(self.node.names) if isinstance(self.node, (ast.Global, ast.Nonlocal)) else ()
 
     def __contains__(self, item: PythonRstNode | list[PythonRstNode]) -> bool:
