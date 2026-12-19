@@ -567,6 +567,18 @@ class TestPythonMatcher:
         assert_that(match_pattern(atu.children, pattern), has_length(1))
 
     @pytest.mark.parametrize(
+        ("pattern", "code"),
+        [
+            pytest.param('g("$x", $x)', "g(1, 1)", id="number"),
+            pytest.param("try: pass\nexcept $e as $$n: $$n", "try: pass\nexcept E: pass", id="absent-name"),
+        ],
+    )
+    def test_repeated_placeholder_bound_to_a_value_matches_no_node(self, pattern: str, code: str) -> None:
+        """A placeholder bound to a plain value, such as a number or an absent name, does not match a node."""
+        atu = PythonRstNode.load_from_text(code)
+        assert_that(match_pattern(atu.children, self.pattern_factory.create_statements(pattern)), empty())
+
+    @pytest.mark.parametrize(
         "code",
         [
             pytest.param("g(f(1), f(2))", id="other-argument"),
