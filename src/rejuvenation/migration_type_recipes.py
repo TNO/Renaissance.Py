@@ -807,19 +807,27 @@ def _selection(parser: argparse.ArgumentParser, args: argparse.Namespace, projec
 
 
 def _check_paths(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Call parser.error, which exits with code 2, if the path argument or the --report directory cannot be used.
+    """Call parser.error, which exits with code 2, if the path argument or the --report path cannot be used.
 
-    The --report file must also be on the drive of the path argument.
+    The --report path must be in an existing directory on the drive of the path argument, and not be a directory or a
+    Python file.
     """
     target: Path = args.path
     if not target.exists():
         parser.error(f"path does not exist: {target}")
     if target.is_file() and target.suffix != ".py":
         parser.error(f"not a Python file: {target}")
-    if args.report is not None and Path(args.report.resolve().anchor) != Path(target.resolve().anchor):
+    report: Path | None = args.report
+    if report is None:
+        return
+    if Path(report.resolve().anchor) != Path(target.resolve().anchor):
         parser.error(f"--report: not on the drive of {target}")
-    if args.report is not None and not args.report.parent.is_dir():
-        parser.error(f"--report: directory does not exist: {args.report.parent}")
+    if not report.parent.is_dir():
+        parser.error(f"--report: directory does not exist: {report.parent}")
+    if report.is_dir():
+        parser.error(f"--report: is a directory: {report}")
+    if report.suffix.lower() == ".py":
+        parser.error(f"--report: is a Python file: {report}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

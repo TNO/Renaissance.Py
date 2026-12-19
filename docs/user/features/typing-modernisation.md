@@ -246,12 +246,12 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
 
 ### Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                    |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The run completed, also when names need manual review                                                                                                                                                                                                      |
-| 1    | The run stopped on an uncaught exception                                                                                                                                                                                                                   |
-| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), a missing `--exclude` path or `--report` directory, or a `--report` path on another drive than `<path>` |
-| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                                                                       |
+| Code | Meaning                                                                                                                                                                                                                                                                                         |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The run completed, also when names need manual review                                                                                                                                                                                                                                           |
+| 1    | The run stopped on an uncaught exception                                                                                                                                                                                                                                                        |
+| 2    | Usage error, before any file is changed: a missing path, a file that is not `.py`, an invalid `--py`, an unknown or impossible rule (see *Rules*), a missing `--exclude` path or `--report` directory, or a `--report` path that is a directory, a `.py` file or on another drive than `<path>` |
+| 3    | At least one file raised an exception (see `ERRORS`)                                                                                                                                                                                                                                            |
 
 ## Change considerations
 

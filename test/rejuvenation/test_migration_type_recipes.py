@@ -716,6 +716,29 @@ class TestReportOutput:
         assert_that(capsys.readouterr().err, contains_string(f"--report: directory does not exist: {(tmp_path / report_path).parent}"))
         assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
 
+    @pytest.mark.parametrize(
+        ("report_path", "message"),
+        [
+            pytest.param("mod.py", "--report: is a Python file", id="python-file"),
+            pytest.param("MOD.PY", "--report: is a Python file", id="python-file-in-upper-case"),
+            pytest.param("", "--report: is a directory", id="directory"),
+        ],
+    )
+    def test_report_on_a_python_file_or_directory_is_a_usage_error_and_changes_nothing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], report_path: str, message: str
+    ) -> None:
+        """A --report path that is a Python file or a directory exits with code 2, naming the path, before any file changes."""
+        target = tmp_path / "mod.py"
+        target.write_text(LEGACY_TYPEVAR_SOURCE)
+        report = tmp_path / report_path
+
+        with pytest.raises(SystemExit) as excinfo:
+            migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF, "--report", str(report)])
+
+        assert_that(excinfo.value.code, equal_to(2))
+        assert_that(capsys.readouterr().err, contains_string(f"{message}: {report}"))
+        assert_that(target.read_text(), equal_to(LEGACY_TYPEVAR_SOURCE))
+
     @pytest.mark.skipif(sys.platform != "win32", reason="only Windows paths have drives")
     def test_report_on_another_drive_is_a_usage_error_and_changes_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         """A --report path on another drive than the scanned path exits with code 2, since the report could not link to the files."""
