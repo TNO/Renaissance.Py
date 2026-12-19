@@ -12,7 +12,7 @@ Requires minimum amount of code to make the matcher work.
 import ast
 from typing import Any
 
-from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP
+from renaissance.integrations.python.ast.kinds import PYTHON_AST_KIND_MAP
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 
@@ -41,7 +41,7 @@ class ASTExtension:
     @property
     def semantic_kind(self) -> SemanticKind:
         """AI: Return the semantic kind mapped from this node's ast class name."""
-        return PYTHON_KIND_MAP.get(type(self).__name__, SemanticKind.NODE)
+        return PYTHON_AST_KIND_MAP.get(type(self).__name__, SemanticKind.NODE)
 
     @staticmethod
     @property
