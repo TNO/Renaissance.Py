@@ -161,8 +161,8 @@ Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `P
 ## Equality and display
 
 A node keeps Python's identity `==`, so `in`, `list.index` and dictionary keys find the node itself.
-A `NodeComparer` compares two nodes structurally; the matcher uses the comparer of a pattern to check a repeated placeholder.
-Equal nodes have the same parser kind, equal relevant `properties` and equal relevant children.
+A `NodeComparer` compares two nodes structurally: equal nodes have the same parser kind,
+equal relevant `properties` and equal relevant children.
 The binding decides which properties and children are relevant; for `ast`, all of them are:
 
 ```python
@@ -176,8 +176,21 @@ The comparer uses the exact parser kind, because different constructs can share 
 `yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
 The names of a `global` or `nonlocal` statement must be compared too ([issue 326](https://github.com/TNO/Renaissance.Py/issues/326)).
 
-Only the Python binding has a `NodeComparer`; tree-sitter and Clang nodes still compare structurally with `__eq__`
-([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
+The matcher reads the comparer from the `comparer` attribute of a pattern node.
+It skips the irrelevant properties and children of both the pattern and the code, and checks a repeated placeholder with the comparer.
+Without a comparer, everything is relevant.
+Give the nodes of a new parser a comparer that ignores properties such as positions, which differ between a pattern and the code it matches:
+
+```python
+LST_NODE_COMPARER = NodeComparer(
+    is_relevant_property=lambda name: name not in IRRELEVANT_PROPS,
+    is_relevant_node=lambda _node: True,
+)
+```
+
+A placeholder does not bind irrelevant children, so a rewrite with that placeholder loses them.
+
+Tree-sitter and Clang nodes must use identity `==` too ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
 
 Normal AST display is semantic-first.
 Developer diagnostics can request exact parser labels with:

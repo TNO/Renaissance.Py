@@ -14,6 +14,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/syntax_tree/test_match_finder.py`
     - `test/syntax_tree/test_match_finder_multi_assignments.py`
+    - `test/syntax_tree/test_match_finder_relevance.py`
     - `test/syntax_tree/test_match_tree.py`
     - `test/syntax_tree/test_match_dict.py`
     - `test/syntax_tree/test_pattern_match.py`
