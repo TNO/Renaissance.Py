@@ -72,13 +72,14 @@ def resolve_project_module(importing_file: Path, project_root: Path, module: str
 
 
 def _parsed_module(file: Path) -> cst.Module | None:
-    """Return the parsed module of `file`, or None if it can't be read, decoded as UTF-8 or parsed."""
+    """Return the parsed module of `file`, in the encoding it declares (UTF-8 by default), or None if it can't be read or parsed."""
     try:
-        return cst.parse_module(file.read_text())
+        return cst.parse_module(file.read_bytes())
     # TODO(FrancescoPezzella): libcst raises CSTLogicError on an implicit concatenation of t-strings, like `t"a" t"b"`,
     #  which is valid code.
     #  https://github.com/Instagram/LibCST/issues/1485
-    except OSError, UnicodeDecodeError, cst.ParserSyntaxError, cst.CSTLogicError:
+    # It raises SyntaxError on null bytes and on an unknown encoding.
+    except OSError, UnicodeDecodeError, SyntaxError, cst.ParserSyntaxError, cst.CSTLogicError:
         return None
 
 
@@ -103,7 +104,7 @@ def imported_project_names(file: Path, project_root: Path) -> dict[Path, frozens
       `import pkg.mod as m` then `m.T`, `from pkg import mod` then `mod.T`): the attribute name.
 
     Imports that don't resolve inside `project_root` (stdlib/third-party) are skipped. A file that
-    can't be read, decoded as UTF-8 or parsed imports nothing.
+    can't be read or parsed imports nothing.
     """
     module = _parsed_module(file)
     if module is None:

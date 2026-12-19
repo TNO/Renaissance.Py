@@ -59,7 +59,8 @@ only written when `--py` allows it: `default=` from 3.13 (see
 - With `--report`, each refused change is listed with its reason (see *Constraints*). Without it, only the number of
   files left for manual review and their reasons are printed.
 - A file under `ERRORS` may be partly changed, since each phase is saved before the next one runs. A file that is not
-  valid UTF-8 is listed there with its `UnicodeDecodeError`, and left unchanged.
+  valid UTF-8 is listed there with its `UnicodeDecodeError`, and left unchanged. When it declares its encoding, as with
+  `# coding: latin-1`, its imports still count, so the declarations it imports stay.
 
 ### Known limitations
 

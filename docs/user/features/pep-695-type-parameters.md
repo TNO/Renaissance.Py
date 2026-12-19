@@ -84,6 +84,7 @@ The report does not explain these cases, so check the result with `git diff`. Th
 | `__all__.append("T")` or `__all__.extend(["T"])`                                                        | Declaration removed, although it is exported                                     |
 | `A: TypeAlias = "list[T]"`                                                                              | Declaration removed, while the string still names `T`                            |
 | `from pkg.shapes import T`, with `<path>` above `src/`                                                  | Declaration removed: `ImportError` in the importer                               |
+| Importer with `t"a" t"b"` ([LibCST#1485](https://github.com/Instagram/LibCST/issues/1485))              | Declaration removed: `ImportError` in the importer                               |
 | `T = U = TypeVar("T")`                                                                                  | `U` is left undefined                                                            |
 | `V = TypeVar("W")`                                                                                      | `def f(x: V) -> V` becomes `def f[W](x: V) -> V`                                 |
 | `U = TypeVar("U", default=T)`, in a function that does not use `T`                                      | `def f[U = T]`, where `T` is still the module-level one                          |

@@ -946,6 +946,21 @@ class TestMainProjectWideImportSafety:
             client_module, shapes = importlib.import_module("client"), importlib.import_module("shapes")
             assert_that(client_module.T, same_instance(shapes.T))
 
+    def test_declaration_that_a_latin_1_file_imports_is_kept(self, tmp_path: Path) -> None:
+        """client.py declares its encoding, so its import of T counts, although the file itself is reported and not converted."""
+        (tmp_path / "shapes.py").write_text(LEGACY_TYPEVAR_SOURCE)
+        client_source = '# coding: latin-1\nfrom shapes import T\n\nNAME = "café"\n'.encode("latin-1")
+        (tmp_path / "client.py").write_bytes(client_source)
+
+        exit_code = migration.main([str(tmp_path), "--py", "3.12", *_NO_RUFF])
+
+        assert_that(exit_code, equal_to(3))
+        assert_that((tmp_path / "shapes.py").read_text(), contains_string("def identity[T](x: T) -> T:"))
+        assert_that((tmp_path / "client.py").read_bytes(), equal_to(client_source))
+        with _importable(tmp_path):
+            client_module, shapes = importlib.import_module("client"), importlib.import_module("shapes")
+            assert_that(client_module.T, same_instance(shapes.T))
+
     @pytest.mark.parametrize(
         "consumer_source", [pytest.param("from bridge import Shape\n", id="name"), pytest.param("from bridge import *\n", id="star")]
     )
