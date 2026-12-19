@@ -73,15 +73,15 @@ refuse; this page says where it is decided.
 - `TypeParameterCheck.run()` runs the two recipes in that order and passes its own attributes on. Its `outcomes` are
   theirs, in the same order.
 
-- The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `pep695` runs
-  `ConvertTypeParameters` as the `converted` phase, and `orphans` runs `RemoveOrphanedTypeParameters` as the
-  `orphaned` phase. It first sets these attributes:
+- The CLI does not run `TypeParameterCheck`. `process_file` runs the recipes of the selected rules: `self-type` runs
+  `SelfType`, `pep695` runs `ConvertTypeParameters` as the `converted` phase, and `orphans` runs
+  `RemoveOrphanedTypeParameters` as the `orphaned` phase. It first sets these attributes:
 
-    | Attribute                     | Recipe                  | Value                                                        |
-    | ----------------------------- | ----------------------- | ------------------------------------------------------------ |
-    | `min_python`                  | `ConvertTypeParameters` | `--py`                                                       |
-    | `imported_declarations`       | `ConvertTypeParameters` | `ImportedDeclarations.of` the file, without excluded origins |
-    | `project_wide_imported_names` | both                    | `ProjectImportGraph.imported_names` of the file              |
+    | Attribute                     | Recipe                                                  | Value                                                        |
+    | ----------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
+    | `min_python`                  | `ConvertTypeParameters`, `SelfType`                     | `--py`                                                       |
+    | `imported_declarations`       | `ConvertTypeParameters`                                 | `ImportedDeclarations.of` the file, without excluded origins |
+    | `project_wide_imported_names` | `ConvertTypeParameters`, `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file              |
 
     `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
     with a reason `"unsafe"`, and a name left without a reason is not reported.

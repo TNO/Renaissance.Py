@@ -68,7 +68,8 @@ def _commit_message(*paragraphs: str) -> str:
 _SELF_METHOD = "class Shape:\n    def copy{brackets}(self{annotation}) -> {returns}:\n        return self\n"
 _SELF_TYPEVAR_METHOD = _SELF_METHOD.format(brackets="", annotation=": T", returns="T")
 _SELF_CONVERTED = _SELF_METHOD.format(brackets="", annotation="", returns="Self")
-_SELF_IMPORT = "from __future__ import annotations\n\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
+_GUARDED_SELF_IMPORT = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
+_SELF_IMPORT = f"from __future__ import annotations\n\n{_GUARDED_SELF_IMPORT}"
 
 # Renaming `_T` would make `return T` return the type parameter instead of the module-level `T`.
 _REFUSED_RENAME_SOURCE = "T = 1\n\n\ndef outer[_T](x: _T) -> _T:\n    return T\n"
@@ -442,6 +443,15 @@ class TestSelfType:
         assert_that(target.read_text(), equal_to(expected))
         assert_that(report, contains_string("1 modified, 0 need manual review, 0 clean, 0 errors"))
         assert_that(report, contains_string(f"**MODIFIED (1)**\n  `mod.py`\n{entry}"))
+
+    def test_future_annotations_are_not_imported_for_python_3_14(self, tmp_path: Path) -> None:
+        """With --py 3.14, whose annotations are evaluated lazily, only the import of Self is added."""
+        target = tmp_path / "mod.py"
+        target.write_text(_SELF_METHOD.format(brackets="[S]", annotation=": S", returns="S"))
+
+        migration.main([str(target), "--py", "3.14"])
+
+        assert_that(target.read_text(), equal_to(f"{_GUARDED_SELF_IMPORT}\n\n{_SELF_CONVERTED}"))
 
 
 class TestPrivateTypeParameterRename:

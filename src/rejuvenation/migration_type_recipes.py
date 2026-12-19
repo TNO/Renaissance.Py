@@ -212,9 +212,10 @@ def is_clean(report: FileReport) -> bool:
     return not has_fixed(report) and not any(phase for phase in report.result.values())
 
 
-def _convert_methods_to_self(path: Path) -> int:
-    """Run SelfType on a file, and return how many methods it converted."""
+def _convert_methods_to_self(path: Path, min_python: tuple[int, int]) -> int:
+    """Run SelfType on a file of a project that supports min_python and later, and return how many methods it converted."""
     recipe = SelfType(path)
+    recipe.min_python = min_python
     recipe.run()
     return sum(outcome.changed for outcome in recipe.outcomes)
 
@@ -272,7 +273,7 @@ def process_file(
     """
     try:
         phases: dict[str, NameChanges] = {}
-        self_methods = _convert_methods_to_self(path) if Rule.SELF_TYPE in selection.rules else 0
+        self_methods = _convert_methods_to_self(path, min_python) if Rule.SELF_TYPE in selection.rules else 0
         # RemoveOrphanedTypeParameters takes the tree of ConvertTypeParameters, which a commit parses again.
         tree: PythonCstNode | None = None
         if Rule.PEP695 in selection.rules:

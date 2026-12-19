@@ -156,8 +156,8 @@ python src/rejuvenation/cli.py refactor SelfType [FILE]
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
 `__pycache__`.
 
-The rule `self-type` of the migration CLI runs it too, after copying the declarations of imported type parameters into the
-file, see [Typing modernisation](typing-modernisation.md).
+The rule `self-type` of the migration CLI runs it too, before the other rules and with `--py` as `min_python`, see
+[Typing modernisation](typing-modernisation.md).
 
 ## Change considerations
 
