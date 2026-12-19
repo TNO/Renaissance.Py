@@ -32,10 +32,16 @@ class TestRstNodeComparer:
             pytest.param("x + 1", "x - 1", id="other-operator"),
             pytest.param("f(1, 2)", "f(1)", id="extra-argument-in-first"),
             pytest.param("f(1)", "f(1, 2)", id="extra-argument-in-second"),
+            pytest.param("break", "continue", id="break-and-continue"),
+            pytest.param("yield x", "yield from x", id="yield-and-yield-from"),
+            pytest.param("def f(): pass", "async def f(): pass", id="def-and-async-def"),
+            pytest.param("global a", "global b", id="other-global-name"),
+            pytest.param("global a", "global a, b", id="extra-global-name"),
+            pytest.param("nonlocal a", "nonlocal b", id="other-nonlocal-name"),
         ],
     )
     def test_unequal_statements(self, first: str, second: str) -> None:
-        """Statements that differ in a constant, an operator or the number of arguments are not equal."""
+        """Statements that differ in a constant, an operator, the number of arguments, their kind or a declared name are not equal."""
         assert_that(_statement(first), not_(structurally_equal_to(_statement(second), RST_NODE_COMPARER)))
 
     def test_index_finds_the_node_itself(self) -> None:
