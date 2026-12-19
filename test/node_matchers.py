@@ -12,11 +12,11 @@ from hamcrest.core.base_matcher import BaseMatcher
 lazy from hamcrest.core.description import Description
 
 from renaissance.syntax_tree.match_finder import is_match
-from renaissance.syntax_tree.node_comparer import HasChildren, NodeComparer
 from renaissance.syntax_tree.node_protocol import NodeProtocol
+lazy from renaissance.syntax_tree.node_comparer import NodeComparer
 
 
-class StructurallyEqualTo[N: HasChildren](BaseMatcher[N]):
+class StructurallyEqualTo[N: NodeProtocol](BaseMatcher[N]):
     """Matches a node that a NodeComparer finds structurally equal to the expected node."""
 
     def __init__(self, expected: N, comparer: NodeComparer) -> None:
@@ -53,7 +53,7 @@ class MatchesPattern(BaseMatcher[NodeProtocol]):
         description.append_text("a node that matches ").append_description_of(self.pattern)
 
 
-def structurally_equal_to[N: HasChildren](expected: N, comparer: NodeComparer) -> StructurallyEqualTo[N]:
+def structurally_equal_to[N: NodeProtocol](expected: N, comparer: NodeComparer) -> StructurallyEqualTo[N]:
     """Return a matcher for the nodes that comparer finds structurally equal to expected."""
     return StructurallyEqualTo(expected, comparer)
 

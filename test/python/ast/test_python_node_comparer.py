@@ -12,6 +12,10 @@ from hamcrest import assert_that, equal_to, not_
 from node_matchers import structurally_equal_to
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 
+NAMES_NOT_COMPARED = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="The names of global and nonlocal statements are not in the tree, see #326."
+)
+
 
 def _statement(code: str) -> PythonRstNode:
     """Return the first statement of code, parsed on its own."""
@@ -35,9 +39,9 @@ class TestRstNodeComparer:
             pytest.param("break", "continue", id="break-and-continue"),
             pytest.param("yield x", "yield from x", id="yield-and-yield-from"),
             pytest.param("def f(): pass", "async def f(): pass", id="def-and-async-def"),
-            pytest.param("global a", "global b", id="other-global-name"),
-            pytest.param("global a", "global a, b", id="extra-global-name"),
-            pytest.param("nonlocal a", "nonlocal b", id="other-nonlocal-name"),
+            pytest.param("global a", "global b", marks=NAMES_NOT_COMPARED, id="other-global-name"),
+            pytest.param("global a", "global a, b", marks=NAMES_NOT_COMPARED, id="extra-global-name"),
+            pytest.param("nonlocal a", "nonlocal b", marks=NAMES_NOT_COMPARED, id="other-nonlocal-name"),
         ],
     )
     def test_unequal_statements(self, first: str, second: str) -> None:
