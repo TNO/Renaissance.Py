@@ -45,7 +45,7 @@ def resolve_project_module(importing_file: Path, project_root: Path, module: str
     (`from ..module import x`); `module` is None for a bare `from . import x`, which resolves to
     the anchor directory's own `__init__.py`.
 
-    Tries `<path>.py` first, then `<path>/__init__.py`. Returns None if neither exists or if
+    Tries `<path>/__init__.py` first, then `<path>.py`, as Python does. Returns None if neither exists or if
     resolution would walk above `project_root`, as for a stdlib or third-party import. The returned
     path is always absolute.
     """
@@ -61,14 +61,12 @@ def resolve_project_module(importing_file: Path, project_root: Path, module: str
         if project_root not in (anchor, *anchor.parents):
             return None
 
-    candidate = anchor / (module.replace(".", "/") + ".py") if module is not None else anchor / "__init__.py"
-    if candidate.is_file():
-        return candidate
-    if module is not None:
-        candidate_package = anchor / module.replace(".", "/") / "__init__.py"
-        if candidate_package.is_file():
-            return candidate_package
-    return None
+    if module is None:
+        candidates = [anchor / "__init__.py"]
+    else:
+        module_path = module.replace(".", "/")
+        candidates = [anchor / module_path / "__init__.py", anchor / f"{module_path}.py"]
+    return next((candidate for candidate in candidates if candidate.is_file()), None)
 
 
 def _parsed_module(file: Path) -> cst.Module | None:

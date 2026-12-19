@@ -58,6 +58,21 @@ class TestResolveProjectModule:
         assert_that(resolve_project_module(importing_file, project_tree, module, level), equal_to(expected))
 
     @pytest.mark.parametrize(
+        ("package_file", "expected"),
+        [
+            pytest.param("__init__.py", "shapes/__init__.py", id="package"),
+            pytest.param("other.py", "shapes.py", id="directory-without-init"),
+        ],
+    )
+    def test_module_next_to_a_directory_of_the_same_name(self, tmp_path: Path, package_file: str, expected: str) -> None:
+        """As in Python's import system, shapes/ wins over shapes.py only when it has an `__init__.py`."""
+        (tmp_path / "shapes").mkdir()
+        (tmp_path / "shapes" / package_file).write_text("X = 1\n")
+        (tmp_path / "shapes.py").write_text("X = 2\n")
+
+        assert_that(resolve_project_module(tmp_path / "client.py", tmp_path, "shapes", 0), equal_to(tmp_path / expected))
+
+    @pytest.mark.parametrize(
         ("module", "level"),
         [
             pytest.param("sibling", 2, id="parent-module"),
