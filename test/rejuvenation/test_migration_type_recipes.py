@@ -107,7 +107,7 @@ class TestProcessFile:
 
         assert_that(migration.has_fixed(report), equal_to(obj=True))
         reasons = report.reasons or {}
-        assert_that(reasons.get("orphaned"), equal_to({"T": UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT}))
+        assert_that(reasons.get("orphaned"), equal_to({"T": {UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT}}))
         written = target.read_text()
         assert_that(written, contains_string("def identity[T](x: T) -> T:"))
         assert_that(written, contains_string('T = TypeVar("T")'))
@@ -514,6 +514,17 @@ class TestPrivateTypeParameterRename:
         assert_that(output, contains_string("1 modified, 1 need manual review"))
         assert_that(output, contains_string("    `_T`: leading underscore removed\n"))
         assert_that(output, contains_string(_NEW_NAME_NOT_FREE_ENTRY))
+
+    def test_name_refused_for_another_reason_in_each_function_is_listed_under_both(self, tmp_path: Path) -> None:
+        """When `_T` cannot be renamed in two functions, each for its own reason, the report counts and lists both reasons."""
+        target = tmp_path / "mod.py"
+        target.write_text(f"{_REFUSED_RENAME_SOURCE}\n\ndef second[_T](x: _T = _T) -> _T:\n    return x\n")
+
+        output = _report_of(tmp_path, str(target), "--py", "3.12", *_NO_RUFF)
+
+        messages = [UNSAFE_RULES[reason].message for reason in (UnsafeReason.NEW_NAME_NOT_FREE, UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT)]
+        assert_that(_table_rows(output, "Reason"), equal_to([[message, "1"] for message in messages]))
+        assert_that(output, string_contains_in_order(*(f"**{message[:1].upper()}{message[1:]}**\n" for message in messages)))
 
 
 def _table_cell(cell: str) -> str:
@@ -1127,6 +1138,17 @@ class TestImportedTypeParameter:
         with _importable(tmp_path):
             importlib.import_module("main")
             importlib.import_module("shapes")
+
+    def test_declarations_removed_before_and_after_the_import_cleanup_are_both_reported(self, tmp_path: Path) -> None:
+        """`Unused` is removed at once and `T` only after main.py lost its import of it, and the report lists both."""
+        (tmp_path / "ruff.toml").write_text('target-version = "py312"\n')
+        (tmp_path / "shapes.py").write_text(f'{_SHAPES_SOURCE}Unused = TypeVar("Unused")\n')
+        (tmp_path / "main.py").write_text(_MAIN_SOURCE)
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.12")
+
+        removed = "unused declaration removed\n"
+        assert_that(report, contains_string(f"  `shapes.py`\n    `Unused`: {removed}    `T`: {removed}"))
 
     @pytest.mark.parametrize(
         ("other_files", "shapes_suffix"),

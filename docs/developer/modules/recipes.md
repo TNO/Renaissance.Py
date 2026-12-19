@@ -84,7 +84,8 @@ refuse; this page says where it is decided.
     | `project_wide_imported_names` | `ConvertTypeParameters`, `RemoveOrphanedTypeParameters` | `ProjectImportGraph.imported_names` of the file              |
 
     `_by_name` groups the outcomes of each recipe by name: a name an outcome changed is `"fixed"`, a name only left
-    with a reason `"unsafe"`, and a name left without a reason is not reported.
+    with a reason `"unsafe"`, and a name left without a reason is not reported. A name keeps every reason its outcomes
+    give.
 
 - `PythonRefactoring.process("TypeParameterCheck", file)`, used by `cli.py refactor`, sets none of these attributes.
   `min_python` stays `MIN_SUPPORTED_PYTHON`, so a `default=` is refused, `imported_declarations` stays empty, so an
@@ -182,8 +183,9 @@ imports as the project wrote them. Files that errored and excluded files are ski
 
 A converted importer no longer uses `from shapes import T`, which `ruff-imports` then removes. `_remove_newly_orphaned`
 reads the imports of the changed files again (`ProjectImportGraph.refresh`), and runs `RemoveOrphanedTypeParameters`
-again on each file that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase, and
-`ruff-imports` runs on the files it changed. Without `ruff-imports` the imports stay, so this step is skipped.
+again on each file that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase,
+except for the declarations removed before, and `ruff-imports` runs on the files it changed. Without `ruff-imports` the
+imports stay, so this step is skipped.
 
 ruff checks one file at a time, so `F401` also removes an import that only another file uses. `_clean_up_imports`
 therefore runs only `I001` on a file that re-exports a name (`ProjectImportGraph.re_exports`). That file keeps its other
@@ -333,5 +335,7 @@ fixed or accepted as a non-goal.
 - Type parameters of a `type` statement (`type A[_T] = list[_T]`) are neither renamed nor reported.
 - `T = U = TypeVar("T")` leaves `U` undefined, and `V = TypeVar("W")` writes `def f[W](x: V) -> V`, both without a
   warning.
+- The report links a type parameter that is refused in several definitions to all of them under each reason, not only to
+  the definitions refused for that reason (`_BindingLines.of`).
 - The report writes "1 files" and "1 errors", and the reasons table counts names where the manual review line counts
   files.

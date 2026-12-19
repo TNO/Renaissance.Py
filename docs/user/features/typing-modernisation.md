@@ -231,7 +231,8 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
   leaves it: its declaration or import, or each PEP 695 type parameter that keeps its underscore. The links open in
   the Markdown preview of VS Code and on GitHub.
 - The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
-  it was also converted. The reasons table counts names, and is left out when nothing needs review.
+  it was also converted. The reasons table counts names, each under all its reasons, and is left out when nothing needs
+  review.
 - `MODIFIED` uses three actions: converted to PEP 695 in functions, unused declaration removed, and leading
   underscore removed. A file can also get a line such as `2 methods use Self` or
   `2 imports made lazy`. A method that `self-type` leaves unchanged is not listed.

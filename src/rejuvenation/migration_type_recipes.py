@@ -102,7 +102,7 @@ class FileReport:
     path: Path
     result: dict[str, dict[str, str]]
     error: str | None
-    reasons: dict[str, dict[str, UnsafeReason]] | None = None
+    reasons: dict[str, dict[str, set[UnsafeReason]]] | None = None
     kinds: dict[str, str] | None = None
     self_methods: int = 0
     lazy_imports: int = 0
@@ -223,13 +223,13 @@ class NameChanges:
     Attributes:
         statuses: Maps each name to "fixed" if an outcome changed it, and to "unsafe" if outcomes only left it with a
             reason.
-        reasons: The reason of an outcome that left the name unchanged; a fixed name has one too if it was also kept.
+        reasons: The reasons of the outcomes that left the name unchanged; a fixed name has some too if it was also kept.
         kinds: Maps each name to its kind, such as "TypeVar".
 
     """
 
     statuses: dict[str, str]
-    reasons: dict[str, UnsafeReason]
+    reasons: dict[str, set[UnsafeReason]]
     kinds: dict[str, str]
 
 
@@ -237,9 +237,13 @@ def _by_name(outcomes: Sequence[Outcome]) -> NameChanges:
     """Return the outcomes by name."""
     changed = {outcome.subject for outcome in outcomes if outcome.changed}
     reported = [outcome for outcome in outcomes if outcome.changed or outcome.reason is not None]
+    reasons: dict[str, set[UnsafeReason]] = {}
+    for outcome in outcomes:
+        if isinstance(outcome.reason, UnsafeReason):
+            reasons.setdefault(outcome.subject, set()).add(outcome.reason)
     return NameChanges(
         statuses={outcome.subject: "fixed" if outcome.subject in changed else "unsafe" for outcome in reported},
-        reasons={outcome.subject: outcome.reason for outcome in outcomes if isinstance(outcome.reason, UnsafeReason)},
+        reasons=reasons,
         kinds={outcome.subject: outcome.kind for outcome in outcomes if outcome.kind is not None},
     )
 
@@ -338,7 +342,8 @@ def _remove_newly_orphaned(
     """Run RemoveOrphanedTypeParameters again on each file of reports that other files import fewer names from.
 
     Reads the imports of the changed files into graph again first. Returns the reports, with a new orphaned phase for
-    those files, and the files it modified. An exception is caught, logged at debug level and stored on the file's report.
+    those files that keeps the declarations removed before, and the files it modified. An exception is caught, logged at
+    debug level and stored on the file's report.
     """
     before = {report.path: graph.imported_names(report.path) for report in reports}
     for path in changed:
@@ -360,10 +365,11 @@ def _remove_newly_orphaned(
             continue
         if "fixed" in changes.statuses.values():
             modified.append(report.path)
+        removed_before = {name: status for name, status in report.result["orphaned"].items() if status == "fixed"}
         updated.append(
             replace(
                 report,
-                result={**report.result, "orphaned": changes.statuses},
+                result={**report.result, "orphaned": {**removed_before, **changes.statuses}},
                 reasons={**(report.reasons or {}), "orphaned": changes.reasons},
                 kinds={**(report.kinds or {}), **changes.kinds},
             )
@@ -487,7 +493,8 @@ def rank_reasons(reports: Sequence[FileReport]) -> list[tuple[UnsafeReason, int]
 
     Every (phase, name) reason counts, so a name unsafe for two reasons counts under both.
     """
-    counter = Counter(reason for report in reports for phase in (report.reasons or {}).values() for reason in phase.values())
+    phases = [phase for report in reports for phase in (report.reasons or {}).values()]
+    counter = Counter(reason for phase in phases for reasons in phase.values() for reason in reasons)
     order = list(UnsafeReason)
     return sorted(counter.items(), key=lambda item: (-item[1], order.index(item[0])))
 
@@ -643,8 +650,9 @@ def _needs_review_groups(reports: Sequence[FileReport], project_root: Path, repo
     names_by_reason: dict[UnsafeReason, dict[Path, dict[str, str]]] = {}
     for report in reports:
         for phase, phase_reasons in (report.reasons or {}).items():
-            for name, reason in phase_reasons.items():
-                names_by_reason.setdefault(reason, {}).setdefault(report.path, {}).setdefault(name, phase)
+            for name, reasons in phase_reasons.items():
+                for reason in reasons:
+                    names_by_reason.setdefault(reason, {}).setdefault(report.path, {}).setdefault(name, phase)
     binding_lines = {report.path: _binding_lines(report.path) for report in reports}
     groups: list[list[str]] = []
     for reason, _ in rank_reasons(reports):
