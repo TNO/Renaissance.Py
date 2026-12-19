@@ -258,6 +258,22 @@ class TestPythonFactory:
         assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, equal_to(code))
 
+    @pytest.mark.parametrize(
+        ("source", "pattern", "matches"),
+        [
+            ("f(1) == f(1)", "$x == $x", True),
+            ("f(1) == f(1, 2)", "$x == $x", False),
+            ("f(1, 2) == f(1)", "$x == $x", False),
+            ("f(1) == g(1)", "$x == $x", False),
+        ],
+    )
+    def test_call_pattern_requires_matching_arguments(self, source, pattern, matches) -> None:
+        """Verify call patterns require the same callee and exact argument count."""
+        source_node = self.factory.create_from_text(source).body[0]
+        pattern_node = self.pattern_factory.create_statement(pattern)
+
+        assert_that(pattern_node == source_node, equal_to(matches))
+
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
     def test_comments(self, code) -> None:
         """Document that a `#` inside a string literal is not mistaken for a comment by the pattern factory."""
