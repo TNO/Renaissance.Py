@@ -62,7 +62,8 @@ The CLI runs [Self type](self-type.md) before converting, since converting would
 A `.py` file whose project targets Python 3.12 or later.
 
 The migration CLI resolves the imports of every file against `<path>`, to know which declarations other files import,
-and to read the declaration of each type parameter a file imports. A file under `--exclude` is not read.
+and to read the declaration of each type parameter a file imports. A file under `--exclude` is not changed. Its imports
+still keep the declarations it imports, but its own declarations are not used to convert other files.
 
 ## Outputs / effects
 

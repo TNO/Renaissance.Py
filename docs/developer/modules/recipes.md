@@ -184,8 +184,9 @@ imports as the project wrote them. Files that errored and excluded files are ski
 A converted importer no longer uses `from shapes import T`, which `ruff-imports` then removes. `_remove_newly_orphaned`
 reads the imports of the changed files again (`ProjectImportGraph.refresh`), and runs `RemoveOrphanedTypeParameters`
 again on each file that other files now import fewer names from. Its outcomes replace the file's `orphaned` phase,
-except for the declarations removed before, and `ruff-imports` runs on the files it changed. Without `ruff-imports` the
-imports stay, so this step is skipped.
+except for the declarations removed before, and `ruff-imports` runs on the files it changed. This repeats until no
+declaration is removed, since a removed `T = TypeVar("T", default=A)` can have been the last use of an imported `A`.
+Without `ruff-imports` the imports stay, so this step is skipped.
 
 ruff checks one file at a time, so `F401` also removes an import that only another file uses. `_clean_up_imports`
 therefore runs only `I001` on a file that re-exports a name (`ProjectImportGraph.re_exports`). That file keeps its other

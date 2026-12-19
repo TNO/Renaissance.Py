@@ -48,7 +48,8 @@ A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is 
 - The file is changed in place.
 - `from typing import TYPE_CHECKING` stays. `ruff check --select F401 --fix` removes it once nothing uses it. The
   migration CLI does this with its `ruff-imports` rule.
-- The migration CLI reports the number of imports made lazy per file. Blocks that stay unchanged are not reported.
+- The migration CLI reports the number of imports moved out of these blocks per file, already lazy ones included. Blocks
+  that stay unchanged are not reported.
 
 ### Known limitations
 

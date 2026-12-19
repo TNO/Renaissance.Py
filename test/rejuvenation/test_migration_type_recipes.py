@@ -1139,6 +1139,20 @@ class TestImportedTypeParameter:
             importlib.import_module("main")
             importlib.import_module("shapes")
 
+    def test_declaration_that_only_a_removed_declaration_used_is_removed_too(self, tmp_path: Path) -> None:
+        """`T` goes once main.py no longer imports it, which takes shapes.py's import of `A`, and then `A` itself, with it."""
+        (tmp_path / "ruff.toml").write_text('target-version = "py313"\n')
+        (tmp_path / "base.py").write_text('from typing import TypeVar\n\nA = TypeVar("A")\n')
+        (tmp_path / "shapes.py").write_text('from typing import TypeVar\n\nfrom base import A\n\nT = TypeVar("T", default=A)\n')
+        (tmp_path / "main.py").write_text("from base import A\nfrom shapes import T\n\n\ndef first(x: A, y: T) -> T:\n    return y\n")
+
+        report = _report_of(tmp_path, str(tmp_path), "--py", "3.13")
+
+        assert_that((tmp_path / "main.py").read_text(), contains_string("def first[A, T = A](x: A, y: T) -> T:"))
+        assert_that((tmp_path / "shapes.py").read_text(), not_(contains_string("import")))
+        assert_that((tmp_path / "base.py").read_text(), not_(contains_string("TypeVar")))
+        assert_that(report, contains_string("  `base.py`\n    `A`: unused declaration removed\n"))
+
     def test_declarations_removed_before_and_after_the_import_cleanup_are_both_reported(self, tmp_path: Path) -> None:
         """`Unused` is removed at once and `T` only after main.py lost its import of it, and the report lists both."""
         (tmp_path / "ruff.toml").write_text('target-version = "py312"\n')
@@ -1337,23 +1351,23 @@ class TestLazyImports:
         [
             pytest.param(
                 _TYPE_CHECKING_SOURCE,
-                "    2 imports made lazy\n",
+                "    2 imports moved out of TYPE_CHECKING blocks\n",
                 id="only-lazy-imports",
             ),
             pytest.param(
                 "if TYPE_CHECKING:\n    import os\n    lazy import sys\nif False:\n    from a import b, c\n",
-                "    3 imports made lazy\n",
+                "    3 imports moved out of TYPE_CHECKING blocks\n",
                 id="two-blocks",
             ),
             pytest.param(
                 f"if False:\n    import os\n\n{LEGACY_TYPEVAR_SOURCE}",
-                "    `T`: converted to PEP 695 in functions\n    1 import made lazy\n",
+                "    `T`: converted to PEP 695 in functions\n    1 import moved out of TYPE_CHECKING blocks\n",
                 id="with-a-type-parameter",
             ),
         ],
     )
     def test_report_counts_the_imports(self, tmp_path: Path, source: str, entry: str) -> None:
-        """The file is modified, not clean, with its number of lazy imports after its type parameters."""
+        """The file is modified, not clean, with its number of moved imports, already lazy ones included, after its type parameters."""
         target = tmp_path / "mod.py"
         target.write_text(source)
 

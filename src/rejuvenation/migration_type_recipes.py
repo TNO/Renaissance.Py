@@ -194,7 +194,7 @@ def _parse_paths(text: str) -> list[Path]:
 
 
 def has_fixed(report: FileReport) -> bool:
-    """Return True if any phase of report.result fixed at least one name, a method uses Self or an import was made lazy."""
+    """Return True if any phase of report.result fixed at least one name, a method uses Self or a lazy import replaced a guarded one."""
     return report.self_methods > 0 or report.lazy_imports > 0 or any("fixed" in phase.values() for phase in report.result.values())
 
 
@@ -378,7 +378,7 @@ def _remove_newly_orphaned(
 
 
 def _make_imports_lazy(report: FileReport, min_python: tuple[int, int]) -> FileReport:
-    """Run TypeCheckingToLazy on the file of report; return report with the number of imports made lazy.
+    """Run TypeCheckingToLazy on the file of report; return report with the number of imports it moved out.
 
     A file that errored is not processed, and neither is any file when min_python is below PEP_810_MINIMUM. An exception
     is caught, logged at debug level and stored on the returned report's error, so one bad file never aborts a batch run.
@@ -426,9 +426,10 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
     """Build the copy-pasteable commit message: what was done to which names, why, and which tool did it.
 
     Names are grouped by action with the number of files they were fixed in, followed by the number of methods that use
-    Self and of imports made lazy. The subject names PEP 695 when a function was converted and both numbers are zero,
-    and is "Modernise N files" otherwise. Each action that changed something gets a paragraph explaining it, and ruff
-    format gets one when reformatted, the number of files it changed, is not zero. The message ends with a credit line.
+    Self and of imports moved out of TYPE_CHECKING blocks. The subject names PEP 695 when a function was converted and
+    both numbers are zero, and is "Modernise N files" otherwise. Each action that changed something gets a paragraph
+    explaining it, and ruff format gets one when reformatted, the number of files it changed, is not zero. The message
+    ends with a credit line.
     """
     modified = [report for report in reports if has_fixed(report)]
     names_by_action = {action: Counter[str]() for action in _FIXED_DESCRIPTIONS.values()}
@@ -445,7 +446,7 @@ def _format_commit_summary(reports: Sequence[FileReport], min_python: tuple[int,
         notes.append(_SELF_NOTE)
     lazy_imports = sum(report.lazy_imports for report in reports)
     if lazy_imports:
-        changes.append(f"- TYPE_CHECKING imports made lazy: {lazy_imports}")
+        changes.append(f"- imports moved out of TYPE_CHECKING blocks: {lazy_imports}")
         notes.append(_LAZY_NOTE)
     if reformatted:
         notes.append(_RUFF_FORMAT_NOTE)
@@ -567,7 +568,7 @@ def _modified_entry(report: FileReport, project_root: Path) -> list[str]:
         lines.append("    1 method uses Self" if report.self_methods == 1 else f"    {report.self_methods} methods use Self")
     if report.lazy_imports:
         imports = "1 import" if report.lazy_imports == 1 else f"{report.lazy_imports} imports"
-        lines.append(f"    {imports} made lazy")
+        lines.append(f"    {imports} moved out of TYPE_CHECKING blocks")
     return lines
 
 
@@ -871,13 +872,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if Rule.RUFF_IMPORTS in rules:
         _clean_up_imports(modified_paths, graph)
         if Rule.ORPHANS in rules:
-            # Removing an import of a type parameter that a converted file no longer uses can leave its declaration unused.
+            # Removing an import of a type parameter that a converted file no longer uses can leave its declaration unused,
+            # and removing that declaration can do the same to one it used.
             # TODO(FrancescoPezzella): ruff keeps such an import when its target version is 3.14 or later, so the
             #  declaration stays: `from shapes import T` above `def first[T: int](x: T) -> T`.
             #  https://github.com/astral-sh/ruff/issues/30449
-            reports, orphaned_paths = _remove_newly_orphaned(reports, graph, modified_paths)
-            _clean_up_imports(orphaned_paths, graph)
-            modified_paths = list(dict.fromkeys([*modified_paths, *orphaned_paths]))
+            changed_paths = modified_paths
+            while changed_paths:
+                reports, changed_paths = _remove_newly_orphaned(reports, graph, changed_paths)
+                _clean_up_imports(changed_paths, graph)
+                modified_paths = list(dict.fromkeys([*modified_paths, *changed_paths]))
     for report in reports:
         if report.error is not None:
             cprint(f"File {report.path} failed: {report.error}", "red")

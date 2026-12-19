@@ -75,6 +75,7 @@ own page.
 | `--ignore ruff-imports,ruff-format`    | Added imports are not merged or sorted; unused imports and extra blank lines stay            |
 | `--ignore ruff-imports`                | A converted file keeps `from shapes import T`, so `shapes.py` keeps its declaration          |
 | CRLF line endings                      | A changed file is written back with LF                                                       |
+| `<path>` is one file or a subdirectory | The rest is not read: a declaration that only files outside `<path>` import is removed       |
 
 ## Constraints
 
@@ -235,14 +236,15 @@ https://github.com/TNO/Renaissance.Py was used to make all changes.
   review.
 - `MODIFIED` uses three actions: converted to PEP 695 in functions, unused declaration removed, and leading
   underscore removed. A file can also get a line such as `2 methods use Self` or
-  `2 imports made lazy`. A method that `self-type` leaves unchanged is not listed.
+  `2 imports moved out of TYPE_CHECKING blocks`. A method that `self-type` leaves unchanged is not listed.
 - `EXCLUDED` lists the `--exclude` paths, a directory with its number of files. Their files are not counted as
   processed.
 - `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
   libcst gives for a syntax error, follow in a code block.
 - `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action, and the number
-  of methods that use `Self` and of lazy imports. It starts with `Convert type parameters to PEP 695 syntax in N files`
-  when a function was converted and both numbers are zero, and with `Modernise N files` otherwise.
+  of methods that use `Self` and of imports moved out of `TYPE_CHECKING` blocks. It starts with
+  `Convert type parameters to PEP 695 syntax in N files` when a function was converted and both numbers are zero, and
+  with `Modernise N files` otherwise.
 - Each action that changed something gets one sentence explaining it, and so does `ruff format` when it changed a
   file. The message ends with a line naming Renaissance.Py.
 
