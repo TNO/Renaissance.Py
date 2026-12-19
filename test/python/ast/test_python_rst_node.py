@@ -39,6 +39,22 @@ from utils_for_tests import reject_unsupported_code
 class TestPythonRstNode:
     """AI: Tests for the RST-based Python AST node implementation."""
 
+    @pytest.mark.parametrize(
+        ("left", "right", "expected"),
+        [
+            pytest.param("f(1)", "f(1)", True, id="same-call"),
+            pytest.param("f(1)", "f(1, 2)", False, id="right-has-extra-argument"),
+            pytest.param("f(1, 2)", "f(1)", False, id="left-has-extra-argument"),
+            pytest.param("f(1)", "g(1)", False, id="different-callee"),
+        ],
+    )
+    def test_call_equality_requires_matching_arguments(self, left: str, right: str, expected: bool) -> None:
+        """Verify calls compare their callee and complete argument lists in either direction."""
+        left_node = PythonRstNode.load_from_text(left).children[0].children[0]
+        right_node = PythonRstNode.load_from_text(right).children[0].children[0]
+
+        assert (left_node == right_node) is expected
+
     @pytest.fixture(autouse=True)
     def setup(self) -> None:
         """AI: Build the shared Python factory, sample AST, and pattern factory used by the RST node tests."""
@@ -76,6 +92,22 @@ class TestPythonRstNode:
         """AI: Verify a subscript slice expression's second child has parser kind 'Slice'."""
         it = self.pattern_factory.create_expression("items[1:2:3]")
         assert_that(it.children[1].parser_kind, equal_to("Slice"))
+
+    @pytest.mark.parametrize(
+        ("left", "right", "expected"),
+        [
+            ("f(1)", "f(1)", True),
+            ("f(1)", "f(1, 2)", False),
+            ("f(1, 2)", "f(1)", False),
+            ("f(1)", "g(1)", False),
+        ],
+    )
+    def test_call_expression_equality(self, left: str, right: str, expected: bool) -> None:
+        """Verify call expressions compare their callee and complete argument list."""
+        left_node = PythonRstNode.load_from_text(left).children[0].children[0]
+        right_node = PythonRstNode.load_from_text(right).children[0].children[0]
+
+        assert left_node == right_node is expected
 
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""

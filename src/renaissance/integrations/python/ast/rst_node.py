@@ -282,6 +282,7 @@ class PythonRstNode:
             isinstance(other, type(self))
             and self.kind_key == other.kind_key
             and match_props(self.properties, other.properties, IRRELEVANT_PROPS)
+            and len(self.children) == len(other.children)
             and match_children(self.children, other.children, IRRELEVANT_NODES)
         )
 
