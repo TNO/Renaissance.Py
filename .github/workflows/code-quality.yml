@@ -79,7 +79,7 @@ jobs:
           cp -r htmlcov/. _site/coverage/
       - name: Upload GitHub Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: _site/
       - name: Build release distributions
