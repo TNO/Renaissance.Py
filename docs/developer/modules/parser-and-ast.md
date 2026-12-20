@@ -188,7 +188,8 @@ LST_NODE_COMPARER = NodeComparer(
 )
 ```
 
-A placeholder does not bind irrelevant children, so a rewrite with that placeholder loses them.
+A rewrite keeps the irrelevant nodes inside the code that a placeholder binds.
+A `$$x` placeholder binds the code from its first to its last relevant node.
 
 Tree-sitter and Clang nodes must use identity `==` too ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
 
