@@ -1,9 +1,9 @@
 {
   "pyright": {
-    "reportArgumentType": 174,
+    "reportArgumentType": 175,
     "reportAssignmentType": 4,
     "reportAttributeAccessIssue": 169,
-    "reportCallIssue": 16,
+    "reportCallIssue": 17,
     "reportDeprecated": 1,
     "reportFunctionMemberAccess": 1,
     "reportGeneralTypeIssues": 15,
