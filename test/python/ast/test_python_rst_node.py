@@ -28,8 +28,9 @@ from hamcrest import (
 from hypothesis import HealthCheck, given, settings
 
 import targets
+from node_matchers import structurally_equal_to
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree import ASTShower
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import traverse
@@ -78,28 +79,40 @@ class TestPythonRstNode:
         assert_that(it.children[1].parser_kind, equal_to("Slice"))
 
     @pytest.mark.parametrize(
-        ("left", "right", "expected"),
+        ("left", "right"),
         [
-            pytest.param("x", "x", True, id="same-variable"),
-            pytest.param("x", "x  # comment", True, id="same-variable-with-trailing-comment"),
-            pytest.param("x", "y", False, id="different-variable"),
-            pytest.param("a + b", "(a + # comment\n b)", True, id="same-sum-with-parentheses-and-comment"),
-            pytest.param("f", "f()", False, id="variable-versus-call"),
-            pytest.param("f()", "f()", True, id="same-call-without-arguments"),
-            pytest.param("f(1)", "f(1)", True, id="same-call-with-one-argument"),
-            pytest.param("f(1, 2)", "f(1, 2)", True, id="same-call-with-two-arguments"),
-            pytest.param("f(1, 2)", "f(1, # comment\n 2)", True, id="same-call-with-comment-between-arguments"),
-            pytest.param("f(1)", "g(1)", False, id="different-callee"),
-            pytest.param("f(1)", "f(1, 2)", False, id="right-has-extra-argument"),
-            pytest.param("f(1, 2)", "f(1)", False, id="left-has-extra-argument"),
+            pytest.param("x", "x", id="same-variable"),
+            pytest.param("x", "x  # comment", id="same-variable-with-trailing-comment"),
+            pytest.param("a + b", "(a + # comment\n b)", id="same-sum-with-parentheses-and-comment"),
+            pytest.param("f()", "f()", id="same-call-without-arguments"),
+            pytest.param("f(1)", "f(1)", id="same-call-with-one-argument"),
+            pytest.param("f(1, 2)", "f(1, 2)", id="same-call-with-two-arguments"),
+            pytest.param("f(1, 2)", "f(1, # comment\n 2)", id="same-call-with-comment-between-arguments"),
         ],
     )
-    def test_expression_equality_requires_matching_structure(self, left: str, right: str, *, expected: bool) -> None:
-        """Verify expressions compare their names and complete child lists in either direction, ignoring comments and parentheses."""
+    def test_comparer_finds_equal_structure_equal(self, left: str, right: str) -> None:
+        """Verify the comparer finds expressions with the same names and children equal, ignoring comments and parentheses."""
         left_node = PythonRstNode.load_from_text(left).children[0].children[0]
         right_node = PythonRstNode.load_from_text(right).children[0].children[0]
 
-        assert_that(left_node == right_node, equal_to(expected))
+        assert_that(right_node, structurally_equal_to(left_node, RST_NODE_COMPARER))
+
+    @pytest.mark.parametrize(
+        ("left", "right"),
+        [
+            pytest.param("x", "y", id="different-variable"),
+            pytest.param("f", "f()", id="variable-versus-call"),
+            pytest.param("f(1)", "g(1)", id="different-callee"),
+            pytest.param("f(1)", "f(1, 2)", id="right-has-extra-argument"),
+            pytest.param("f(1, 2)", "f(1)", id="left-has-extra-argument"),
+        ],
+    )
+    def test_comparer_finds_different_structure_different(self, left: str, right: str) -> None:
+        """Verify the comparer compares names and complete child lists in either direction."""
+        left_node = PythonRstNode.load_from_text(left).children[0].children[0]
+        right_node = PythonRstNode.load_from_text(right).children[0].children[0]
+
+        assert_that(right_node, not_(structurally_equal_to(left_node, RST_NODE_COMPARER)))
 
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""
