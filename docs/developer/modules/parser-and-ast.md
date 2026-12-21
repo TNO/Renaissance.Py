@@ -133,6 +133,7 @@ The first and last statement of a module or body also hold the layout at its sta
 The `signature` of a statement ends before its semicolon.
 A body on one line and an indented body both have the parser kind `BaseSuite`, their base class in libcst.
 A concatenated string without expressions, as in `'a' 'b'`, has the parser kind `SimpleString`, so it equals `'ab'`.
+An `async` statement has the parser kind that `ast` gives it, such as `AsyncFunctionDef`.
 
 An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
 (`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
@@ -177,6 +178,7 @@ Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `P
 The binding recognises the placeholders once, when it creates the pattern.
 Several nested nodes can have only the placeholder as code: on the CST adapter, `$$a` in `f($$a)` is an `Arg` with a `Name` in it.
 `placeholders_in` then chooses the outermost node that fits, here the `Arg`, so `$$a` captures whole arguments.
+The `**` in `**$$kws` and the `@` in `@$$d` belong to the captured node too: `$$kws` captures `k=1` and `**options`.
 The `$a` in `f($a)` is the value of the argument.
 A `$` placeholder that occurs in different kinds of nodes, such as a parameter and its use, is the name itself.
 
@@ -205,6 +207,18 @@ Code that differs only in layout is then equal, as on `ast`.
 A comma or colon that changes the meaning stays relevant: `x[a,]` indexes with a tuple,
 and the place of the colon tells `x[1:]` from `x[:1]`.
 The `text` property tells `f"{x=}"` from `f"{x = }"`, which give different strings.
+
+`CST_NODE_COMPARER` also puts children that belong together in a group, a `PythonCstGroup`, because `ast` keeps them in separate lists:
+
+- the decorators and the type parameters of a definition;
+- the positional and the keyword arguments of a call or a class;
+- each kind of parameter, and the default values;
+- the dots and the name of the module in a `from` import;
+- the statements of an `else`, where an `elif` is one `if` statement.
+
+A group without children is still there, so `[$$tps]` matches a function without type parameters, and `f($$a)` does not match `f(k=1)`.
+Groups exist only in the comparison: the `children` and `parent` of a `PythonCstNode` never contain one.
+A placeholder can capture a group, such as the module `..m`, and a rewrite can replace it.
 
 The matcher reads the comparer from the `comparer` attribute of a pattern node.
 It skips the irrelevant properties and children of both the pattern and the code, and checks a repeated placeholder with the comparer.
