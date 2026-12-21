@@ -13,8 +13,9 @@ lazy from pathlib import Path
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
-from renaissance.integrations.python.ast.cst_node import CST_NODE_COMPARER, PythonCstNode
-from renaissance.integrations.python.ast.cst_placeholders import is_plain, placeholders_in
+from renaissance.integrations.python.ast.cst_groups import CST_NODE_COMPARER
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.integrations.python.ast.cst_placeholders import may_stand_for, placeholders_in
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -81,7 +82,8 @@ class PythonPattern:
         self._derive_pattern_kind(node)
 
         self.properties: dict = node.properties
-        self.children: list[PythonPattern] = [PythonPattern(child, self, cst_placeholders) for child in node.children]
+        compared_children: Sequence[NodeProtocol] = self.comparer.relevant_children(node) if self.comparer else node.children
+        self.children: list[PythonPattern] = [PythonPattern(child, self, cst_placeholders) for child in compared_children]
         self.signature: str = node.signature
         if self.pattern_kind and isinstance(node, PythonCstNode):
             self.name: str = use_dollar(self._cst_placeholders[node])
@@ -102,7 +104,7 @@ class PythonPattern:
         # TODO(FrancescoPezzella): on a PythonRstNode tree `$x` still stands for `*a`, so replacing `f($a)` with `g(x=$a)`
         #  turns `f(*a)` into the invalid `g(x=*a)`.
         #  https://github.com/TNO/Renaissance.Py/issues/503
-        return not isinstance(node, PythonCstNode) or is_plain(node)
+        return not (isinstance(self.node, PythonCstNode) and isinstance(node, PythonCstNode)) or may_stand_for(self.node, node)
 
     def _derive_pattern_kind(self, node) -> None:
         """Set pattern_kind to MATCH_ONE or MATCH_ALL when node is a `$x` or `$$x` placeholder.
@@ -216,7 +218,7 @@ class PythonPatternFactory:
         #  https://github.com/TNO/Renaissance.Py/issues/506
         function = self.create_statement(param + "\ndef test(): pass")
         if isinstance(function.node, PythonCstNode):
-            decorators = [child for child in function.children if child.parser_kind == "Decorator"]
+            decorators = next(child for child in function.children if child.parser_kind == "decorators").children
             if len(decorators) > 1:
                 msg = "A pattern on PythonCstNode can have only one decorator."
                 raise ValueError(msg)

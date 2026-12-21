@@ -24,6 +24,7 @@ from libcst import (
     Comma,
     ConcatenatedString,
     CSTNode,
+    For,
     FormattedStringExpression,
     FunctionDef,
     MaybeSentinel,
@@ -36,15 +37,14 @@ from libcst import (
     Slice,
     Subscript,
     TemplatedStringExpression,
+    With,
 )
 from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
 
 from renaissance.integrations.python.ast.kinds import PYTHON_CST_KIND_MAP
 from renaissance.syntax_tree.ast_node import ASTReference
-from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import next_sibling, preceding_sibling
-lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 type _Link = tuple[CSTNode, str, Access]
 # A child, with the layout before and after it that it holds as children too.
@@ -92,17 +92,22 @@ def _keeps_its_text(node: CSTNode) -> TypeGuard[FormattedStringExpression | Temp
     return isinstance(node, TemplatedStringExpression) or (isinstance(node, FormattedStringExpression) and node.equal is not None)
 
 
+def _is_async_statement(node: CSTNode) -> bool:
+    """Return whether node is an `async def`, `async for` or `async with` statement."""
+    return isinstance(node, (For, FunctionDef, With)) and node.asynchronous is not None
+
+
 def _parser_kind(node: CSTNode) -> str:
     """Return the name of the type of node, or one name for the types that libcst has for the same code.
 
     A body on one line and an indented body are both a BaseSuite. A concatenated string without expressions, as in
-    `'a' 'b'`, is a SimpleString.
+    `'a' 'b'`, is a SimpleString. An `async` statement has the name that ast gives it, such as AsyncFunctionDef.
     """
     if isinstance(node, BaseSuite):
         return BaseSuite.__name__
     if isinstance(node, ConcatenatedString) and node.evaluated_value is not None:
         return SimpleString.__name__
-    return type(node).__name__
+    return f"Async{type(node).__name__}" if _is_async_statement(node) else type(node).__name__
 
 
 def _is_only_index(node: PythonCstNode | None) -> bool:
@@ -123,27 +128,16 @@ def _ends_a_slice_without_step(colon: PythonCstNode) -> bool:
     return isinstance(slice_, Slice) and slice_.step is None and colon.node is slice_.second_colon
 
 
-def _is_layout(node: NodeProtocol) -> bool:
+def is_layout(node: PythonCstNode) -> bool:
     """Return whether node only lays out the code, such as whitespace, a comment, a comma or a bracket.
 
     How a string without expressions is divided into parts, as in `'a' 'b'`, is layout too.
     """
-    # A node of a pattern wraps the PythonCstNode.
-    cst_node = node if isinstance(node, PythonCstNode) else getattr(node, "node", None)
-    if not isinstance(cst_node, PythonCstNode):
-        return False
-    if isinstance(cst_node.node, Comma):
-        return not _is_only_index(cst_node.parent)
-    if isinstance(cst_node.node, Colon):
-        return _ends_a_slice_without_step(cst_node)
-    return isinstance(cst_node.node, _LAYOUT) or _is_part_of_a_plain_string(cst_node)
-
-
-CST_NODE_COMPARER = NodeComparer(
-    # The properties of a PythonCstNode hold no layout.
-    is_relevant_property=lambda _name: True,
-    is_relevant_node=lambda node: not _is_layout(node),
-)
+    if isinstance(node.node, Comma):
+        return not _is_only_index(node.parent)
+    if isinstance(node.node, Colon):
+        return _ends_a_slice_without_step(node)
+    return isinstance(node.node, _LAYOUT) or _is_part_of_a_plain_string(node)
 
 
 def _lines_unwrapped(nodes: Sequence[CSTNode]) -> list[_Child]:
@@ -207,6 +201,8 @@ class PythonCstTranslationUnit:
         self.atu = self.wrapper.module
         self.spans = self.wrapper.resolve(PositionProvider)
         self.wrappers: dict[CSTNode, PythonCstNode] = {}
+        # Kept by cst_groups.compared_children, so that it returns the same groups each time.
+        self.compared_children: dict[PythonCstNode, list[PythonCstNode]] = {}
         self._uses_of: dict[CSTNode, list[_Link]] | None = None
         self._definitions_of: dict[CSTNode, list[_Link]] = {}
 
@@ -293,6 +289,10 @@ class PythonCstTranslationUnit:
         span = self.spans.get(node)
         return self._byte_offset(span.end) if span else 0
 
+    def source_between(self, start: int, end: int) -> str:
+        """Return the source code between two byte offsets."""
+        return self._source[start:end].decode(self.encoding)
+
     def text_in_string(self, node: FormattedStringExpression | TemplatedStringExpression) -> str:
         """Return the code of node from its opening brace to its conversion, format or closing brace, as in ` x = `."""
         parts = (node.whitespace_before_expression, node.expression, node.equal, node.whitespace_after_expression)
@@ -305,7 +305,7 @@ class PythonCstTranslationUnit:
         indentation and has no comment lines above it.
         """
         if isinstance(node, _STATEMENTS):
-            return self._source[self.start_of(node) : self.end_of(node)].decode(self.encoding)
+            return self.source_between(self.start_of(node), self.end_of(node))
         if isinstance(node, ParamStar):
             # libcst cannot write this node without its comma.
             return "*"
@@ -324,7 +324,7 @@ class PythonCstNode:
         self,
         node: CSTNode,
         translation_unit: PythonCstTranslationUnit,
-        parent: Self | None = None,
+        parent: PythonCstNode | None = None,
         lines_before: Sequence[CSTNode] = (),
         line_end: Sequence[CSTNode] = (),
     ) -> None:
@@ -333,16 +333,18 @@ class PythonCstNode:
         lines_before and line_end become children too, before and after the children of node.
         """
         self.parent = parent
-        self.root: Self = parent.root if parent and parent.root else self
+        self.root: PythonCstNode = parent.root if parent and parent.root else self
         self.translation_unit = translation_unit
         self.node = node
         translation_unit.wrappers[node] = self
 
         self.is_statement = isinstance(self.node, _STATEMENTS)
         self.parser_kind = _parser_kind(node)
-        self.semantic_kind = PYTHON_CST_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
+        # The map has only types of libcst, and libcst has no type for an `async` statement.
+        kind_in_map = type(node).__name__ if _is_async_statement(node) else self.parser_kind
+        self.semantic_kind = PYTHON_CST_KIND_MAP.get(kind_in_map, SemanticKind.NODE)
 
-        self.children: list[Self] = [type(self)(line, translation_unit, self) for line in lines_before]
+        self.children: list[PythonCstNode] = [type(self)(line, translation_unit, self) for line in lines_before]
         for child, child_lines_before, child_line_end in _children_of(node):
             self.children.append(type(self)(child, translation_unit, self, child_lines_before, child_line_end))
         self.children.extend(type(self)(end, translation_unit, self) for end in line_end)
