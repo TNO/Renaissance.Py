@@ -23,6 +23,9 @@ STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
 DECORATORS_ARE_ONE_NODE = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, a decorator pattern stands for the whole list of decorators, see #506."
 )
+KEYWORDS_AND_DOTS_NOT_CAPTURED = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="On libcst, `**$$kws` matches only `**` arguments, and `$m` no dots before a module name."
+)
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
 
@@ -30,6 +33,13 @@ def _find(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: st
     """Return the matches of pattern in the statements of code, both parsed into nodes of node_type."""
     patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
     return match_pattern(node_type.load_from_text(code).children, patterns)
+
+
+def _captures(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> list[dict[str, list[str]]]:
+    """Return, for each match of pattern in code, the code that each placeholder captures."""
+    return [
+        {name: [node.signature for node in nodes] for name, nodes in match.expansions.items()} for match in _find(node_type, pattern, code)
+    ]
 
 
 @pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
@@ -82,10 +92,7 @@ class TestPatternOnBothBackends:
         captures: dict[str, list[str]],
     ) -> None:
         """A pattern matches once, and each placeholder captures the code of the whole node or nodes at its place."""
-        matches = _find(node_type, pattern, code)
-        assert_that(matches, has_length(1))
-        captured = {name: [node.signature for node in nodes] for name, nodes in matches[0].expansions.items()}
-        assert_that(captured, equal_to(captures))
+        assert_that(_captures(node_type, pattern, code), equal_to([captures]))
 
     @pytest.mark.parametrize(
         ("pattern", "code"),
@@ -129,6 +136,23 @@ class TestPatternOnBothBackends:
 def test_single_placeholder_does_not_match_a_starred_item(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
     """A `$` placeholder does not match an item with a `*`, which is valid in fewer places than the item itself."""
     assert_that(_find(node_type, pattern, code), empty())
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, pytest.param(PythonCstNode, marks=KEYWORDS_AND_DOTS_NOT_CAPTURED)])
+@pytest.mark.parametrize(
+    ("pattern", "code", "captures"),
+    [
+        pytest.param("f(**$$kws)", "f(k=1)\n", {"$$kws": ["k=1"]}, id="named-argument"),
+        pytest.param("f(**$$kws)", "f(k=1, **d)\n", {"$$kws": ["k=1", "**d"]}, id="named-and-unpacked-argument"),
+        pytest.param("f($$args, **$$kws)", "f(1, k=1)\n", {"$$args": ["1"], "$$kws": ["k=1"]}, id="positional-and-named-argument"),
+        pytest.param("from $m import $n", "from ..a import b\n", {"$m": ["..a"], "$n": ["b"]}, id="relative-import"),
+    ],
+)
+def test_placeholder_captures_keyword_arguments_and_relative_modules(
+    node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str, captures: dict[str, list[str]]
+) -> None:
+    """`**$$kws` captures named and unpacked keyword arguments, and `$m` a module with the dots before it."""
+    assert_that(_captures(node_type, pattern, code), equal_to([captures]))
 
 
 @pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=DECORATORS_ARE_ONE_NODE), PythonCstNode])
