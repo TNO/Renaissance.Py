@@ -14,8 +14,8 @@ These conventions apply to every developer, human or AI agent, who contributes t
 ## General
 
 - Keep a pull request to one feature or fix.
-- Make a pull request complete: change code, tests, documentation and tools together. Behaviour, names and
-  command-line options that change are also changed in the pages that describe them.
+- Keep code, tests, documentation and tools in sync: a pull request that changes one changes the others with it.
+  Behaviour, names and command-line options that change are also changed in the tests and pages that cover them.
 - Put each change where it belongs in the repository. A general function belongs in a shared module, not next to the
   one change that needs it, even when that keeps the change smaller.
 - Fix the cause instead of adding a workaround or suppressing a check.

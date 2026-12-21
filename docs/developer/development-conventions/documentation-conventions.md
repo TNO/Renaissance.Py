@@ -24,8 +24,13 @@ the glossary.
   in `requires-python` in `pyproject.toml`, because backward compatibility increases the development and maintenance
   effort", not "the project supports Python 3.15". When a volatile value is unavoidable, refer to its single source,
   or give a command that prints it, instead of copying it.
-- Do not refer to issues or pull requests: their text can change, and a number does not tell a reader what it is
-  about. Describe the content instead.
+- Do not refer to issues or pull requests of Renaissance.Py. An issue is either a requirement that is not yet
+  addressed, and then belongs in the issue tracker, or it is incorporated, and then the documentation describes the
+  result itself, without the issue; see the [general conventions](index.md#general) on keeping code and documentation
+  in sync.
+- Do refer to the issue of a third-party tool or package when Renaissance.Py depends on its bug, for example through a
+  workaround or a disabled check. Link the issue and describe it briefly, so that the dependency is removed once the
+  bug is fixed.
 
 ## Style
 
