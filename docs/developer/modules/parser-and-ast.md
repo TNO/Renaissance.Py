@@ -109,8 +109,7 @@ The native Python `ast.AST` adapter is a lightweight structural adapter and does
 as the lossless Python RST/CST adapters.
 Use the lossless adapter when source-preserving rewriting is needed.
 `PythonRefactoring` parses with the RST adapter by default; pass `node_class=PythonCstNode` to use the CST adapter instead.
-Patterns need the RST adapter: on the CST adapter,
-the `create*` methods of `PythonPatternFactory` and `replace_stmt` raise `NotImplementedError`.
+Patterns work on both.
 
 The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a list field such as `body`,
 and an `ImportFromModule` for the module of a `from` import, leading dots included
@@ -124,6 +123,8 @@ The text in an f-string or t-string is not evaluated; the `prefix` of the string
 Layout, such as whitespace and quotes, is not a property, except where the string keeps it:
 the expression in `f"{x = }"` and in any t-string has its source as `text`.
 The `name` of a node is the identifier it consists of or declares.
+The `signature` of an argument, or another item of a list, ends before its comma.
+That of a statement is its source text, so it keeps its indentation.
 
 The CST adapter has the statements of a module or body as its children, as `ast` has: libcst's `SimpleStatementLine` is not a node.
 A statement holds the comment lines and blank lines above it as its first children, and the end of its line, its comment included,
@@ -171,6 +172,12 @@ def is_parser_type_reference(node: NodeProtocol) -> bool:
 
 Patterns are not node classifications.
 Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `PatternKind.MATCH_ALL`.
+
+The binding recognises the placeholders once, when it creates the pattern.
+Several nested nodes can have only the placeholder as code: on the CST adapter, `$$a` in `f($$a)` is an `Arg` with a `Name` in it.
+`placeholders_in` then chooses the outermost node that fits, here the `Arg`, so `$$a` captures whole arguments.
+The `$a` in `f($a)` is the value of the argument.
+A `$` placeholder that occurs in different kinds of nodes, such as a parameter and its use, is the name itself.
 
 ## Equality and display
 
