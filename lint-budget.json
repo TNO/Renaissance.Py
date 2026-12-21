@@ -1,6 +1,6 @@
 {
   "pyright": {
-    "reportArgumentType": 175,
+    "reportArgumentType": 174,
     "reportAssignmentType": 4,
     "reportAttributeAccessIssue": 170,
     "reportCallIssue": 17,
@@ -10,7 +10,7 @@
     "reportIncompatibleMethodOverride": 1,
     "reportIncompatibleVariableOverride": 1,
     "reportIndexIssue": 10,
-    "reportMissingParameterType": 321,
+    "reportMissingParameterType": 320,
     "reportMissingTypeArgument": 115,
     "reportMissingTypeStubs": 7,
     "reportOptionalIterable": 1,
@@ -20,11 +20,11 @@
     "reportPrivateUsage": 52,
     "reportReturnType": 9,
     "reportSelfClsParameterName": 6,
-    "reportUnknownArgumentType": 752,
+    "reportUnknownArgumentType": 751,
     "reportUnknownLambdaType": 39,
-    "reportUnknownMemberType": 1145,
-    "reportUnknownParameterType": 459,
-    "reportUnknownVariableType": 560,
+    "reportUnknownMemberType": 1144,
+    "reportUnknownParameterType": 458,
+    "reportUnknownVariableType": 562,
     "reportUnnecessaryComparison": 7,
     "reportUnnecessaryContains": 1,
     "reportUnnecessaryIsInstance": 6,
@@ -32,8 +32,8 @@
     "reportUnusedVariable": 2
   },
   "ruff": {
-    "ANN001": 355,
-    "ANN201": 39,
+    "ANN001": 354,
+    "ANN201": 38,
     "ANN202": 29,
     "ARG001": 7,
     "ARG002": 17,
