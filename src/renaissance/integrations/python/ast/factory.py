@@ -11,11 +11,10 @@ import re
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
-from libcst import SimpleStatementLine
-
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
-from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.integrations.python.ast.cst_node import CST_NODE_COMPARER, PythonCstNode
+from renaissance.integrations.python.ast.cst_placeholders import placeholders_in
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -57,9 +56,12 @@ def _placeholder_name(node: NodeProtocol) -> str:
 class PythonPattern:
     """AI: Wrap a Python AST/RST node as a matchable pattern, detecting match-all/match-one placeholders."""
 
-    def __init__(self, node, parent: PythonPattern | None = None) -> None:
-        """AI: Wrap a Python AST/RST node as a matchable pattern, detecting match-all/match-one placeholders."""
-        self.node: PythonRstNode = node
+    def __init__(self, node, parent: PythonPattern | None = None, cst_placeholders: dict[PythonCstNode, str] | None = None) -> None:
+        """Wrap a Python node and its children as a matchable pattern, detecting match-all/match-one placeholders.
+
+        cst_placeholders holds the placeholders of the whole pattern; without it, they are looked up in the tree of node.
+        """
+        self.node: PythonRstNode | PythonCstNode = node
         self.parent = parent
         if type(node) is str:
             print(node)
@@ -68,15 +70,23 @@ class PythonPattern:
         self.semantic_kind = getattr(node, "semantic_kind", SemanticKind.NODE)
         self.kind_key = getattr(node, "kind_key", self.parser_kind)
         # Without a NodeComparer, the matcher compares all properties and children of a node.
-        self.comparer = RST_NODE_COMPARER if isinstance(node, PythonRstNode) else None
+        if isinstance(node, PythonRstNode):
+            self.comparer = RST_NODE_COMPARER
+        else:
+            self.comparer = CST_NODE_COMPARER if isinstance(node, PythonCstNode) else None
         self.pattern_kind = None
+        if cst_placeholders is None and isinstance(node, PythonCstNode):
+            cst_placeholders = placeholders_in(node)
+        self._cst_placeholders = cst_placeholders or {}
         self._derive_pattern_kind(node)
 
         self.properties: dict = node.properties
-        self.children: list[PythonPattern] = [PythonPattern(child, self) for child in node.children]
+        self.children: list[PythonPattern] = [PythonPattern(child, self, cst_placeholders) for child in node.children]
         self.signature: str = node.signature
-        if hasattr(node, "name") and node.name:
-            self.name: str = use_dollar(_placeholder_name(node))
+        if self.pattern_kind and isinstance(node, PythonCstNode):
+            self.name: str = use_dollar(self._cst_placeholders[node])
+        elif hasattr(node, "name") and node.name:
+            self.name = use_dollar(_placeholder_name(node))
         else:
             self.name = ""
 
@@ -89,6 +99,12 @@ class PythonPattern:
 
         A type parameter and an unpacked keyword argument, as in `**$$kws`, can be placeholders as well.
         """
+        if isinstance(node, PythonCstNode):
+            placeholder = self._cst_placeholders.get(node)
+            if placeholder:
+                self.pattern_kind = PatternKind.MATCH_ALL if placeholder.startswith(MATCH_ALL) else PatternKind.MATCH_ONE
+            return
+
         if isinstance(node, ast.arg):
             signature = node.arg
         elif isinstance(node, ast.Name):
@@ -156,16 +172,7 @@ class PythonPatternFactory:
         return PythonPattern(self.factory.create_from_text(text, "pattern.py"))
 
     def create(self, text: str) -> PythonPattern:
-        """Parse text as a Python pattern, substituting placeholder dollar syntax first.
-
-        Raises:
-            NotImplementedError: The factory parses with PythonCstNode, whose patterns do not match reliably.
-
-        """
-        # TODO(FrancescoPezzella): match patterns on PythonCstNode, see #400. Today print(1) matches print(2).
-        if issubclass(self.factory.clazz, PythonCstNode):
-            msg = "Patterns are not supported on PythonCstNode; build the PythonFactory with PythonRstNode."
-            raise NotImplementedError(msg)
+        """Parse text as a Python pattern, substituting placeholder dollar syntax first."""
         text = replace_dollar(text)
         return self._create(text)
 
@@ -176,11 +183,7 @@ class PythonPatternFactory:
 
     def create_statement(self, text: str) -> PythonPattern:
         """AI: Parse text and return its last top-level statement pattern node."""
-        stmt = self.create_statements(text)[-1]
-        if isinstance(stmt.node.node, SimpleStatementLine):
-            return stmt.children[0]
-        return stmt
-        # return stmt
+        return self.create_statements(text)[-1]
 
     def create_expression(self, text: str) -> PythonPattern:
         """AI: Parse text and return the expression pattern node of its last statement."""
@@ -188,12 +191,14 @@ class PythonPatternFactory:
         if isinstance(my_pattern.node, PythonRstNode):
             return PythonPattern(my_pattern.node.expression)
         if isinstance(my_pattern.node, PythonCstNode):
-            return PythonPattern(my_pattern.node.children[-1])
+            return PythonPattern(CST_NODE_COMPARER.relevant_children(my_pattern.node)[-1])
         return PythonPattern(my_pattern.node.children[0])
 
     def create_decorators(self, param):
         """AI: Parse param as a decorator applied to a dummy test function and return the decorator pattern node."""
         function = self.create_statement(param + "\ndef test(): pass")
+        if isinstance(function.node, PythonCstNode):
+            return next(child for child in function.children if child.parser_kind == "Decorator")
         return next(child for child in function.children if child.name == "decorator_list")
 
     @staticmethod
