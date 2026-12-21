@@ -9,9 +9,8 @@
 import pytest
 from hamcrest import assert_that, has_length
 
-from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
-from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
+from python.ast.backends import find_matches, on_both_backends
+lazy from python.ast.backends import PythonNodeType
 
 IMPORT_AS = "import $m as $alias"
 EXCEPT_AS = "try:\n    pass\nexcept $e as $n:\n    pass"
@@ -19,13 +18,7 @@ NAMED_KEYWORD = "f($kw=$v)"
 MAPPING_REST = "match v:\n    case {**$r}:\n        pass"
 
 
-def _find(pattern: str, code: str) -> list[PatternMatch]:
-    """Return the matches of pattern in code, parsed with the RST backend."""
-    factory = PythonFactory(PythonRstNode)
-    root = factory.create_from_text(code, "demo.py")
-    return list(match_pattern([root], PythonPatternFactory(factory).create_statements(pattern)))
-
-
+@on_both_backends
 class TestPatternAbsentParts:
     """See module docstring."""
 
@@ -42,6 +35,8 @@ class TestPatternAbsentParts:
             pytest.param(MAPPING_REST, "match v:\n    case {}:\n        pass\n", 0, id="mapping_without_rest"),
         ],
     )
-    def test_placeholder_matches_only_a_present_part(self, pattern: str, code: str, expected_matches: int) -> None:
+    def test_placeholder_matches_only_a_present_part(
+        self, node_type: PythonNodeType, pattern: str, code: str, expected_matches: int
+    ) -> None:
         """Verify a `$x` placeholder for an optional part matches code with that part and not code without it."""
-        assert_that(_find(pattern, code), has_length(expected_matches))
+        assert_that(find_matches(node_type, pattern, code), has_length(expected_matches))
