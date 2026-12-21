@@ -36,8 +36,8 @@ The system supports sequence-based, kind-based, and structural matching with pla
 - Write the other forms in the pattern: `f(*$a)`, `def f($p=$d): pass` and `def f(*$p): pass`.
 - `f($$a)` matches all arguments; on `PythonCstNode` these include keyword arguments.
 - `create_kwargs` makes patterns for `PythonRstNode` only.
-- On both, `**$$kws` must match every keyword argument, and `$m` in `from $m import $n` a relative module,
-  see [issue 400](https://github.com/TNO/Renaissance.Py/issues/400).
+- `create_decorators` makes a pattern for a list of decorators on `PythonRstNode`, and for one decorator on `PythonCstNode`.
+- `**$$kws` must match every keyword argument, and `$m` in `from $m import $n` a relative module.
 
 ## Scenario: Matches inside a match
 

@@ -123,7 +123,7 @@ The text in an f-string or t-string is not evaluated; the `prefix` of the string
 Layout, such as whitespace and quotes, is not a property, except where the string keeps it:
 the expression in `f"{x = }"` and in any t-string has its source as `text`.
 The `name` of a node is the identifier it consists of or declares.
-The `signature` of an argument, or another item of a list, ends before its comma.
+The `signature` of an argument, or another item of a list, ends before its comma, except in `x[a,]`, where the comma makes a tuple.
 That of a statement is its source text, so it keeps its indentation.
 
 The CST adapter has the statements of a module or body as its children, as `ast` has: libcst's `SimpleStatementLine` is not a node.
@@ -132,6 +132,7 @@ as its last children.
 The first and last statement of a module or body also hold the layout at its start and end.
 The `signature` of a statement ends before its semicolon.
 A body on one line and an indented body both have the parser kind `BaseSuite`, their base class in libcst.
+A concatenated string without expressions, as in `'a' 'b'`, has the parser kind `SimpleString`, so it equals `'ab'`.
 
 An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
 (`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
