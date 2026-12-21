@@ -212,10 +212,10 @@ def _apply_child_match(
     """Apply a successful child match, forking if there are multiple child variants."""
     greedy_open = variant.greedy is not None and variant.expansion_start != -1 and variant.greedy not in variant.exp
     if greedy_open:
-        forked = variant.fork()
-        forked.exp.pop(cmp[variant.index].name, None)
-        new_variants.append(forked)
-        variant.close_greedy(variant.greedy, src, variant.expansion_start, i)
+        new_variants.append(variant.fork())
+        for child_variant in child_variants:
+            child_variant.exp[variant.greedy] = src[variant.expansion_start : i]
+        variant.reset_greedy()
     if len(child_variants) > 1:
         new_variants.extend(Variant(variant.index + 1, v.exp, variant.greedy, variant.expansion_start) for v in child_variants)
         variant.end_index = MIS_MATCH
@@ -274,7 +274,8 @@ def find_variants(src: Sequence[NodeProtocol], cmp: Sequence[NodeProtocol] | Non
                 next_variants.append(variant)
                 continue
             if pattern_kind(cmp[variant.index]) is not PatternKind.MATCH_ALL and (
-                child_variants := variant_in_match_stmt(src[i], cmp[variant.index], variant.exp)
+                # A copy, so that an attempt that is given up leaves none of its captures behind.
+                child_variants := variant_in_match_stmt(src[i], cmp[variant.index], variant.exp.copy())
             ):
                 _apply_child_match(variant, child_variants, cmp, src, i, next_variants)
             elif variant.greedy:
@@ -325,7 +326,10 @@ def is_match(src: NodeProtocol, cmp: NodeProtocol, expansions=None) -> bool:
     """AI: Return True if the single src node matches the single cmp pattern node."""
     if expansions is None:
         expansions = {}
-    return variant_in_match_stmt(src, cmp, expansions) != []
+    variants = variant_in_match_stmt(src, cmp, expansions)
+    if variants:
+        expansions.update(variants[0].exp)
+    return bool(variants)
 
 
 def is_match_dict(src: Mapping[str, Any], cmp: Mapping[str, Any], expansions: dict | None = None) -> bool:
