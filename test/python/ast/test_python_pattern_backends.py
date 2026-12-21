@@ -18,7 +18,7 @@ from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.syntax_tree.match_finder import PatternMatch
 
 STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="On ast, `*a` is an expression like any other, so `$x` matches it, see #400."
+    strict=True, raises=AssertionError, reason="On ast, `*a` is an expression like any other, so `$x` matches it, see #503."
 )
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
