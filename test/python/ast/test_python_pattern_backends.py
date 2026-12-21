@@ -1,0 +1,86 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Tests that a pattern matches the same code, with the same captures, on both Python backends."""
+
+lazy from collections.abc import Sequence
+
+import pytest
+from hamcrest import assert_that, empty, equal_to, has_length
+
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
+from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.syntax_tree.match_finder import match_pattern
+lazy from renaissance.syntax_tree.match_finder import PatternMatch
+
+GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
+
+
+def _find(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> Sequence[PatternMatch]:
+    """Return the matches of pattern in the statements of code, both parsed into nodes of node_type."""
+    factory = PythonFactory(node_type)
+    root = factory.create_from_text(code)
+    return match_pattern(root.children, PythonPatternFactory(factory).create_statements(pattern))
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+class TestPatternOnBothBackends:
+    """Tests that a pattern matches the same code, with the same captures, on both Python backends."""
+
+    @pytest.mark.parametrize(
+        ("pattern", "code", "captures"),
+        [
+            pytest.param("$x", "a = 1\n", {"$x": ["a = 1"]}, id="statement"),
+            pytest.param("return $x", "return a\n", {"$x": ["a"]}, id="expression"),
+            pytest.param("$x = 1", "a = 1  # c\n", {"$x": ["a"]}, id="assignment-target"),
+            pytest.param("f($a)", "f(1)\n", {"$a": ["1"]}, id="argument"),
+            pytest.param("f($a)", "f(*a)\n", {"$a": ["*a"]}, id="unpacked-argument"),
+            pytest.param("f($$a)", "f()\n", {"$$a": []}, id="no-arguments"),
+            pytest.param("f($$a)", "f(1, 2)\n", {"$$a": ["1", "2"]}, id="arguments"),
+            pytest.param("f($a, $$b)", "f(1, 2, 3)\n", {"$a": ["1"], "$$b": ["2", "3"]}, id="first-and-other-arguments"),
+            pytest.param("[$$e]", "[1, 2]\n", {"$$e": ["1", "2"]}, id="list-elements"),
+            pytest.param("x[$i]", "x[1]\n", {"$i": ["1"]}, id="index"),
+            pytest.param("import $$n", "import a, b as c\n", {"$$n": ["a", "b as c"]}, id="imported-names"),
+            pytest.param("if x:\n    $$b", "if x:\n    a\n    b\n", {"$$b": ["a", "b"]}, id="indented-body"),
+            pytest.param("if x:\n    $$b", "if x: a\n", {"$$b": ["a"]}, id="one-line-body"),
+            pytest.param("def f($$p): pass", "def f(a, b): pass\n", {"$$p": ["a", "b"]}, id="parameters"),
+            pytest.param("class A($$b): pass", "class A(B, C): pass\n", {"$$b": ["B", "C"]}, id="base-classes"),
+            pytest.param(
+                GENERIC_FUNCTION_PATTERN,
+                "def f[T](x: T): pass\n",
+                {"$f": ["f"], "$t": ["T"], "$s": ["x"], "$$b": ["pass"]},
+                id="type-parameter-and-its-use",
+            ),
+        ],
+    )
+    def test_placeholder_captures_the_code_it_stands_for(
+        self,
+        node_type: type[PythonRstNode | PythonCstNode],
+        pattern: str,
+        code: str,
+        captures: dict[str, list[str]],
+    ) -> None:
+        """A pattern matches once, and each placeholder captures the code of the whole node or nodes at its place."""
+        matches = _find(node_type, pattern, code)
+        assert_that(matches, has_length(1))
+        captured = {name: [node.signature for node in nodes] for name, nodes in matches[0].expansions.items()}
+        assert_that(captured, equal_to(captures))
+
+    @pytest.mark.parametrize(
+        ("pattern", "code"),
+        [
+            pytest.param("print(1)", "print(2)\n", id="other-value"),
+            pytest.param("f($a)", "f(1, 2)\n", id="too-many-arguments"),
+            pytest.param("f($a)", "f(k=1)\n", id="keyword-argument"),
+            pytest.param("f($a, $a)", "f(1, 2)\n", id="repeated-placeholder"),
+            pytest.param("if x:\n    $$b", "if x:\n    a\nelse:\n    b\n", id="else-block"),
+            pytest.param(GENERIC_FUNCTION_PATTERN, "def f[T](x: int): pass\n", id="annotation-is-another-type"),
+        ],
+    )
+    def test_pattern_does_not_match_other_code(self, node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
+        """A pattern does not match code that differs outside its placeholders, or that fills one placeholder with different code."""
+        assert_that(_find(node_type, pattern, code), empty())
