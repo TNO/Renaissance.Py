@@ -11,7 +11,7 @@ import itertools
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Self
+from typing import Self, TypeGuard
 lazy from collections.abc import Sequence
 
 import libcst
@@ -23,6 +23,7 @@ from libcst import (
     Colon,
     Comma,
     CSTNode,
+    FormattedStringExpression,
     FunctionDef,
     MaybeSentinel,
     MetadataWrapper,
@@ -31,6 +32,7 @@ from libcst import (
     SimpleStatementLine,
     Slice,
     Subscript,
+    TemplatedStringExpression,
 )
 from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
 
@@ -80,6 +82,11 @@ _VALUE_FIELDS = frozendict(
         "TypeParam": "star",
     }
 )
+
+
+def _keeps_its_text(node: CSTNode) -> TypeGuard[FormattedStringExpression | TemplatedStringExpression]:
+    """Return whether node is an expression whose text is in the string: one with `=` in an f-string, or any in a t-string."""
+    return isinstance(node, TemplatedStringExpression) or (isinstance(node, FormattedStringExpression) and node.equal is not None)
 
 
 def _makes_a_tuple(comma: PythonCstNode) -> bool:
@@ -258,6 +265,11 @@ class PythonCstTranslationUnit:
         span = self.spans.get(node)
         return self._byte_offset(span.end) if span else 0
 
+    def text_in_string(self, node: FormattedStringExpression | TemplatedStringExpression) -> str:
+        """Return the code of node from its opening brace to its conversion, format or closing brace, as in ` x = `."""
+        parts = (node.whitespace_before_expression, node.expression, node.equal, node.whitespace_after_expression)
+        return "".join(self.atu.code_for_node(part) for part in parts if part is not None)
+
     def signature_of(self, node: CSTNode) -> str:
         """Return the source code of node, without the semicolon after a statement, or an empty string on failure."""
         if isinstance(node, BaseSmallStatement):
@@ -355,14 +367,18 @@ class PythonCstNode:
         """Return the values this node has itself, without its layout.
 
         A number or string has its evaluated value, so `'a'` and `"a"` have equal properties. The text in an f-string or
-        t-string is not evaluated; the prefix of the string tells whether it is raw.
+        t-string is not evaluated; the prefix of the string tells whether it is raw. An expression has its text, spaces
+        included, where the string keeps it: `f"{x = }"` and `t"{x}"`, but not `f"{x}"`.
         """
         if isinstance(self.node, _LITERALS):
             value = self.node.evaluated_value
             # A concatenation with an f-string has no value of its own.
             return {} if value is None else {"value": value}
         field = _VALUE_FIELDS.get(self.parser_kind)
-        return {field: getattr(self.node, field)} if field else {}
+        values = {field: getattr(self.node, field)} if field else {}
+        if _keeps_its_text(self.node):
+            values["text"] = self.translation_unit.text_in_string(self.node)
+        return values
 
     @property
     def references(self) -> list[ASTReference[PythonCstNode]]:
