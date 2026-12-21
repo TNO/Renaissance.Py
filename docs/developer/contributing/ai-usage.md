@@ -38,7 +38,8 @@ It applies both to contributors who use AI tools and to the project, which uses 
 - Write issues, pull request descriptions and replies to reviewers yourself,
   or adapt AI-generated text until it states your own understanding.
 - Follow the [development conventions](../development-conventions/index.md), and contribute at a pace the maintainers can review.
-- After a review, change only what the review asks for.
+- After a review, change only what the review asks for and what the contribution needs to be correct, such as a fix for a failing check.
+  Mention a change that the review did not ask for in your reply.
   Do not regenerate the contribution, and do not replace code by different code with almost the same behaviour.
 
 ## The project that uses AI
