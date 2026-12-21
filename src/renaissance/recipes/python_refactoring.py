@@ -49,12 +49,7 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         self.outcomes: list[Outcome] = []
 
     def replace_stmt(self, find, repl) -> None:
-        """Replace all statements matching the find pattern with the repl template, expanding captures.
-
-        Raises:
-            NotImplementedError: The recipe parses with PythonCstNode, which does not support patterns.
-
-        """
+        """Replace all statements matching the find pattern with the repl template, expanding captures."""
         pattern = self.pattern_factory.create_statements(find)
         for match in match_pattern(self.root.children, pattern):
             replacement = repl

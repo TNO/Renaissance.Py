@@ -29,6 +29,7 @@ from libcst import (
     MetadataWrapper,
     Module,
     Name,
+    ParamStar,
     SimpleStatementLine,
     Slice,
     Subscript,
@@ -103,13 +104,15 @@ def _ends_a_slice_without_step(colon: PythonCstNode) -> bool:
 
 def _is_layout(node: NodeProtocol) -> bool:
     """Return whether node only lays out the code, such as whitespace, a comment, a comma or a bracket."""
-    if not isinstance(node, PythonCstNode):
+    # A node of a pattern wraps the PythonCstNode.
+    cst_node = node if isinstance(node, PythonCstNode) else getattr(node, "node", None)
+    if not isinstance(cst_node, PythonCstNode):
         return False
-    if isinstance(node.node, Comma):
-        return not _makes_a_tuple(node)
-    if isinstance(node.node, Colon):
-        return _ends_a_slice_without_step(node)
-    return isinstance(node.node, _LAYOUT)
+    if isinstance(cst_node.node, Comma):
+        return not _makes_a_tuple(cst_node)
+    if isinstance(cst_node.node, Colon):
+        return _ends_a_slice_without_step(cst_node)
+    return isinstance(cst_node.node, _LAYOUT)
 
 
 CST_NODE_COMPARER = NodeComparer(
@@ -171,6 +174,7 @@ class PythonCstTranslationUnit:
         #  https://github.com/TNO/Renaissance.Py/issues/188
         self.content = content
         self.encoding = sys.getfilesystemencoding()
+        self._source = content.encode(self.encoding)
         # newline="" splits on \n, \r\n and \r only, like libcst, and keeps each line ending.
         self._lines = io.StringIO(content, newline="").readlines()
         self._line_starts = list(itertools.accumulate((len(line.encode(self.encoding)) for line in self._lines), initial=0))
@@ -271,9 +275,17 @@ class PythonCstTranslationUnit:
         return "".join(self.atu.code_for_node(part) for part in parts if part is not None)
 
     def signature_of(self, node: CSTNode) -> str:
-        """Return the source code of node, without the semicolon after a statement, or an empty string on failure."""
-        if isinstance(node, BaseSmallStatement):
-            node = node.with_changes(semicolon=MaybeSentinel.DEFAULT)
+        """Return the source code of node, without the semicolon or comma after it, or an empty string on failure.
+
+        A statement is its source text, so that it keeps its indentation and has no comment lines above it.
+        """
+        if isinstance(node, _STATEMENTS):
+            return self._source[self.start_of(node) : self.end_of(node)].decode(self.encoding)
+        if isinstance(node, ParamStar):
+            # libcst cannot write this node without its comma.
+            return "*"
+        if isinstance(getattr(node, "comma", None), Comma):
+            node = node.with_changes(comma=MaybeSentinel.DEFAULT)
         try:
             return self.atu.code_for_node(node)
         except Exception:
