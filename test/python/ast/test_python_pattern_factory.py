@@ -258,6 +258,21 @@ class TestPythonFactory:
         assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, equal_to(code))
 
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("f(1, 2) == f(1, # comment\n 2)", True),
+            ("f(1) == f(1, 2)", False),
+            ("f(1, 2) == f(1)", False),
+        ],
+    )
+    def test_call_pattern_requires_equivalent_arguments(self, source: str, *, expected: bool) -> None:
+        """Verify a repeated placeholder matches calls with equivalent arguments, but not calls with a different argument count."""
+        source_node = PythonRstNode.load_from_text(source).children[0]
+        pattern_node = self.pattern_factory.create_statement("$x == $x")
+
+        assert_that(pattern_node == source_node, equal_to(expected))
+
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
     def test_comments(self, code) -> None:
         """Document that a `#` inside a string literal is not mistaken for a comment by the pattern factory."""

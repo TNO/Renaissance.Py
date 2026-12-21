@@ -77,6 +77,30 @@ class TestPythonRstNode:
         it = self.pattern_factory.create_expression("items[1:2:3]")
         assert_that(it.children[1].parser_kind, equal_to("Slice"))
 
+    @pytest.mark.parametrize(
+        ("left", "right", "expected"),
+        [
+            pytest.param("x", "x", True, id="same-variable"),
+            pytest.param("x", "x  # comment", True, id="same-variable-with-trailing-comment"),
+            pytest.param("x", "y", False, id="different-variable"),
+            pytest.param("a + b", "(a + # comment\n b)", True, id="same-sum-with-parentheses-and-comment"),
+            pytest.param("f", "f()", False, id="variable-versus-call"),
+            pytest.param("f()", "f()", True, id="same-call-without-arguments"),
+            pytest.param("f(1)", "f(1)", True, id="same-call-with-one-argument"),
+            pytest.param("f(1, 2)", "f(1, 2)", True, id="same-call-with-two-arguments"),
+            pytest.param("f(1, 2)", "f(1, # comment\n 2)", True, id="same-call-with-comment-between-arguments"),
+            pytest.param("f(1)", "g(1)", False, id="different-callee"),
+            pytest.param("f(1)", "f(1, 2)", False, id="right-has-extra-argument"),
+            pytest.param("f(1, 2)", "f(1)", False, id="left-has-extra-argument"),
+        ],
+    )
+    def test_expression_equality_requires_matching_structure(self, left: str, right: str, *, expected: bool) -> None:
+        """Verify expressions compare their names and complete child lists in either direction, ignoring comments and parentheses."""
+        left_node = PythonRstNode.load_from_text(left).children[0].children[0]
+        right_node = PythonRstNode.load_from_text(right).children[0].children[0]
+
+        assert_that(left_node == right_node, equal_to(expected))
+
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""
         it = self.pattern_factory.create_statement("if n:= len(items): pass")
