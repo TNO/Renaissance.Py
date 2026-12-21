@@ -15,6 +15,7 @@ lazy from pytest_mock import MockerFixture
 
 from c_cpp.factories import Factories
 from renaissance.integrations.clang import ClangASTNode, CPatternFactory
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree import ASTFactory, ASTRewriter, PatternMatch
@@ -1292,6 +1293,47 @@ class TestContainedOperations:
         rewriter.replace("$$body", outer, include_whitespace=False, include_comments=False)
         rewriter.replace("both()", inner, include_whitespace=False, include_comments=False)
         assert_that(rewriter.apply_to_string(), equal_to("first()\nsecond()\n"))
+
+
+class TestCommentBesideAReplacedStatement:
+    """Tests that a comment beside a statement, its child in the CST, can be changed when the statement is replaced."""
+
+    @staticmethod
+    def _first_of_kind(root: PythonCstNode, parser_kind: str) -> PythonCstNode:
+        """Return the first node with parser_kind in the tree of root."""
+        return next(node for node in traverse(root) if node.parser_kind == parser_kind)
+
+    @pytest.mark.parametrize("statement_first", [pytest.param(True, id="statement_first"), pytest.param(False, id="comment_first")])
+    @pytest.mark.parametrize(
+        ("code", "include_comments", "expected"),
+        [
+            pytest.param("# old\nx = 1\n", False, "# new\ny = 2\n", id="above"),
+            pytest.param("x = 1  # old\n", False, "y = 2  # new\n", id="after"),
+            pytest.param("x = 1\n# old\n", False, "y = 2\n# new\n", id="below"),
+            pytest.param("# old\nx = 1\n", True, "y = 2\n", id="above_and_replaced_too"),
+            pytest.param("x = 1  # old\n", True, "y = 2\n", id="after_and_replaced_too"),
+            pytest.param("a\n# old\nx = 1\n", False, "a\n# new\ny = 2\n", id="between_statements"),
+            pytest.param("def f():\n    # old\n    x = 1\n", False, "def f():\n    # new\n    y = 2\n", id="in_a_body"),
+        ],
+    )
+    def test_comment_and_statement_are_replaced(self, code: str, expected: str, *, include_comments: bool, statement_first: bool) -> None:
+        """Verify that the change of the comment is ignored only when the replacement of the statement includes the comment."""
+        root = PythonCstNode.load_from_text(code)
+        rewriter = ASTRewriter(root)
+        replacements = [("y = 2", "Assign", include_comments), ("# new", "Comment", False)]
+        for text, parser_kind, with_comments in replacements if statement_first else reversed(replacements):
+            target = self._first_of_kind(root, parser_kind)
+            rewriter.replace(text, target, include_whitespace=False, include_comments=with_comments)
+        assert_that(rewriter.apply_to_string(), equal_to(expected))
+
+    def test_comment_beside_a_captured_statement_is_not_in_its_text(self) -> None:
+        """Verify that the text of a captured statement does not get the change of the comment above it."""
+        root = PythonCstNode.load_from_text("if a:\n    # old\n    x = 1\n")
+        match = PatternMatch([self._first_of_kind(root, "If")], {"$$body": [self._first_of_kind(root, "Assign")]}, [])
+        rewriter = ASTRewriter(root)
+        rewriter.replace("$$body", match)
+        rewriter.replace("# new", self._first_of_kind(root, "Comment"), include_whitespace=False, include_comments=False)
+        assert_that(rewriter.apply_to_string(), equal_to("x = 1\n"))
 
 
 class TestOverlappingOperations:
