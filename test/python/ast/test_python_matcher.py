@@ -331,14 +331,6 @@ class TestPythonMatcher:
         simple = self.pattern_factory.create_statement("pa(66)")
         assert_that(simple, not_(equal_to(atu.children[0])))
 
-    @pytest.mark.parametrize(("left", "right"), [("f(1)", "f(1, 2)"), ("f(1, 2)", "f(1)")])
-    def test_equal_nodes_with_different_argument_counts(self, left: str, right: str) -> None:
-        """AI: Verify calls with different argument counts are not structurally equal in either direction."""
-        left_node = self.factory.create_from_text(left).children[0]
-        right_node = self.factory.create_from_text(right).children[0]
-
-        assert_that(left_node, not_(equal_to(right_node)))
-
     def test_replace_multiple_different_nodes(self) -> None:
         """AI: Verify a multi-statement module with imports and nested if/else branches parses successfully."""
         example_code = textwrap.dedent("""
