@@ -33,12 +33,8 @@ For licensing inquiries please contact: [Jos Hegge](https://esi.tno.nl/about-us/
 
 ### Contributions
 
-To ensure that the project can continue to be distributed under non-restrictive OS licenses and
-for certain applications closed source licenses,
-all contributions must be submitted under the MIT License or BSD 3-Clause License
-and must comply with the contribution policy described in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Contributions that are subject to additional restrictions or incompatible license terms will not be accepted.
+Only contributions that comply with the contribution policy in [CONTRIBUTING.md](CONTRIBUTING.md)
+and whose license agrees with the Contributor License Agreement in [CLA.md](CLA.md) may be accepted.
 
 ## Old / Misc
 
