@@ -24,16 +24,18 @@ from renaissance.utils.ast_utils import next_sibling, preceding_sibling
 
 type _Link = tuple[CSTNode, str, Access]
 
-_LITERALS = (libcst.Float, libcst.Imaginary, libcst.Integer, libcst.SimpleString)
+_LITERALS = (libcst.ConcatenatedString, libcst.Float, libcst.Imaginary, libcst.Integer, libcst.SimpleString)
 # The fields with a value in the code; the other plain fields of LibCST describe layout.
 _VALUE_FIELDS = frozendict(
     {  # pyright: ignore[reportCallIssue] (pyright bug with frozendict arguments: https://github.com/microsoft/pyright/issues/11742)
         "Arg": "star",
+        "FormattedString": "prefix",
         "FormattedStringExpression": "conversion",
         "FormattedStringText": "value",
         "Index": "star",
         "Name": "value",
         "Param": "star",
+        "TemplatedString": "prefix",
         "TemplatedStringExpression": "conversion",
         "TemplatedStringText": "value",
         "TypeParam": "star",
@@ -229,10 +231,13 @@ class PythonCstNode:
     def properties(self) -> dict[str, object]:
         """Return the values this node has itself, without its layout.
 
-        A number or string has its evaluated value, so `'a'` and `"a"` have equal properties.
+        A number or string has its evaluated value, so `'a'` and `"a"` have equal properties. The text in an f-string or
+        t-string is not evaluated; the prefix of the string tells whether it is raw.
         """
         if isinstance(self.node, _LITERALS):
-            return {"value": self.node.evaluated_value}
+            value = self.node.evaluated_value
+            # A concatenation with an f-string has no value of its own.
+            return {} if value is None else {"value": value}
         field = _VALUE_FIELDS.get(self.parser_kind)
         return {field: getattr(self.node, field)} if field else {}
 
