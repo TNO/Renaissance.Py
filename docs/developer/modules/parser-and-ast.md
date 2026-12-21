@@ -124,6 +124,13 @@ The text in an f-string or t-string is not evaluated; the `prefix` of the string
 Layout, such as whitespace and quotes, is not a property.
 The `name` of a node is the identifier it consists of or declares.
 
+The CST adapter has the statements of a module or body as its children, as `ast` has: libcst's `SimpleStatementLine` is not a node.
+A statement holds the comment lines and blank lines above it as its first children, and the end of its line, its comment included,
+as its last children.
+The first and last statement of a module or body also hold the layout at its start and end.
+The `signature` of a statement ends before its semicolon.
+A body on one line and an indented body both have the parser kind `BaseSuite`, their base class in libcst.
+
 An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
 (`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
 
@@ -181,6 +188,11 @@ RST_NODE_COMPARER = NodeComparer(
 The comparer uses the exact parser kind, because different constructs can share a semantic kind:
 `yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
 The names of a `global` or `nonlocal` statement must be compared too ([issue 326](https://github.com/TNO/Renaissance.Py/issues/326)).
+
+`CST_NODE_COMPARER` skips the children that only lay out the code: whitespace, comments, line ends, commas, semicolons and brackets.
+Code that differs only in layout is then equal, as on `ast`.
+A comma or colon that changes the meaning stays relevant: `x[a,]` indexes with a tuple,
+and the place of the colon tells `x[1:]` from `x[:1]`.
 
 The matcher reads the comparer from the `comparer` attribute of a pattern node.
 It skips the irrelevant properties and children of both the pattern and the code, and checks a repeated placeholder with the comparer.
