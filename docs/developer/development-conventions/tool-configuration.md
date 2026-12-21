@@ -16,4 +16,4 @@ To keep the repository free of files for each tool, such as linters, type checke
    `.gitattributes` or `.coderabbit.yml`.
 
 A configuration file holds only the tool's settings. Rules and guidance belong in the documentation, and for AI agents
-in [`AGENTS.md`](agents.md).
+in [`AGENTS.md`](../agents.md).

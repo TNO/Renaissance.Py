@@ -38,9 +38,11 @@ knowledge_base:
   code_guidelines:
     # The project documentation that CodeRabbit reviews against, and the files each part applies to.
     filePatterns:
-      - files: "docs/glossary.md,docs/documentation-system/policies/**/*.md,docs/documentation-system/templates/*.md"
-        applyTo: "docs/**/*.md"
-      - files: "docs/glossary.md,docs/developer/coding-conventions.md,docs/developer/architecture/code-architecture.md"
+      - files: "docs/developer/development-conventions/index.md"
+        applyTo: "**"
+      - files: "docs/glossary.md,docs/documentation-system/policies/**/*.md,docs/documentation-system/templates/*.md,docs/developer/development-conventions/documentation-conventions.md"
+        applyTo: "**/*.md"
+      - files: "docs/glossary.md,docs/developer/development-conventions/coding-conventions.md,docs/developer/architecture/code-architecture.md"
         applyTo: "**/*.py"
-      - files: "docs/developer/architecture/adr/08_pytest_suite.md"
+      - files: "docs/developer/development-conventions/test-conventions.md"
         applyTo: "{test,features}/**/*.py"
