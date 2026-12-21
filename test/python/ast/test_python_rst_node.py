@@ -107,7 +107,7 @@ class TestPythonRstNode:
         left_node = PythonRstNode.load_from_text(left).children[0].children[0]
         right_node = PythonRstNode.load_from_text(right).children[0].children[0]
 
-        assert left_node == right_node is expected
+        assert (left_node == right_node) is expected
 
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""
