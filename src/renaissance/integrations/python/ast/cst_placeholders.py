@@ -30,6 +30,12 @@ def _outermost(name: PythonCstNode, root: PythonCstNode, types: tuple[type[CSTNo
     return outermost
 
 
+def is_plain(node: PythonCstNode) -> bool:
+    """Return whether node has no `*` or `**` before it and, if it is a parameter, no default."""
+    has_default = isinstance(node.node, Param) and node.node.default is not None
+    return not node.properties.get("star") and not has_default
+
+
 def placeholders_in(root: PythonCstNode) -> dict[PythonCstNode, str]:
     """Return the nodes in the tree of root that are a placeholder, with the name of that placeholder.
 
