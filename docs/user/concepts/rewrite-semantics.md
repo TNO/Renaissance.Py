@@ -76,6 +76,8 @@ Each rule compares the consecutive units that the changes act on, using the foll
   so the containing characters are always longer than the contained characters.
   In the AST-based view a unit lies within another unit when it is a descendant of that unit,
   so the containing nodes are not always longer than the contained nodes.
+  A descendant beside the text of a node, such as a comment above a statement in LibCST, does not lie within that node,
+  unless the change of the node includes its comments.
 
 Each relation implies a relation between the corresponding text ranges, but the units are decisive: the same units have equal text ranges,
 partly overlapping units have partly overlapping text ranges, and containing units have a text range that includes the contained text range.
