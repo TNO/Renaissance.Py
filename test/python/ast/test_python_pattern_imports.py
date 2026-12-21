@@ -91,6 +91,7 @@ class TestPatternImports:
             pytest.param(ONE_DOT_PATTERN, "from m import y\n", 0, id="absolute_is_not_one_dot"),
             pytest.param(ONE_DOT_PATTERN, "from ..m import y\n", 0, id="two_dots_are_not_one"),
             pytest.param(ONE_DOT_PATTERN, "from . import x\n", 0, id="dot_without_name"),
+            pytest.param(ONE_DOT_PATTERN, "from .. import x\n", 0, id="two_dots_without_name"),
             pytest.param(DOT_ONLY_PATTERN, "from . import x\n", 1, id="only_dot"),
             pytest.param(DOT_ONLY_PATTERN, "from .m import y\n", 0, id="only_dot_not_dot_and_name"),
         ],

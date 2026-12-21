@@ -43,7 +43,7 @@ class TestPythonCstNode:
 
     def test_slice(self) -> None:
         """AI: Verify a subscript slice expression's children expose the expected CST parser kinds in order."""
-        it = self.pattern_factory.create_expression("items[1:2:3]")
+        it = self.pattern_factory.create_expression("items[1:2:3]").node
 
         assert_that(it.children[0].parser_kind, equal_to("Name"))
         assert_that(it.children[1].parser_kind, equal_to("SimpleWhitespace"))
@@ -55,7 +55,7 @@ class TestPythonCstNode:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
         ASTShower.show_node(src)
-        attr = src.children[0]
+        attr = src.node.children[0]
         assert_that(attr.signature, equal_to("@TUAT\n"))
 
     def test_node_family(self) -> None:

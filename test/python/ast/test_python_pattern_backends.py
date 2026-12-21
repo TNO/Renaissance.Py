@@ -13,6 +13,7 @@ from python.ast.backends import captured_code, find_matches, on_both_backends
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.syntax_tree.ast_rewriter import ASTRewriter
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from python.ast.backends import PythonNodeType
 
@@ -21,9 +22,6 @@ STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
 )
 DECORATORS_ARE_ONE_NODE = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, a decorator pattern stands for the whole list of decorators, see #506."
-)
-KEYWORDS_AND_DOTS_NOT_CAPTURED = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="On libcst, `**$$kws` matches only `**` arguments, and `$m` no dots before a module name."
 )
 PLACEHOLDER_OF_TWO_KINDS = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, `$f` is a statement in one place and an expression in the other, see #400."
@@ -59,13 +57,19 @@ class TestPatternOnBothBackends:
             pytest.param("f('a' 'bc')", "f('ab' 'c')\n", {}, id="string-concatenated-elsewhere"),
             pytest.param("f($x, $x)", "f('ab', 'a' 'b')\n", {"$x": ["'ab'"]}, id="repeated-concatenated-string"),
             pytest.param("b[$$i]", "b[a,]\n", {"$$i": ["a,"]}, id="tuple-index"),
+            pytest.param("f(**$$kws)", "f(k=1)\n", {"$$kws": ["k=1"]}, id="named-argument"),
+            pytest.param("f(**$$kws)", "f(k=1, **d)\n", {"$$kws": ["k=1", "**d"]}, id="named-and-unpacked-argument"),
             pytest.param("[$$e]", "[1, 2]\n", {"$$e": ["1", "2"]}, id="list-elements"),
             pytest.param("x[$i]", "x[1]\n", {"$i": ["1"]}, id="index"),
             pytest.param("import $$n", "import a, b as c\n", {"$$n": ["a", "b as c"]}, id="imported-names"),
             pytest.param("if x:\n    $$b", "if x:\n    a\n    b\n", {"$$b": ["a", "b"]}, id="indented-body"),
             pytest.param("if x:\n    $$b", "if x: a\n", {"$$b": ["a"]}, id="one-line-body"),
+            pytest.param("if x: a\nelse:\n    $$b", "if x: a\n", {"$$b": []}, id="absent-else"),
+            pytest.param("if x: a\nelse:\n    $$b", "if x: a\nelse:\n    b\n    c\n", {"$$b": ["b", "c"]}, id="else"),
+            pytest.param("if x: a\nelse:\n    $$b", "if x: a\nelif y: b\n", {"$$b": ["elif y: b"]}, id="elif"),
             pytest.param("def f($p): pass", "def f(a: int): pass\n", {"$p": ["a: int"]}, id="annotated-parameter"),
             pytest.param("def f($p=$d): pass", "def f(a=1): pass\n", {"$p": ["a"], "$d": ["1"]}, id="written-default"),
+            pytest.param("def f($p=$d): pass", "def f(a: int = 1): pass\n", {"$p": ["a: int"], "$d": ["1"]}, id="annotation-and-default"),
             pytest.param("def f(*$p): pass", "def f(*a): pass\n", {"$p": ["a"]}, id="written-star-of-a-parameter"),
             pytest.param("f(*$a)", "f(*a)\n", {"$a": ["a"]}, id="written-star-of-an-argument"),
             pytest.param("def f($$p): pass", "def f(a, b): pass\n", {"$$p": ["a", "b"]}, id="parameters"),
@@ -146,21 +150,24 @@ def test_single_placeholder_does_not_match_a_starred_item(node_type: PythonNodeT
     assert_that(find_matches(node_type, pattern, code), empty())
 
 
-@pytest.mark.parametrize("node_type", [PythonRstNode, pytest.param(PythonCstNode, marks=KEYWORDS_AND_DOTS_NOT_CAPTURED)])
+@on_both_backends
 @pytest.mark.parametrize(
-    ("pattern", "code", "captures"),
+    ("pattern", "placeholder", "code", "expected_code"),
     [
-        pytest.param("f(**$$kws)", "f(k=1)\n", {"$$kws": ["k=1"]}, id="named-argument"),
-        pytest.param("f(**$$kws)", "f(k=1, **d)\n", {"$$kws": ["k=1", "**d"]}, id="named-and-unpacked-argument"),
-        pytest.param("f($$args, **$$kws)", "f(1, k=1)\n", {"$$args": ["1"], "$$kws": ["k=1"]}, id="positional-and-named-argument"),
-        pytest.param("from $m import $n", "from ..a import b\n", {"$m": ["..a"], "$n": ["b"]}, id="relative-import"),
+        pytest.param("from $m import $n", "$m", "from ..a import b\n", "from new import b\n", id="relative-module"),
+        pytest.param("def f($p=$d): pass", "$p", "def f(a: int = 1): pass\n", "def f(new = 1): pass\n", id="parameter-with-a-default"),
+        pytest.param("def f(*$$v): pass", "$$v", "def f(*a: int): pass\n", "def f(*new): pass\n", id="starred-parameter"),
     ],
 )
-def test_placeholder_captures_keyword_arguments_and_relative_modules(
-    node_type: PythonNodeType, pattern: str, code: str, captures: dict[str, list[str]]
+def test_captured_part_of_a_node_can_be_replaced(
+    node_type: PythonNodeType, pattern: str, placeholder: str, code: str, expected_code: str
 ) -> None:
-    """`**$$kws` captures named and unpacked keyword arguments, and `$m` a module with the dots before it."""
-    assert_that(_captures(node_type, pattern, code), equal_to([captures]))
+    """A capture that is a part of a node, such as a parameter without its default, has the position of that part."""
+    root = node_type.load_from_text(code)
+    patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
+    rewriter = ASTRewriter(root)
+    rewriter.replace("new", match_pattern(root.children, patterns)[0].expansions[placeholder], include_whitespace=False)
+    assert_that(rewriter.apply_to_string(), equal_to(expected_code))
 
 
 @pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=PLACEHOLDER_OF_TWO_KINDS), PythonCstNode])
