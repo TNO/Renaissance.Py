@@ -33,28 +33,28 @@ Authors:
 
 ## Context
 
-The goal of this ADR is to define a design that minimize the implementation time of the matching
-algorithm when creating renaissance for a new language
+The goal of this ADR is to define a design that minimize the implementation time of the matching algorithm when creating renaissance
+for a new language
 
 This document explains the design decision to have all AST nodes contain both children and properties.
-Children represent nodes directly connected to a parent node; properties are attributes that describe the
-node itself. Having both allows consistent representation of complex structures, simplifies traversal, and
-separates structure (children) from node metadata (properties).
+Children represent nodes directly connected to a parent node; properties are attributes that describe the node itself.
+Having both allows consistent representation of complex structures, simplifies traversal,
+and separates structure (children) from node metadata (properties).
 
 ## Decision
 
-All AST nodes will expose both children and properties. Children will be represented as a sequence
-of child nodes. Properties will be stored in a map. Implementations should provide clear accessors
-for both concepts.
+All AST nodes will expose both children and properties.
+Children will be represented as a sequence of child nodes.
+Properties will be stored in a map.
+Implementations should provide clear accessors for both concepts.
 
 ## Implementation notes
 
 - Expose properties through map(dict in Python).
 - Provide helper methods for navigating and match.
-- Keep the distinction between structural relationships (children) and descriptive data (properties)
-  explicit in APIs and documentation.
-- The order of the children list matters and should, where possible, follow the order of parameters in the
-  node's constructor or grammar production rule.
+- Keep the distinction between structural relationships (children) and descriptive data (properties) explicit in APIs and documentation.
+- The order of the children list matters and should, where possible,
+  follow the order of parameters in the node's constructor or grammar production rule.
 
 ## Example
 
@@ -72,8 +72,8 @@ class NodeProtocol(Protocol):
 
 ## Rationale
 
-This separation makes the AST easier to reason about, enables targeted transformations (structure vs.
-metadata), and supports sharing strategies.
+This separation makes the AST easier to reason about, enables targeted transformations
+(structure vs. metadata), and supports sharing strategies.
 
 ## Consequences
 
@@ -88,8 +88,7 @@ Negative:
 
 ## Alternatives considered
 
-- Merge children and properties into a single list of mixed entries — rejected because it complicates
-  traversal and semantic clarity.
+- Merge children and properties into a single list of mixed entries — rejected because it complicates traversal and semantic clarity.
 
 ## Related decisions
 
@@ -100,6 +99,5 @@ Negative:
 Revision history:
 
 - 2026-02-25: Converted to ADR template and clarified decision.
-- 2026-03-27: Added table of contents; moved ordering note into Implementation notes;
-  renamed Example section to match template.
+- 2026-03-27: Added table of contents; moved ordering note into Implementation notes; renamed Example section to match template.
 - 2026-11-02: Replaced the example with `NodeProtocol`.

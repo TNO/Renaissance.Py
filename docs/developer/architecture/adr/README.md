@@ -13,11 +13,9 @@ Each ADR documents a significant design or technology choice, its context, ratio
 
 The goal of ADR is to give the developer of new language AST for Renaissance a guideline on:
 
-* how to make correct design choice coherent to the ADR during the implementation and gives
-  rationale on why each decision are made.
+* how to make correct design choice coherent to the ADR during the implementation and gives rationale on why each decision are made.
 * minimize the effort for the developer of the new language for renaissance.
-* provide insight to the design and evolution of the project for developer of new language and
-  future maintainers and contributors.
+* provide insight to the design and evolution of the project for developer of new language and future maintainers and contributors.
 
 ## Index
 
@@ -69,6 +67,6 @@ Revision history:
 * 2026-03-27: Added ADR 12 (Patterns Are Not Nodes).
 * 2026-03-27: Added ADR 13 (Match Pattern) and ADR 14 (Code Repositories).
 * 2026-09-02: Updated ADR 14 title to reflect the rules and refactoring-examples layers.
-* 2026-09-03: Updated ADR 14 title to reflect the single-repository, extendable directory structure
-  decision (renamed "rules" to "recipes" and "refactoring examples" to "rejuvenations").
+* 2026-09-03: Updated ADR 14 title to reflect the single-repository, extendable directory structure decision
+  (renamed "rules" to "recipes" and "refactoring examples" to "rejuvenations").
 * 2026-09-09: Added ADR 15 (camelCase/snake_case Conversion and Digit-as-Word Naming).

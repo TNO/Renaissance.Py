@@ -41,7 +41,8 @@ This policy governs where images are stored, how they are named, and which forma
 
 Page-owned directories **must not** share their name with the sibling page file
 (e.g. avoid pairing `matching.md` with a `matching/` directory).
-MkDocs builds `<page>.md` and `<page>/README.md` (or `<page>/index.md`)
+MkDocs builds `<page>.md` and `<page>/README.md`
+(or `<page>/index.md`)
 to the same output path (`<page>/index.html`) when directory URLs are enabled,
 so identically named siblings silently overwrite one another in the built site.
 Use a distinct suffix such as `-images` instead.

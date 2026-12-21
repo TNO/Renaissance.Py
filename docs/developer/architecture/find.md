@@ -24,7 +24,8 @@ It does not modify code — that is the responsibility of the [modify](modify.md
 
 ## Definition
 
-Given a find pattern expressed in concrete syntax, the find step traverses the AST and returns all locations where the pattern matches syntactically.
+Given a find pattern expressed in concrete syntax,
+the find step traverses the AST and returns all locations where the pattern matches syntactically.
 
 ### Pattern specification
 
@@ -46,9 +47,8 @@ We only support a limited set of language- and parser-agnostic kinds, such as `e
 ### Find-next behaviour
 
 The search for a next match can start after the first or last character of the current match.
-For example, searching for `"aa"` within `"aaaa"` can yield either
-two non-overlapping matches: `(0–1)` and `(2–3)`, or
-three overlapping matches: `(0–1)`, `(1–2)`, and `(2–3)`.
+For example, searching for `"aa"` within `"aaaa"` can yield either two non-overlapping matches: `(0–1)` and `(2–3)`,
+or three overlapping matches: `(0–1)`, `(1–2)`, and `(2–3)`.
 
 For transformation, overlapping matches are problematic.
 For example, it is ambiguous what the result of replacing `"aa"` with `"b"` within `"aaaa"` should be when the matches overlap.

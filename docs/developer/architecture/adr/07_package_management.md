@@ -26,17 +26,16 @@ Authors: Project contributors
 
 ## Context
 
-The go of this ADR is to define a modern way to identify and manage dependencies, so that we can
-recreate the artifact at any time.
+The go of this ADR is to define a modern way to identify and manage dependencies, so that we can recreate the artifact at any time.
 
-The project uses Python and benefits from reproducible dependency management and straightforward virtual
-environment handling. UV provides a single-file project manifest (`pyproject.toml`) and an integrated
-workflow for dependency resolution, packaging, and environment management.
+The project uses Python and benefits from reproducible dependency management and straightforward virtual environment handling.
+UV provides a single-file project manifest (`pyproject.toml`) and an integrated workflow for dependency resolution, packaging,
+and environment management.
 
 ## Decision
 
-Adopt UV as the recommended tool for dependency management and packaging. Encourage contributors to use
-Poetry for creating virtual environments, adding/removing dependencies, and building distributions.
+Adopt UV as the recommended tool for dependency management and packaging.
+Encourage contributors to use Poetry for creating virtual environments, adding/removing dependencies, and building distributions.
 
 ## Implementation notes
 
@@ -61,8 +60,7 @@ Negative:
 
 ## Alternatives considered
 
-- Use pip + virtualenv and `requirements.txt` — rejected for weaker dependency resolution and no standardized
-  project manifest.
+- Use pip + virtualenv and `requirements.txt` — rejected for weaker dependency resolution and no standardized project manifest.
 
 ## Related decisions
 

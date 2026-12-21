@@ -12,11 +12,11 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## User-facing summary
 
-Drops the leading underscore from a [PEP 695](https://peps.python.org/pep-0695/) type parameter, such as `_T`, and from
-every use it binds. A type parameter is local to its function or class, so it needs no underscore to be private.
-`ruff` rule UP049 does this too, but together with UP047 it can leave the uses as `_T`
-([astral-sh/ruff#21004](https://github.com/astral-sh/ruff/issues/21004)). The recipe finds the type parameters with
-[pattern matching](pattern-matching.md).
+Drops the leading underscore from a [PEP 695](https://peps.python.org/pep-0695/) type parameter, such as `_T`, and from every use it binds.
+A type parameter is local to its function or class, so it needs no underscore to be private.
+`ruff` rule UP049 does this too, but together with UP047 it can leave the uses
+as `_T` ([astral-sh/ruff#21004](https://github.com/astral-sh/ruff/issues/21004)).
+The recipe finds the type parameters with [pattern matching](pattern-matching.md).
 
 **Before:**
 
@@ -54,10 +54,10 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 
 ## Outputs / effects
 
-- A type parameter of a `def`, `async def` or `class` whose name starts with `_` loses its leading underscores, nested
-  definitions included. `TypeVar`, `ParamSpec` (`**_P`) and `TypeVarTuple` (`*_Ts`) are renamed alike.
-- Every use the type parameter binds is renamed: in the signature, the body, the bound or default of a type parameter,
-  and nested functions. A module-level name with the same name, such as `_T = TypeVar("_T")`, and its uses stay.
+- A type parameter of a `def`, `async def` or `class` whose name starts with `_` loses its leading underscores, nested definitions included.
+  `TypeVar`, `ParamSpec` (`**_P`) and `TypeVarTuple` (`*_Ts`) are renamed alike.
+- Every use the type parameter binds is renamed: in the signature, the body, the bound or default of a type parameter, and nested functions.
+  A module-level name with the same name, such as `_T = TypeVar("_T")`, and its uses stay.
 - Inside a string annotation only the name is renamed: `"mod._T | _T"` becomes `"mod._T | T"`.
 - The file is changed in place.
 
@@ -67,8 +67,8 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 
 ## Constraints
 
-The private type parameters of a definition all keep their underscore when one of them cannot be renamed. The recipe
-records the reason for each of them.
+The private type parameters of a definition all keep their underscore when one of them cannot be renamed.
+The recipe records the reason for each of them.
 
 ### New name not free { #feature-private-type-parameters-new-name-not-free }
 
@@ -76,8 +76,8 @@ Dropping the underscore would clash:
 
 - the new name is not a valid name: `_` would become empty, `_class` would become `class`;
 - the new name would appear twice in the brackets, as in `def f[_T, T]`;
-- the new name is already used in the definition: it is read there, declared `global` or `nonlocal`, or it names a
-  parameter, import or nested definition, for example;
+- the new name is already used in the definition: it is read there, declared `global` or `nonlocal`, or it names a parameter,
+  import or nested definition, for example;
 - another name in the definition differs only in its leading underscores, such as `__T` next to `_T`.
 
 Renaming `_T` here would make `return T` return the type parameter instead of the module-level `T`:
@@ -111,16 +111,16 @@ def f[_T](x: "list[" "_T]") -> _T: ...
 
 **What to do:** write the annotation as one string, or without quotes, and run the recipe again.
 
-A string that holds an expression counts as a use of the names in it, because the recipe cannot tell an ordinary string
-from a type. `print("T")` in the body of `def f[_T]` therefore keeps the underscore too, as a new name that is not free.
+A string that holds an expression counts as a use of the names in it, because the recipe cannot tell an ordinary string from a type.
+`print("T")` in the body of `def f[_T]` therefore keeps the underscore too, as a new name that is not free.
 
 ### Read by a decorator or default { #feature-private-type-parameters-read-by-decorator-or-default }
 
-A decorator or parameter default reads the old name, as in `@register(_T)` or `y=_T`. Python evaluates decorators and
-defaults outside the scope of the type parameters
-([Generic functions](https://docs.python.org/3/reference/compound_stmts.html#generic-functions)), so that `_T` is
-another name, but libcst's scope analysis places them inside and reports them as uses of the type parameter
-([Instagram/LibCST#1505](https://github.com/Instagram/LibCST/issues/1505)).
+A decorator or parameter default reads the old name, as in `@register(_T)` or `y=_T`.
+Python evaluates decorators and defaults outside the scope of the type parameters
+([Generic functions](https://docs.python.org/3/reference/compound_stmts.html#generic-functions)),
+so that `_T` is another name, but libcst's scope analysis places them inside and reports them
+as uses of the type parameter ([Instagram/LibCST#1505](https://github.com/Instagram/LibCST/issues/1505)).
 
 ```python
 _T = 1
@@ -155,8 +155,7 @@ def f[_T](x: _T) -> _T: ...
 python src/rejuvenation/cli.py refactor PrivateTypeParameterCheck [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
-`__pycache__`.
+Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
 
 ## Change considerations
 

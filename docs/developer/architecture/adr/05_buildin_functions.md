@@ -32,12 +32,12 @@ Authors:
 
 ## Context
 
-The goal of this ADR is to create an implementation of renaissance that feels native to the python world and reduce
-the verbosity without misusing the original meanings.
+The goal of this ADR is to create an implementation of renaissance that feels native to the python world
+and reduce the verbosity without misusing the original meanings.
 
-Nodes should integrate naturally with Python idioms and be easy to inspect, compare, iterate, and hash when
-appropriate. Using Python's special methods (``__repr__``, ``__eq__``, ``__hash__``, ``__str__``, ``__len__``,
-``__iter__``, ``__getitem__``, ``__contains__``, etc.) gives predictable, idiomatic behavior.
+Nodes should integrate naturally with Python idioms and be easy to inspect, compare, iterate, and hash when appropriate.
+Using Python's special methods (``__repr__``, ``__eq__``, ``__hash__``, ``__str__``, ``__len__``, ``__iter__``, ``__getitem__``,
+``__contains__``, etc.) gives predictable, idiomatic behavior.
 
 ## Decision
 
@@ -49,13 +49,13 @@ Not every node must implement every method — choose the methods that make sens
 
 - ``__repr__``: Provide an unambiguous, developer-oriented representation useful for debugging and display (ASTShower).
 - ``__str__``: Provide a readable representation intended for users or logs.
-- ``__eq__`` and ``__hash__``: Implement equality of ASTNodes are logically value-like
-  and immutable (see ADR 04). If nodes are mutable or identity matters, prefer identity-based equality and
-  avoid making them hashable.
-- ``__len__`` / ``__iter__`` / ``__getitem__``: Implement for sequence-like node types to allow Pythonic
-  iteration and indexing. witch maps to children in our case.
+- ``__eq__`` and ``__hash__``: Implement equality of ASTNodes are logically value-like and immutable (see ADR 04).
+  If nodes are mutable or identity matters, prefer identity-based equality and avoid making them hashable.
+- ``__len__`` / ``__iter__`` / ``__getitem__``:
+  Implement for sequence-like node types to allow Pythonic iteration and indexing. witch maps to children in our case.
 - ``__contains__``: Implement if membership semantics are meaningful.
-- Avoid surprising side effects in any dunder method. Keep them simple and consistent.
+- Avoid surprising side effects in any dunder method.
+    Keep them simple and consistent.
     `AST Node != AST Pattern`
 
 `PythonRstNode` in `src/renaissance/integrations/python/ast/rst_node.py` implements both:
@@ -84,8 +84,7 @@ Positive:
 
 Negative:
 
-- Risk of over-implementing dunder methods and creating surprising behavior;
-  prefer conservative, well-documented choices.
+- Risk of over-implementing dunder methods and creating surprising behavior; prefer conservative, well-documented choices.
 
 ## Alternatives considered
 
@@ -97,8 +96,7 @@ Negative:
 
 ## note
 
-is_match is __not the same as __eq__
-also it avoids extra implementation
+is_match is __not the same as __eq__ also it avoids extra implementation
 
 ---
 
