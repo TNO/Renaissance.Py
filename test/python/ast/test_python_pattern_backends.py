@@ -17,8 +17,8 @@ from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.syntax_tree.match_finder import PatternMatch
 
-UNPACKED_ARGUMENT_NOT_MATCHED = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="On libcst, `$a` in `f($a)` is the value of an argument without a `*`, see #400."
+STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="On ast, `*a` is an expression like any other, so `$x` matches it, see #400."
 )
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
@@ -53,6 +53,9 @@ class TestPatternOnBothBackends:
             pytest.param("if x:\n    $$b", "if x:\n    a\n    b\n", {"$$b": ["a", "b"]}, id="indented-body"),
             pytest.param("if x:\n    $$b", "if x: a\n", {"$$b": ["a"]}, id="one-line-body"),
             pytest.param("def f($p): pass", "def f(a: int): pass\n", {"$p": ["a: int"]}, id="annotated-parameter"),
+            pytest.param("def f($p=$d): pass", "def f(a=1): pass\n", {"$p": ["a"], "$d": ["1"]}, id="written-default"),
+            pytest.param("def f(*$p): pass", "def f(*a): pass\n", {"$p": ["a"]}, id="written-star-of-a-parameter"),
+            pytest.param("f(*$a)", "f(*a)\n", {"$a": ["a"]}, id="written-star-of-an-argument"),
             pytest.param("def f($$p): pass", "def f(a, b): pass\n", {"$$p": ["a", "b"]}, id="parameters"),
             pytest.param("class A($$b): pass", "class A(B, C): pass\n", {"$$b": ["B", "C"]}, id="base-classes"),
             pytest.param(
@@ -83,6 +86,9 @@ class TestPatternOnBothBackends:
             pytest.param("f($a)", "f(1, 2)\n", id="too-many-arguments"),
             pytest.param("f($a)", "f(k=1)\n", id="keyword-argument"),
             pytest.param("def f($p): pass", "def f(a, b): pass\n", id="too-many-parameters"),
+            pytest.param("def f($p): pass", "def f(a=1): pass\n", id="parameter-with-a-default"),
+            pytest.param("def f($p): pass", "def f(*a): pass\n", id="starred-parameter"),
+            pytest.param("def f($p): pass", "def f(**a): pass\n", id="double-starred-parameter"),
             pytest.param("f($a, $a)", "f(1, 2)\n", id="repeated-placeholder"),
             pytest.param("if x:\n    $$b", "if x:\n    a\nelse:\n    b\n", id="else-block"),
             pytest.param(GENERIC_FUNCTION_PATTERN, "def f[T](x: int): pass\n", id="annotation-is-another-type"),
@@ -100,7 +106,15 @@ class TestPatternOnBothBackends:
         assert_that([node.signature for node in matches[0].expansions["$x"]], equal_to(["1"]))
 
 
-@pytest.mark.parametrize("node_type", [PythonRstNode, pytest.param(PythonCstNode, marks=UNPACKED_ARGUMENT_NOT_MATCHED)])
-def test_placeholder_matches_an_unpacked_argument(node_type: type[PythonRstNode | PythonCstNode]) -> None:
-    """The placeholder for one argument matches an unpacked argument."""
-    assert_that(_find(node_type, "f($a)", "f(*a)\n"), has_length(1))
+@pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=STARRED_IS_AN_EXPRESSION), PythonCstNode])
+@pytest.mark.parametrize(
+    ("pattern", "code"),
+    [
+        pytest.param("f($x)", "f(*a)\n", id="argument"),
+        pytest.param("[$x]", "[*a]\n", id="list-element"),
+        pytest.param("b[$x]", "b[*a]\n", id="index"),
+    ],
+)
+def test_single_placeholder_does_not_match_a_starred_item(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
+    """A `$` placeholder does not match an item with a `*`, which is valid in fewer places than the item itself."""
+    assert_that(_find(node_type, pattern, code), empty())
