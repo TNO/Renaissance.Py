@@ -241,6 +241,20 @@ class TestPythonCstNodeDescription:
         assert_that(_first_of_kind(code, parser_kind).name, equal_to(name))
 
 
+@pytest.mark.parametrize(
+    ("code", "parser_kind", "signature"),
+    [
+        pytest.param("f(a, b)", "Arg", "a", id="argument"),
+        pytest.param("def f(a, b): pass", "Param", "a", id="parameter"),
+        pytest.param("def f(*, a): pass", "ParamStar", "*", id="keyword-only-marker"),
+        pytest.param("def f(a, /, b): pass", "ParamSlash", "/", id="positional-only-marker"),
+    ],
+)
+def test_the_code_of_a_list_item_ends_before_its_comma(code: str, parser_kind: str, signature: str) -> None:
+    """The signature of an item in a list is its own code, without the comma after it."""
+    assert_that(_first_of_kind(code, parser_kind).signature, equal_to(signature))
+
+
 def test_comments_around_a_statement_are_in_the_tree() -> None:
     """The comment line above a statement and the comment after it are nodes of the tree, in source order."""
     module = PythonCstNode.load_from_text("# above\nx = 1  # after\n")
