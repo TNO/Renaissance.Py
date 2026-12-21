@@ -12,17 +12,56 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Self
+lazy from collections.abc import Sequence
 
 import libcst
-from libcst import BaseCompoundStatement, BaseSmallStatement, ClassDef, CSTNode, FunctionDef, MetadataWrapper, Name
+from libcst import (
+    BaseCompoundStatement,
+    BaseSmallStatement,
+    BaseSuite,
+    ClassDef,
+    Colon,
+    Comma,
+    CSTNode,
+    FunctionDef,
+    MaybeSentinel,
+    MetadataWrapper,
+    Module,
+    Name,
+    SimpleStatementLine,
+    Slice,
+    Subscript,
+)
 from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
 
 from renaissance.integrations.python.ast.kinds import PYTHON_CST_KIND_MAP
 from renaissance.syntax_tree.ast_node import ASTReference
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import next_sibling, preceding_sibling
+lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 type _Link = tuple[CSTNode, str, Access]
+# A child, with the layout before and after it that it holds as children too.
+type _Child = tuple[CSTNode, Sequence[CSTNode], Sequence[CSTNode]]
+
+_STATEMENTS = (BaseSmallStatement, BaseCompoundStatement)
+
+# The nodes that only lay out the code: two pieces of code that differ only in these are equal.
+_LAYOUT = (
+    libcst.BaseParenthesizableWhitespace,
+    libcst.Comment,
+    libcst.EmptyLine,
+    libcst.LeftCurlyBrace,
+    libcst.LeftParen,
+    libcst.LeftSquareBracket,
+    libcst.Newline,
+    libcst.RightCurlyBrace,
+    libcst.RightParen,
+    libcst.RightSquareBracket,
+    libcst.Semicolon,
+    libcst.TrailingWhitespace,
+)
 
 _LITERALS = (libcst.ConcatenatedString, libcst.Float, libcst.Imaginary, libcst.Integer, libcst.SimpleString)
 # The fields with a value in the code; the other plain fields of LibCST describe layout.
@@ -41,6 +80,74 @@ _VALUE_FIELDS = frozendict(
         "TypeParam": "star",
     }
 )
+
+
+def _makes_a_tuple(comma: PythonCstNode) -> bool:
+    """Return whether comma ends the only index of a subscript, as in `x[a,]`, which makes that index a tuple."""
+    subscript = comma.parent.parent if comma.parent else None
+    return subscript is not None and isinstance(subscript.node, Subscript) and len(subscript.node.slice) == 1
+
+
+def _ends_a_slice_without_step(colon: PythonCstNode) -> bool:
+    """Return whether colon is the second colon of a slice without a step, as in `x[1:2:]`."""
+    slice_ = colon.parent.node if colon.parent else None
+    return isinstance(slice_, Slice) and slice_.step is None and colon.node is slice_.second_colon
+
+
+def _is_layout(node: NodeProtocol) -> bool:
+    """Return whether node only lays out the code, such as whitespace, a comment, a comma or a bracket."""
+    if not isinstance(node, PythonCstNode):
+        return False
+    if isinstance(node.node, Comma):
+        return not _makes_a_tuple(node)
+    if isinstance(node.node, Colon):
+        return _ends_a_slice_without_step(node)
+    return isinstance(node.node, _LAYOUT)
+
+
+CST_NODE_COMPARER = NodeComparer(
+    # The properties of a PythonCstNode hold no layout.
+    is_relevant_property=lambda _name: True,
+    is_relevant_node=lambda node: not _is_layout(node),
+)
+
+
+def _lines_unwrapped(nodes: Sequence[CSTNode]) -> list[_Child]:
+    """Return nodes, each SimpleStatementLine replaced by its statements.
+
+    The first statement of a line gets the comment lines above it, the last gets the end of the line.
+    """
+    children: list[_Child] = []
+    for node in nodes:
+        if not isinstance(node, SimpleStatementLine):
+            children.append((node, (), ()))
+            continue
+        last = len(node.body) - 1
+        for index, statement in enumerate(node.body):
+            lines_before = node.leading_lines if index == 0 else ()
+            line_end = (node.trailing_whitespace,) if index == last else ()
+            children.append((statement, lines_before, line_end))
+    return children
+
+
+def _children_of(node: CSTNode) -> list[_Child]:
+    """Return each child of node, with the layout before and after it that it holds as children too.
+
+    A module or body has only its statements: the first gets the layout before it, the last the layout after it.
+    """
+    children = _lines_unwrapped(node.children)
+    statements = [index for index, (child, _, _) in enumerate(children) if isinstance(child, _STATEMENTS)]
+    if not isinstance(node, (Module, BaseSuite)) or not statements:
+        return children
+    first, last = statements[0], statements[-1]
+    layout_before = [child for child, _, _ in children[:first]]
+    layout_after = [child for child, _, _ in children[last + 1 :]]
+    result = children[first : last + 1]
+    statement, lines_before, line_end = result[0]
+    result[0] = (statement, [*layout_before, *lines_before], line_end)
+    statement, lines_before, line_end = result[-1]
+    result[-1] = (statement, lines_before, [*line_end, *layout_after])
+    return result
 
 
 class PythonCstTranslationUnit:
@@ -152,7 +259,9 @@ class PythonCstTranslationUnit:
         return self._byte_offset(span.end) if span else 0
 
     def signature_of(self, node: CSTNode) -> str:
-        """AI: Return the source code text corresponding to node, or an empty string on failure."""
+        """Return the source code of node, without the semicolon after a statement, or an empty string on failure."""
+        if isinstance(node, BaseSmallStatement):
+            node = node.with_changes(semicolon=MaybeSentinel.DEFAULT)
         try:
             return self.atu.code_for_node(node)
         except Exception:
@@ -162,19 +271,33 @@ class PythonCstTranslationUnit:
 class PythonCstNode:
     """AI: ASTNode implementation backed by libcst's concrete syntax tree."""
 
-    def __init__(self, node: CSTNode, translation_unit: PythonCstTranslationUnit, parent: Self | None = None) -> None:
-        """Wrap node and, recursively, its children as nodes of this class within the given translation unit."""
+    def __init__(
+        self,
+        node: CSTNode,
+        translation_unit: PythonCstTranslationUnit,
+        parent: Self | None = None,
+        lines_before: Sequence[CSTNode] = (),
+        line_end: Sequence[CSTNode] = (),
+    ) -> None:
+        """Wrap node and, recursively, its children as nodes of this class within the given translation unit.
+
+        lines_before and line_end become children too, before and after the children of node.
+        """
         self.parent = parent
         self.root: Self = parent.root if parent and parent.root else self
         self.translation_unit = translation_unit
         self.node = node
         translation_unit.wrappers[node] = self
 
-        self.is_statement = isinstance(self.node, (BaseSmallStatement, BaseCompoundStatement))
-        self.parser_kind = type(node).__name__
+        self.is_statement = isinstance(self.node, _STATEMENTS)
+        # A body on one line and an indented body are the same kind of node.
+        self.parser_kind = BaseSuite.__name__ if isinstance(node, BaseSuite) else type(node).__name__
         self.semantic_kind = PYTHON_CST_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 
-        self.children: list[Self] = [type(self)(child, translation_unit, self) for child in node.children]
+        self.children: list[Self] = [type(self)(line, translation_unit, self) for line in lines_before]
+        for child, child_lines_before, child_line_end in _children_of(node):
+            self.children.append(type(self)(child, translation_unit, self, child_lines_before, child_line_end))
+        self.children.extend(type(self)(end, translation_unit, self) for end in line_end)
 
         # for shower
         self.is_implicit = True

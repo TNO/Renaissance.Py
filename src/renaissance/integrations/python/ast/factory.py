@@ -67,7 +67,7 @@ class PythonPattern:
         self.parser_kind = getattr(node, "parser_kind", type(node).__name__)
         self.semantic_kind = getattr(node, "semantic_kind", SemanticKind.NODE)
         self.kind_key = getattr(node, "kind_key", self.parser_kind)
-        # Only a PythonRstNode tree has a NodeComparer; the matcher compares any other tree with ==.
+        # Without a NodeComparer, the matcher compares all properties and children of a node.
         self.comparer = RST_NODE_COMPARER if isinstance(node, PythonRstNode) else None
         self.pattern_kind = None
         self._derive_pattern_kind(node)
