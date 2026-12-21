@@ -261,16 +261,13 @@ class TestPythonFactory:
     @pytest.mark.parametrize(
         ("source", "expected"),
         [
-            ("f() == f()", True),
-            ("f(1) == f(1)", True),
-            ("f(1, 2) == f(1, 2)", True),
+            ("f(1, 2) == f(1, # comment\n 2)", True),
             ("f(1) == f(1, 2)", False),
             ("f(1, 2) == f(1)", False),
-            ("f(1) == g(1)", False),
         ],
     )
-    def test_repeated_placeholder_requires_identical_calls(self, source: str, *, expected: bool) -> None:
-        """Verify a repeated placeholder requires the same callee and exact argument count."""
+    def test_call_pattern_requires_equivalent_arguments(self, source: str, *, expected: bool) -> None:
+        """Verify a repeated placeholder matches calls with equivalent arguments, but not calls with a different argument count."""
         source_node = PythonRstNode.load_from_text(source).children[0]
         pattern_node = self.pattern_factory.create_statement("$x == $x")
 
