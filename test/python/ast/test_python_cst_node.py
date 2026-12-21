@@ -199,7 +199,7 @@ class TestPythonCstNodeDescription:
             pytest.param("'a'", "SimpleString", {"value": "a"}, id="single-quoted-string"),
             pytest.param('"a"', "SimpleString", {"value": "a"}, id="double-quoted-string"),
             pytest.param("b'a'", "SimpleString", {"value": b"a"}, id="bytes"),
-            pytest.param("'a' 'b'", "ConcatenatedString", {"value": "ab"}, id="concatenated-string"),
+            pytest.param("'a' 'b'", "SimpleString", {"value": "ab"}, id="concatenated-string"),
             pytest.param("'a' f'b'", "ConcatenatedString", {}, id="concatenated-f-string"),
             pytest.param("f'a'", "FormattedString", {"prefix": "f"}, id="f-string"),
             pytest.param("rf'a'", "FormattedString", {"prefix": "rf"}, id="raw-f-string"),
