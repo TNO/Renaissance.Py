@@ -16,7 +16,11 @@ These conventions apply to the tests in `test/` and the feature tests in `featur
   a known bug is a strict `xfail`, not a weaker assertion.
 - Test the interaction of a feature with the features it is combined with, for example a recipe with other recipes,
   or a change to the core with the parsers that use it.
-- Do not test third-party packages, and do not duplicate tests.
+- Test a third-party package only when:
+    1. Renaissance.Py relies on behaviour of the package that its documentation does not describe; or
+    1. the test signals that a bug in the package is fixed, so that a follow-up action becomes possible, such as
+       removing a workaround from Renaissance.Py.
+- Do not duplicate tests.
 
 ## Organisation
 
