@@ -239,3 +239,10 @@ class TestPythonCstNodeDescription:
     def test_name_is_the_identifier_of_the_node(self, code: str, parser_kind: str, name: str) -> None:
         """The name is the identifier a node consists of or declares, or an empty string."""
         assert_that(_first_of_kind(code, parser_kind).name, equal_to(name))
+
+
+def test_comments_around_a_statement_are_in_the_tree() -> None:
+    """The comment line above a statement and the comment after it are nodes of the tree, in source order."""
+    module = PythonCstNode.load_from_text("# above\nx = 1  # after\n")
+    comments = find_nodes(module, lambda node: node.parser_kind == "Comment")
+    assert_that([comment.signature for comment in comments], equal_to(["# above", "# after"]))

@@ -9,7 +9,7 @@
 import ast
 
 import pytest
-from hamcrest import assert_that, has_item
+from hamcrest import assert_that, equal_to, has_item
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
@@ -38,6 +38,28 @@ def test_backends_give_code_the_same_semantic_kind(
     """The node for the whole code has the same semantic kind on both backends."""
     nodes = find_nodes(node_type.load_from_text(code), lambda node: node.signature.strip() == code)
     assert_that([node.semantic_kind for node in nodes], has_item(semantic_kind))
+
+
+STATEMENTS_ON_ONE_LINE = "x = 1; y = 2\nimport a\n"
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+def test_each_statement_of_a_module_is_its_child(node_type: type[PythonRstNode | PythonCstNode]) -> None:
+    """Each statement, also one after a semicolon, is a child of the module with the semantic kind of the statement."""
+    module = node_type.load_from_text(STATEMENTS_ON_ONE_LINE)
+    statements = [child for child in module.children if child.is_statement]
+    assert_that(
+        [statement.semantic_kind for statement in statements],
+        equal_to([SemanticKind.ASSIGNMENT, SemanticKind.ASSIGNMENT, SemanticKind.IMPORT]),
+    )
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+def test_the_code_of_a_statement_ends_before_its_semicolon(node_type: type[PythonRstNode | PythonCstNode]) -> None:
+    """The signature of each statement of a module is its own code, without the semicolon after it."""
+    module = node_type.load_from_text(STATEMENTS_ON_ONE_LINE)
+    statements = [child for child in module.children if child.is_statement]
+    assert_that([statement.signature for statement in statements], equal_to(["x = 1", "y = 2", "import a"]))
 
 
 def test_python_nodes_satisfy_rewritable() -> None:
