@@ -201,11 +201,20 @@ class PythonPatternFactory:
             return PythonPattern(CST_NODE_COMPARER.relevant_children(my_pattern.node)[-1])
         return PythonPattern(my_pattern.node.children[0])
 
-    def create_decorators(self, param):
-        """AI: Parse param as a decorator applied to a dummy test function and return the decorator pattern node."""
+    def create_decorators(self, param: str) -> PythonPattern:
+        """Parse param as the decorators of a dummy function and return their pattern node.
+
+        Raises:
+            ValueError: param has several decorators, and the factory parses with PythonCstNode, which has no node for a list.
+
+        """
         function = self.create_statement(param + "\ndef test(): pass")
         if isinstance(function.node, PythonCstNode):
-            return next(child for child in function.children if child.parser_kind == "Decorator")
+            decorators = [child for child in function.children if child.parser_kind == "Decorator"]
+            if len(decorators) > 1:
+                msg = "A pattern on PythonCstNode can have only one decorator."
+                raise ValueError(msg)
+            return decorators[0]
         return next(child for child in function.children if child.name == "decorator_list")
 
     @staticmethod

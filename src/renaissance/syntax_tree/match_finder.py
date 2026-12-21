@@ -141,6 +141,11 @@ def _equals_bound(src: NodeProtocol, bound: object, pattern: NodeProtocol) -> bo
     return src == bound
 
 
+def _equal_captures(first: Sequence[NodeProtocol], second: Sequence[NodeProtocol], pattern: NodeProtocol) -> bool:
+    """Return whether two captures of the same `$$` placeholder of pattern hold equally many, pairwise equal nodes."""
+    return len(first) == len(second) and all(_equals_bound(mine, other, pattern) for mine, other in zip(first, second, strict=True))
+
+
 def _resolve_match_one(pattern: NodeProtocol, src: NodeProtocol, expansions: dict) -> bool:
     """Bind src to the MATCH_ONE placeholder pattern, or return whether src equals the code it is already bound to.
 
@@ -216,12 +221,18 @@ def _apply_child_match(
     new_variants: list[Variant],
 ) -> None:
     """Apply a successful child match, forking if there are multiple child variants."""
-    greedy_open = variant.greedy is not None and variant.expansion_start != -1 and variant.greedy not in variant.exp
-    if greedy_open:
+    greedy = variant.greedy
+    if greedy is not None and variant.expansion_start != -1 and greedy not in variant.exp:
         new_variants.append(variant.fork())
+        captured = src[variant.expansion_start : i]
+        # The child can hold the same placeholder, which must then stand for equal code.
+        child_variants = [v for v in child_variants if _equal_captures(captured, v.exp.get(greedy, captured), cmp[variant.index])]
         for child_variant in child_variants:
-            child_variant.exp[variant.greedy] = src[variant.expansion_start : i]
+            child_variant.exp[greedy] = captured
         variant.reset_greedy()
+        if not child_variants:
+            variant.end_index = MIS_MATCH
+            return
     if len(child_variants) > 1:
         new_variants.extend(Variant(variant.index + 1, v.exp, variant.greedy, variant.expansion_start) for v in child_variants)
         variant.end_index = MIS_MATCH
@@ -332,7 +343,7 @@ def is_match(src: NodeProtocol, cmp: NodeProtocol, expansions=None) -> bool:
     """AI: Return True if the single src node matches the single cmp pattern node."""
     if expansions is None:
         expansions = {}
-    variants = variant_in_match_stmt(src, cmp, expansions)
+    variants = variant_in_match_stmt(src, cmp, expansions.copy())
     if variants:
         expansions.update(variants[0].exp)
     return bool(variants)
