@@ -71,11 +71,12 @@ def convert_ast2cst(node): ...
 
 ## Disabling checks
 
-Disable a lint or type check locally, on the specific line that triggers it — not for a whole file or project.
-Add a comment explaining why the check is disabled.
+Fix the cause of a finding. When that is impossible:
 
-If the check is disabled to work around a bug in the current tooling rather than a deliberate exception,
-add `RECHECK when <tool> is updated` to the comment, so the suppression can be removed once the tooling is fixed.
+- For a check of this project, in `tools/`: correct the check instead of suppressing it.
+- For a third-party tool, such as ruff or pyright: disable the check only on the line that triggers it, never for a
+  whole file or the project, with a comment that explains why. When the cause is a bug in the tool, add
+  `RECHECK when <tool> is updated` and link the tool's issue, so the suppression is removed once the bug is fixed.
 
 ```python
 value = some_call()  # noqa: E501 RECHECK when ruff is updated (false positive on this line, see ruff#1234)
