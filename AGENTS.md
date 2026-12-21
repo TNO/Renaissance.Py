@@ -28,6 +28,8 @@ and follows `docs/developer/development-conventions/tool-configuration.md`.
 ## Contributing
 
 - Before proposing a change, run the checks of the CI workflows in `.github/workflows/`.
+- Disclose your assistance in each commit message with an `Assisted-by:` trailer, such as `Assisted-by: GitHub Copilot`.
+  Never add yourself as `Co-authored-by:`.
 - The supported Python version may be newer than your training data.
   Its features, such as `lazy` imports and `frozendict`, are valid.
 
@@ -45,9 +47,3 @@ Put correctness, typing and maintainability before style.
 - Report a problem only with a concrete input or state that triggers it.
 - Check the pull request against the development conventions, in particular for completeness, location, duplication,
   untested interaction with other features, and minimal and concise documentation.
-
-## AGENTS.md
-
-`docs/developer/agents.md` includes this file from another folder, so relative links in it would break.
-Keep file paths in `AGENTS.md` as plain code text, such as `docs/glossary.md`, rather than links.
-Links to headings in the file itself and absolute URLs work.

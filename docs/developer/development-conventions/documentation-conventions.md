@@ -34,6 +34,8 @@ The [documentation policies](../../documentation-system/policies/index.md) add r
 ## Style
 
 - Keep pages short: one idea per sentence, no repetition between pages, no implementation history.
+- Start each sentence on a new line.
+  A long sentence continues on the next lines.
 - Numbered lists use `1.` for every item.
 
 ## Structure
@@ -41,3 +43,18 @@ The [documentation policies](../../documentation-system/policies/index.md) add r
 - Follow the [template](../../documentation-system/templates/index.md) for the type of a new page.
 - Add a new page to the index of its section and to the `nav` of `mkdocs.yml`.
 - List the tests and code files of a changed feature in the [feature-test map](../feature-test-map/core.md).
+
+## Files in the repository root
+
+Some files stay in the repository root, where tools and readers look for them, such as `AGENTS.md`, `CONTRIBUTING.md`,
+`CLA.md` and `LICENSE`.
+
+- Include such a file unchanged in a page under `docs/`.
+  A Markdown file supplies the heading of the page.
+  A plain-text file is not Markdown, so the page has its own heading and shows the file as it is in a `text` code block.
+  The sources of `docs/developer/contributing/contribution-policy.md` and `docs/developer/contributing/license.md` are examples
+  for a Markdown and a plain-text file, respectively.
+- In the included file, write the paths of other repository files as code text, such as `docs/glossary.md`, not as links.
+  A relative link breaks once the file is included from another folder,
+  and a link to GitHub shows the `main` branch instead of the version being read.
+  Links to headings in the file itself and to external sites work.
