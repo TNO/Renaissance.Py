@@ -10,7 +10,8 @@ import pytest
 from hamcrest import assert_that, equal_to, not_
 
 from node_matchers import structurally_equal_to
-from renaissance.integrations.python.ast.cst_node import CST_NODE_COMPARER, PythonCstNode
+from renaissance.integrations.python.ast.cst_groups import CST_NODE_COMPARER
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 lazy from renaissance.syntax_tree.node_comparer import NodeComparer
 
@@ -105,6 +106,12 @@ class TestPythonNodeComparer:
 def test_statements_declaring_other_names_are_unequal(node_type: PythonNodeType, comparer: NodeComparer, first: str, second: str) -> None:
     """A global or nonlocal statement that declares other names is not equal."""
     assert_that(_statement(node_type, first), not_(structurally_equal_to(_statement(node_type, second), comparer)))
+
+
+def test_a_default_belongs_to_its_parameter() -> None:
+    """Two functions with the same parameters and the same default, but of another parameter, are not equal."""
+    first, second = (_statement(PythonCstNode, code) for code in ("def f(*, a=1, b): pass", "def f(*, a, b=1): pass"))
+    assert_that(first, not_(structurally_equal_to(second, CST_NODE_COMPARER)))
 
 
 def test_index_finds_the_node_itself() -> None:
