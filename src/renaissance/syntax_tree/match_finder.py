@@ -142,7 +142,13 @@ def _equals_bound(src: NodeProtocol, bound: object, pattern: NodeProtocol) -> bo
 
 
 def _resolve_match_one(pattern: NodeProtocol, src: NodeProtocol, expansions: dict) -> bool:
-    """Bind src to the MATCH_ONE placeholder pattern, or return whether src equals the code it is already bound to."""
+    """Bind src to the MATCH_ONE placeholder pattern, or return whether src equals the code it is already bound to.
+
+    A pattern with an `accepts` method decides which nodes its placeholder may stand for.
+    """
+    accepts = getattr(pattern, "accepts", None)
+    if accepts is not None and not accepts(src):
+        return False
     if pattern.name in expansions:
         return _equals_bound(src, expansions[pattern.name][0], pattern)
     expansions[pattern.name] = [src]

@@ -14,7 +14,7 @@ lazy from pathlib import Path
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 from renaissance.integrations.python.ast.ast_node import ASTExtension
 from renaissance.integrations.python.ast.cst_node import CST_NODE_COMPARER, PythonCstNode
-from renaissance.integrations.python.ast.cst_placeholders import placeholders_in
+from renaissance.integrations.python.ast.cst_placeholders import is_plain, placeholders_in
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
@@ -93,6 +93,13 @@ class PythonPattern:
     def __repr__(self) -> str:
         """AI: Return a dollar-escaped repr of the wrapped node."""
         return use_dollar(str(self.node))
+
+    def accepts(self, node: NodeProtocol) -> bool:
+        """Return whether this node, if it is a `$` placeholder, may stand for node.
+
+        On a PythonCstNode tree it does not stand for `*a`, `**a` or `a=1`, which are valid in fewer places than `a`.
+        """
+        return not isinstance(node, PythonCstNode) or is_plain(node)
 
     def _derive_pattern_kind(self, node) -> None:
         """Set pattern_kind to MATCH_ONE or MATCH_ALL when node is a `$x` or `$$x` placeholder.
