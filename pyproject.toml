@@ -219,3 +219,5 @@ MD060.enabled = true
 MD060.style = "aligned"
 # CLA.md is a legal text: reflow must not change it unnoticed in a review.
 per-file-ignores."CLA.md" = [ "MD013" ]
+# A prompt read as plain text: reflow would join its code lines and rules.
+per-file-ignores."test/search_strategies/prompt.md" = [ "MD013" ]
