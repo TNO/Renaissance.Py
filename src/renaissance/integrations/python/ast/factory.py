@@ -99,6 +99,9 @@ class PythonPattern:
 
         On a PythonCstNode tree it does not stand for `*a`, `**a` or `a=1`, which are valid in fewer places than `a`.
         """
+        # TODO(FrancescoPezzella): on a PythonRstNode tree `$x` still stands for `*a`, so replacing `f($a)` with `g(x=$a)`
+        #  turns `f(*a)` into the invalid `g(x=*a)`.
+        #  https://github.com/TNO/Renaissance.Py/issues/503
         return not isinstance(node, PythonCstNode) or is_plain(node)
 
     def _derive_pattern_kind(self, node) -> None:
