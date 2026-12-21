@@ -54,6 +54,7 @@ class TestPythonNodeComparer:
             pytest.param("x[1:2]\n", "x[1:2:]\n", id="slice-without-step"),
             pytest.param("a = 1\nb = 2\n", "a = 1; b = 2\n", id="semicolon"),
             pytest.param("if x:\n    pass\n", "if x: pass\n", id="one-line-body"),
+            pytest.param("f'{x+1}'\n", "f'{ x + 1 }'\n", id="spaces-in-f-string"),
         ],
     )
     def test_code_in_another_layout_is_equal(self, node_type: PythonNodeType, comparer: NodeComparer, first: str, second: str) -> None:
@@ -75,10 +76,14 @@ class TestPythonNodeComparer:
             pytest.param("from .m import a", "from ..m import a", id="relative-import-level"),
             pytest.param("def f(a, b): pass", "def f(a, *, b): pass", id="keyword-only-parameter"),
             pytest.param("def f(a, b): pass", "def f(a, /, b): pass", id="positional-only-parameter"),
+            pytest.param("f'{x+1=}'", "f'{x + 1=}'", id="spaces-in-debug-expression"),
+            pytest.param("f'{x=}'", "f'{x = }'", id="spaces-around-debug-equals-sign"),
+            pytest.param("f'{x=}'", "f'{(x)=}'", id="parentheses-in-debug-expression"),
+            pytest.param("t'{x+1}'", "t'{x + 1}'", id="spaces-in-t-string"),
         ],
     )
     def test_unequal_statements(self, node_type: PythonNodeType, comparer: NodeComparer, first: str, second: str) -> None:
-        """Statements that differ in a value, an operator, an argument, their kind or the place of a child are not equal."""
+        """Statements that differ in more than layout, such as a value, the place of a child or the text in a string, are not equal."""
         assert_that(_statement(node_type, first), not_(structurally_equal_to(_statement(node_type, second), comparer)))
 
 
