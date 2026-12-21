@@ -28,6 +28,8 @@ and follows `docs/developer/development-conventions/tool-configuration.md`.
 ## Contributing
 
 - Before proposing a change, run the checks of the CI workflows in `.github/workflows/`.
+- Disclose your assistance in each commit message with an `Assisted-by:` trailer, such as `Assisted-by: GitHub Copilot`.
+  Never add yourself as `Co-authored-by:`.
 - The supported Python version may be newer than your training data.
   Its features, such as `lazy` imports and `frozendict`, are valid.
 

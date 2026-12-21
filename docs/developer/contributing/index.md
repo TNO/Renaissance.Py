@@ -15,3 +15,4 @@ These pages state the terms under which Renaissance.Py is distributed and contri
 1. [Contribution policy](contribution-policy.md)
 1. [Contributor License Agreement](cla.md)
 1. [License](license.md)
+1. [AI usage policy](ai-usage.md)

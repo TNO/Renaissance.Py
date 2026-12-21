@@ -166,6 +166,7 @@ nav:
           - Contribution policy: developer/contributing/contribution-policy.md
           - Contributor License Agreement: developer/contributing/cla.md
           - License: developer/contributing/license.md
+          - AI usage policy: developer/contributing/ai-usage.md
       - Guidelines for AI agents: developer/agents.md
 
       - Guard rail tools:

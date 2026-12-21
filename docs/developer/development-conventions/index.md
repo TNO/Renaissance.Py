@@ -21,6 +21,7 @@ These conventions apply to every developer, human or AI agent, who contributes t
 - Fix the cause instead of adding a workaround or suppressing a check.
 - Reuse an existing function, dependency, test or page instead of duplicating it.
 - Write code, comments, documentation and reviews in British English (en-GB).
+- When you use AI tools, follow the [AI usage policy](../contributing/ai-usage.md).
 - Make the checks of the CI workflows in `.github/workflows/` pass.
 
 ## Pages
