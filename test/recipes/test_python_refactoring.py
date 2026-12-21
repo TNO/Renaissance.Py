@@ -97,15 +97,18 @@ class TestPythonRefactoring:
         )
         assert_that(subject.apply_to_string(), contains_string("import pytest"))
 
-    def test_replace_stmt_rejects_the_cst_backend(self, mocker: MockerFixture) -> None:
-        """Verify replace_stmt on a PythonCstNode recipe raises NotImplementedError and leaves the source unchanged."""
-        self._patch_factory(mocker, "x = 1\ny = 2\n", "test_foo.py", PythonCstNode)
-        subject = PythonRefactoring(Path("test_foo.py"), node_class=PythonCstNode)
+    @pytest.mark.parametrize("node_class", [PythonRstNode, PythonCstNode])
+    def test_replace_stmt_keeps_the_code_around_the_match(
+        self, mocker: MockerFixture, node_class: type[PythonRstNode | PythonCstNode]
+    ) -> None:
+        """Verify replace_stmt replaces a statement with its captures and keeps the comments and semicolon around it."""
+        self._patch_factory(mocker, "# a\nf(1, 2); y = 2  # b\n", "test_foo.py", node_class)
+        subject = PythonRefactoring(Path("test_foo.py"), node_class=node_class)
+        subject.in_memory = True
 
-        with pytest.raises(NotImplementedError, match="PythonRstNode"):
-            subject.replace_stmt("x = 1", "x = 3")
+        subject.replace_stmt("f($$x)", "g($$x)")
 
-        assert_that(subject.apply_to_string(), equal_to("x = 1\ny = 2\n"))
+        assert_that(subject.apply_to_string(), equal_to("# a\ng(1, 2); y = 2  # b\n"))
 
     # ------------------------------------------------------------------
     # extract_call_arguments()

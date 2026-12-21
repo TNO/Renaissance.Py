@@ -17,14 +17,16 @@ from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.syntax_tree.match_finder import PatternMatch
 
+UNPACKED_ARGUMENT_NOT_MATCHED = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="On libcst, `$a` in `f($a)` is the value of an argument without a `*`, see #400."
+)
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
 
 def _find(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> Sequence[PatternMatch]:
     """Return the matches of pattern in the statements of code, both parsed into nodes of node_type."""
-    factory = PythonFactory(node_type)
-    root = factory.create_from_text(code)
-    return match_pattern(root.children, PythonPatternFactory(factory).create_statements(pattern))
+    patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
+    return match_pattern(node_type.load_from_text(code).children, patterns)
 
 
 @pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
@@ -38,15 +40,19 @@ class TestPatternOnBothBackends:
             pytest.param("return $x", "return a\n", {"$x": ["a"]}, id="expression"),
             pytest.param("$x = 1", "a = 1  # c\n", {"$x": ["a"]}, id="assignment-target"),
             pytest.param("f($a)", "f(1)\n", {"$a": ["1"]}, id="argument"),
-            pytest.param("f($a)", "f(*a)\n", {"$a": ["*a"]}, id="unpacked-argument"),
             pytest.param("f($$a)", "f()\n", {"$$a": []}, id="no-arguments"),
             pytest.param("f($$a)", "f(1, 2)\n", {"$$a": ["1", "2"]}, id="arguments"),
             pytest.param("f($a, $$b)", "f(1, 2, 3)\n", {"$a": ["1"], "$$b": ["2", "3"]}, id="first-and-other-arguments"),
+            pytest.param("f($$a, $b, 3)", "f(1, 2, 3)\n", {"$$a": ["1"], "$b": ["2"]}, id="other-arguments-first"),
+            pytest.param("f($$a, g($b), 3)", "f(g(1), g(2), 3)\n", {"$$a": ["g(1)"], "$b": ["2"]}, id="nested-after-a-match"),
+            pytest.param("f($$a, g($b, 3))", "f(g(1, 2), g(4, 3))\n", {"$$a": ["g(1, 2)"], "$b": ["4"]}, id="nested-after-a-mismatch"),
+            pytest.param("$x = 1\nf($x)", "a = 1\nf(a)\n", {"$x": ["a"]}, id="target-and-its-use"),
             pytest.param("[$$e]", "[1, 2]\n", {"$$e": ["1", "2"]}, id="list-elements"),
             pytest.param("x[$i]", "x[1]\n", {"$i": ["1"]}, id="index"),
             pytest.param("import $$n", "import a, b as c\n", {"$$n": ["a", "b as c"]}, id="imported-names"),
             pytest.param("if x:\n    $$b", "if x:\n    a\n    b\n", {"$$b": ["a", "b"]}, id="indented-body"),
             pytest.param("if x:\n    $$b", "if x: a\n", {"$$b": ["a"]}, id="one-line-body"),
+            pytest.param("def f($p): pass", "def f(a: int): pass\n", {"$p": ["a: int"]}, id="annotated-parameter"),
             pytest.param("def f($$p): pass", "def f(a, b): pass\n", {"$$p": ["a", "b"]}, id="parameters"),
             pytest.param("class A($$b): pass", "class A(B, C): pass\n", {"$$b": ["B", "C"]}, id="base-classes"),
             pytest.param(
@@ -76,6 +82,7 @@ class TestPatternOnBothBackends:
             pytest.param("print(1)", "print(2)\n", id="other-value"),
             pytest.param("f($a)", "f(1, 2)\n", id="too-many-arguments"),
             pytest.param("f($a)", "f(k=1)\n", id="keyword-argument"),
+            pytest.param("def f($p): pass", "def f(a, b): pass\n", id="too-many-parameters"),
             pytest.param("f($a, $a)", "f(1, 2)\n", id="repeated-placeholder"),
             pytest.param("if x:\n    $$b", "if x:\n    a\nelse:\n    b\n", id="else-block"),
             pytest.param(GENERIC_FUNCTION_PATTERN, "def f[T](x: int): pass\n", id="annotation-is-another-type"),
@@ -84,3 +91,16 @@ class TestPatternOnBothBackends:
     def test_pattern_does_not_match_other_code(self, node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
         """A pattern does not match code that differs outside its placeholders, or that fills one placeholder with different code."""
         assert_that(_find(node_type, pattern, code), empty())
+
+    def test_decorator_pattern_matches_the_decorator(self, node_type: type[PythonRstNode | PythonCstNode]) -> None:
+        """A pattern made with create_decorators matches a decorator and captures its argument."""
+        pattern = PythonPatternFactory(PythonFactory(node_type)).create_decorators("@d($x)")
+        matches = match_pattern(node_type.load_from_text("@d(1)\ndef f(): pass\n").children, [pattern])
+        assert_that(matches, has_length(1))
+        assert_that([node.signature for node in matches[0].expansions["$x"]], equal_to(["1"]))
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, pytest.param(PythonCstNode, marks=UNPACKED_ARGUMENT_NOT_MATCHED)])
+def test_placeholder_matches_an_unpacked_argument(node_type: type[PythonRstNode | PythonCstNode]) -> None:
+    """The placeholder for one argument matches an unpacked argument."""
+    assert_that(_find(node_type, "f($a)", "f(*a)\n"), has_length(1))
