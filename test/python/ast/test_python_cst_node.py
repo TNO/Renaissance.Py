@@ -81,7 +81,7 @@ class TestPythonCstNode:
             "nav.py",
         )
         #          module  class     body        fun memem
-        me = src.children[-1].children[5].children[2]
+        me = src.children[-1].children[5].children[1]
         assert_that(
             me,
             has_properties(

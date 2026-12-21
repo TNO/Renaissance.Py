@@ -71,6 +71,7 @@ class TestPythonNodeComparer:
             pytest.param("yield x", "yield from x", id="yield-and-yield-from"),
             pytest.param("def f(): pass", "async def f(): pass", id="def-and-async-def"),
             pytest.param("x[1:]", "x[:1]", id="slice-bounds"),
+            pytest.param("x[a,]", "x[a]", id="tuple-index"),
             pytest.param("from .m import a", "from ..m import a", id="relative-import-level"),
             pytest.param("def f(a, b): pass", "def f(a, *, b): pass", id="keyword-only-parameter"),
             pytest.param("def f(a, b): pass", "def f(a, /, b): pass", id="positional-only-parameter"),
