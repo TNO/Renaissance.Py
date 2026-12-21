@@ -27,7 +27,8 @@ It applies both to contributors who use AI tools and to the project, which uses 
   The [Contributor License Agreement](cla.md) relies on this: the contributor grants the rights to their own work.
 - Understand every line of your contribution, and be able to explain and defend it.
   "The AI wrote it" is no explanation.
-- Disclose AI assistance with an `Assisted-by:` trailer in the commit message, one for each tool, such as `Assisted-by: GitHub Copilot`.
+- Disclose AI assistance with an `Assisted-by:` line for each tool, such as `Assisted-by: GitHub Copilot`:
+  as a trailer in the message of a commit, and as the first line of an issue, a pull request description, a review or a comment.
   Never name an AI tool in `Co-authored-by:`, because an AI tool is not an author.
 
 ## Contributors who use AI
