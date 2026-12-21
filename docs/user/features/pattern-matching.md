@@ -30,8 +30,11 @@ The system supports sequence-based, kind-based, and structural matching with pla
 
 - Python patterns match on `PythonRstNode` and on `PythonCstNode`.
   Parse the pattern and the code with the same `PythonFactory`.
-- `f($a)` matches one positional argument, so it does not match `f(k=1)`.
-  `f($$a)` matches all arguments; on `PythonCstNode` these include keyword arguments.
+- `$x` stands for one item without a `*`, a `**`, a keyword or a default.
+  `f($a)` does not match `f(k=1)` or `f(*a)`, and `def f($p): pass` does not match `def f(a=1): pass` or `def f(*a): pass`.
+  An annotation is allowed.
+- Write the other forms in the pattern: `f(*$a)`, `def f($p=$d): pass` and `def f(*$p): pass`.
+- `f($$a)` matches all arguments; on `PythonCstNode` these include keyword arguments.
 - `create_kwargs` makes patterns for `PythonRstNode` only.
 - On both, `**$$kws` must match every keyword argument, and `$m` in `from $m import $n` a relative module,
   see [issue 400](https://github.com/TNO/Renaissance.Py/issues/400).
