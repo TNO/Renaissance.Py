@@ -9,7 +9,7 @@
 lazy from collections.abc import Sequence
 
 import pytest
-from hamcrest import assert_that, empty, equal_to, has_length
+from hamcrest import assert_that, calling, empty, equal_to, has_length, raises
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
@@ -47,6 +47,11 @@ class TestPatternOnBothBackends:
             pytest.param("f($$a, g($b), 3)", "f(g(1), g(2), 3)\n", {"$$a": ["g(1)"], "$b": ["2"]}, id="nested-after-a-match"),
             pytest.param("f($$a, g($b, 3))", "f(g(1, 2), g(4, 3))\n", {"$$a": ["g(1, 2)"], "$b": ["4"]}, id="nested-after-a-mismatch"),
             pytest.param("$x = 1\nf($x)", "a = 1\nf(a)\n", {"$x": ["a"]}, id="target-and-its-use"),
+            pytest.param("f($$a, g($$a))", "f(1, g(1))\n", {"$$a": ["1"]}, id="same-arguments-in-a-nested-call"),
+            pytest.param("f('ab')", "f('a' 'b')\n", {}, id="concatenated-string"),
+            pytest.param("f('a' 'bc')", "f('ab' 'c')\n", {}, id="string-concatenated-elsewhere"),
+            pytest.param("f($x, $x)", "f('ab', 'a' 'b')\n", {"$x": ["'ab'"]}, id="repeated-concatenated-string"),
+            pytest.param("b[$$i]", "b[a,]\n", {"$$i": ["a,"]}, id="tuple-index"),
             pytest.param("[$$e]", "[1, 2]\n", {"$$e": ["1", "2"]}, id="list-elements"),
             pytest.param("x[$i]", "x[1]\n", {"$i": ["1"]}, id="index"),
             pytest.param("import $$n", "import a, b as c\n", {"$$n": ["a", "b as c"]}, id="imported-names"),
@@ -89,6 +94,9 @@ class TestPatternOnBothBackends:
             pytest.param("def f($p): pass", "def f(a=1): pass\n", id="parameter-with-a-default"),
             pytest.param("def f($p): pass", "def f(*a): pass\n", id="starred-parameter"),
             pytest.param("def f($p): pass", "def f(**a): pass\n", id="double-starred-parameter"),
+            pytest.param("f($$a, g($$a))", "f(1, g(2))\n", id="other-arguments-in-a-nested-call"),
+            pytest.param("f($$a, g($$a), h($$a))", "f(1, g(2), h(1))\n", id="other-arguments-in-one-of-the-nested-calls"),
+            pytest.param("f('a' f'b')", "f('a' f'c')\n", id="concatenated-f-string"),
             pytest.param("f($a, $a)", "f(1, 2)\n", id="repeated-placeholder"),
             pytest.param("if x:\n    $$b", "if x:\n    a\nelse:\n    b\n", id="else-block"),
             pytest.param(GENERIC_FUNCTION_PATTERN, "def f[T](x: int): pass\n", id="annotation-is-another-type"),
@@ -118,3 +126,9 @@ class TestPatternOnBothBackends:
 def test_single_placeholder_does_not_match_a_starred_item(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
     """A `$` placeholder does not match an item with a `*`, which is valid in fewer places than the item itself."""
     assert_that(_find(node_type, pattern, code), empty())
+
+
+def test_several_decorators_are_no_pattern_on_the_cst_backend() -> None:
+    """A PythonCstNode tree has no node for a list of decorators, so create_decorators rejects more than one."""
+    pattern_factory = PythonPatternFactory(PythonFactory(PythonCstNode))
+    assert_that(calling(pattern_factory.create_decorators).with_args("@a\n@b"), raises(ValueError, "one decorator"))
