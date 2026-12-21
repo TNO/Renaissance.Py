@@ -22,6 +22,7 @@ from libcst import (
     ClassDef,
     Colon,
     Comma,
+    ConcatenatedString,
     CSTNode,
     FormattedStringExpression,
     FunctionDef,
@@ -31,6 +32,7 @@ from libcst import (
     Name,
     ParamStar,
     SimpleStatementLine,
+    SimpleString,
     Slice,
     Subscript,
     TemplatedStringExpression,
@@ -90,10 +92,29 @@ def _keeps_its_text(node: CSTNode) -> TypeGuard[FormattedStringExpression | Temp
     return isinstance(node, TemplatedStringExpression) or (isinstance(node, FormattedStringExpression) and node.equal is not None)
 
 
-def _makes_a_tuple(comma: PythonCstNode) -> bool:
-    """Return whether comma ends the only index of a subscript, as in `x[a,]`, which makes that index a tuple."""
-    subscript = comma.parent.parent if comma.parent else None
-    return subscript is not None and isinstance(subscript.node, Subscript) and len(subscript.node.slice) == 1
+def _parser_kind(node: CSTNode) -> str:
+    """Return the name of the type of node, or one name for the types that libcst has for the same code.
+
+    A body on one line and an indented body are both a BaseSuite. A concatenated string without expressions, as in
+    `'a' 'b'`, is a SimpleString.
+    """
+    if isinstance(node, BaseSuite):
+        return BaseSuite.__name__
+    if isinstance(node, ConcatenatedString) and node.evaluated_value is not None:
+        return SimpleString.__name__
+    return type(node).__name__
+
+
+def _is_only_index(node: PythonCstNode | None) -> bool:
+    """Return whether node is the only index of a subscript; a comma after it, as in `x[a,]`, makes that index a tuple."""
+    subscript = node.parent.node if node and node.parent else None
+    return isinstance(subscript, Subscript) and len(subscript.slice) == 1
+
+
+def _is_part_of_a_plain_string(node: PythonCstNode) -> bool:
+    """Return whether node is a part of a concatenated string with a value, as in `'a' 'b'`; its value holds the parts."""
+    string = node.parent.node if node.parent else None
+    return isinstance(string, ConcatenatedString) and string.evaluated_value is not None
 
 
 def _ends_a_slice_without_step(colon: PythonCstNode) -> bool:
@@ -103,16 +124,19 @@ def _ends_a_slice_without_step(colon: PythonCstNode) -> bool:
 
 
 def _is_layout(node: NodeProtocol) -> bool:
-    """Return whether node only lays out the code, such as whitespace, a comment, a comma or a bracket."""
+    """Return whether node only lays out the code, such as whitespace, a comment, a comma or a bracket.
+
+    How a string without expressions is divided into parts, as in `'a' 'b'`, is layout too.
+    """
     # A node of a pattern wraps the PythonCstNode.
     cst_node = node if isinstance(node, PythonCstNode) else getattr(node, "node", None)
     if not isinstance(cst_node, PythonCstNode):
         return False
     if isinstance(cst_node.node, Comma):
-        return not _makes_a_tuple(cst_node)
+        return not _is_only_index(cst_node.parent)
     if isinstance(cst_node.node, Colon):
         return _ends_a_slice_without_step(cst_node)
-    return isinstance(cst_node.node, _LAYOUT)
+    return isinstance(cst_node.node, _LAYOUT) or _is_part_of_a_plain_string(cst_node)
 
 
 CST_NODE_COMPARER = NodeComparer(
@@ -274,17 +298,18 @@ class PythonCstTranslationUnit:
         parts = (node.whitespace_before_expression, node.expression, node.equal, node.whitespace_after_expression)
         return "".join(self.atu.code_for_node(part) for part in parts if part is not None)
 
-    def signature_of(self, node: CSTNode) -> str:
-        """Return the source code of node, without the semicolon or comma after it, or an empty string on failure.
+    def signature_of(self, node: CSTNode, *, keeps_comma: bool = False) -> str:
+        """Return the source code of node, without the semicolon after it, or an empty string on failure.
 
-        A statement is its source text, so that it keeps its indentation and has no comment lines above it.
+        A comma after node is left out too, unless keeps_comma. A statement is its source text, so that it keeps its
+        indentation and has no comment lines above it.
         """
         if isinstance(node, _STATEMENTS):
             return self._source[self.start_of(node) : self.end_of(node)].decode(self.encoding)
         if isinstance(node, ParamStar):
             # libcst cannot write this node without its comma.
             return "*"
-        if isinstance(getattr(node, "comma", None), Comma):
+        if not keeps_comma and isinstance(getattr(node, "comma", None), Comma):
             node = node.with_changes(comma=MaybeSentinel.DEFAULT)
         try:
             return self.atu.code_for_node(node)
@@ -314,8 +339,7 @@ class PythonCstNode:
         translation_unit.wrappers[node] = self
 
         self.is_statement = isinstance(self.node, _STATEMENTS)
-        # A body on one line and an indented body are the same kind of node.
-        self.parser_kind = BaseSuite.__name__ if isinstance(node, BaseSuite) else type(node).__name__
+        self.parser_kind = _parser_kind(node)
         self.semantic_kind = PYTHON_CST_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 
         self.children: list[Self] = [type(self)(line, translation_unit, self) for line in lines_before]
@@ -340,8 +364,8 @@ class PythonCstNode:
 
     @property
     def signature(self):
-        """AI: Return the source code text of the wrapped CST node."""
-        return self.translation_unit.signature_of(self.node)
+        """Return the source code of this node, with the comma after it only if that makes an index a tuple."""
+        return self.translation_unit.signature_of(self.node, keeps_comma=_is_only_index(self))
 
     @property
     def offset(self):
