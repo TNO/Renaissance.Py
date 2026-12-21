@@ -120,6 +120,7 @@ instead of a `name` or `arg` property.
 
 On the CST adapter, `properties` holds the values a node has itself, such as the identifier of a `Name` or the `star` of an argument.
 A number or string has its evaluated value, so `'a'` and `"a"` are equal.
+The text in an f-string or t-string is not evaluated; the `prefix` of the string tells whether it is raw.
 Layout, such as whitespace and quotes, is not a property.
 The `name` of a node is the identifier it consists of or declares.
 
