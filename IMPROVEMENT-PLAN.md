@@ -10,19 +10,21 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 A dependency-ordered roadmap for making Renaissance.Py the best platform for multi-language analysis and transformation of software.
 
-This document is a proposal for discussion. It reorders the TODO list in [README.md](README.md) by dependency rather than by appetite,
-and relates it to [issue 110](https://github.com/TNO/Renaissance.Py/issues/110) and [issue 187](https://github.com/TNO/Renaissance.Py/issues/187).
+This document is a proposal for discussion.
+It reorders the TODO list in [README.md](README.md) by dependency rather than by appetite,
+and relates it to [issue 110](https://github.com/TNO/Renaissance.Py/issues/110)
+and [issue 187](https://github.com/TNO/Renaissance.Py/issues/187).
 
 ## The core observation
 
-Most items on the TODO list are not independent. They all bottom out in three model defects.
+Most items on the TODO list are not independent.
+They all bottom out in three model defects.
 
 1. **A node has no identity as a piece of text.**
    `TextSegment` exists in `src/renaissance/syntax_tree/text_segment.py`, but `NodeProtocol` does not extend it,
    and `ASTNode` carries its own mutable `_offset` and `_filename`.
-   This is why the rewriter and the parser have different representations of the code,
-   why character-based rewriting is bolted on, and why `reportUnknown*` dominates the lint budget
-   (roughly 4000 of the tracked Pyright issues).
+   This is why the rewriter and the parser have different representations of the code, why character-based rewriting is bolted on,
+   and why `reportUnknown*` dominates the lint budget (roughly 4000 of the tracked Pyright issues).
 2. **A pattern is not a type.**
    A pattern is an `ASTNode` whose `$`-names are discovered by regular expression in `src/renaissance/utils/ast_utils.py`.
    This is why placeholders have no semantic kind, why binding consistency is an ad-hoc check inside `_resolve_match_one`,
@@ -57,11 +59,13 @@ graph TD
 
 ## Phase 0 - Make quality enforceable before moving anything
 
-Small, pure wins. These come first because every later phase is validated by them.
+Small, pure wins.
+These come first because every later phase is validated by them.
 
 - **Import-layering guard rail**, the "core is independent of all other code" tool.
   Write it now, against the current layout, as a test in `test/tools`.
-  It immediately flags the two real violations: the late `cpp_utils` import in `src/renaissance/syntax_tree/__init__.py`
+  It immediately flags the two real violations:
+  the late `cpp_utils` import in `src/renaissance/syntax_tree/__init__.py`
   and the `CPPPatternFactory` `TYPE_CHECKING` import in `src/renaissance/syntax_tree/ast_refactor_actions.py`.
   Those two violations become the acceptance criterion for phase 1.
 - **Split `lint-budget.json` per package.**
@@ -71,8 +75,7 @@ Small, pure wins. These come first because every later phase is validated by the
 - **Settle the `X | Sequence[X]` question.**
   We have two types `ASTPattern` and `ASTSource`.
   `ASTPattern` is currently `Nodeprotocol | Sequence[Nodeprotocol]`, but will become its own class.
-  `ASTSource` is currently also `Nodeprotocol | Sequence[Nodeprotocol]`, yet might in the future also
-  include `ATU`.
+  `ASTSource` is currently also `Nodeprotocol | Sequence[Nodeprotocol]`, yet might in the future also include `ATU`.
 
 ## Phase 1 - Structure, as pure moves
 
@@ -92,18 +95,19 @@ Two judgement calls on the open questions in issue 110.
   End-to-end tests genuinely have no `src` counterpart, and this keeps `pytest test/unit` fast.
 - **`src/rejuvenation/` is not a package, it is a demo gallery.**
   Ten `*_example.py` files shipping inside a library is a liability.
-  Move the examples to `examples/`, excluded from the distribution, keep only `src/rejuvenation/cli.py`
-  and promote it to `src/renaissance/cli.py`.
+  Move the examples to `examples/`, excluded from the distribution,
+  keep only `src/rejuvenation/cli.py` and promote it to `src/renaissance/cli.py`.
 
 Use deprecating re-export shims for one release so that downstream users are not broken.
 
 ## Phase 2 - ASTNode is a TextSegment, and the protocol becomes read-only
 
-This is the keystone phase. Concretely:
+This is the keystone phase.
+Concretely:
 
 - `NodeProtocol` extends `TextSegment`, so every node answers `full_text`, `start_offset`, `end_offset`, `start_line` and so on.
-- All `NodeProtocol` members become read-only properties. Mutation becomes the rewriter's job,
-  which is exactly the separation that issue 187 asks for.
+- All `NodeProtocol` members become read-only properties.
+  Mutation becomes the rewriter's job, which is exactly the separation that issue 187 asks for.
 - `ASTNode._offset`, `_filename`, `_parent` and `_children` stop being public mutable state.
 
 Execute protocol-first: tighten `NodeProtocol`, let Pyright in strict mode report which of the six implementations break,
@@ -128,8 +132,8 @@ class Placeholder:
 
 Placeholders are discovered once, at pattern construction, inside the `PatternFactory`,
 instead of being re-parsed by regular expression during every match attempt in `match_finder`.
-This removes the `create_statement("$placeholder")` over-matching problem by construction:
-the placeholder carries `STATEMENT`, so `node_kinds_match` rejects an expression.
+This removes the `create_statement("$placeholder")` over-matching problem by construction: the placeholder carries `STATEMENT`,
+so `node_kinds_match` rejects an expression.
 
 ## Phase 4 - Matcher correctness
 
@@ -139,13 +143,14 @@ The ambiguity requirement then becomes a feature of that object rather than a ch
 - A re-binding of `$x` to a structurally equal but distinct node is recorded as an alternative binding, not silently accepted.
 - `PatternMatch` gains `ambiguous_placeholders`, and `find_match` can be asked to fail loudly.
 
-The identical-if-branches corner case described in the README then becomes a reported diagnostic
-instead of something caught by an assertion downstream.
+The identical-if-branches corner case described in the README then becomes a reported diagnostic instead of something caught by an assertion
+downstream.
 
 ## Phase 5 - One representation for parser and rewriter
 
 Phase 2 makes this almost mechanical.
-If every node is a `TextSegment` over the same `full_text` bytes, then `Rewriter` in `src/renaissance/common/rewriter.py`
+If every node is a `TextSegment` over the same `full_text` bytes,
+then `Rewriter` in `src/renaissance/common/rewriter.py`
 and `ASTRewriter` in `src/renaissance/syntax_tree/ast_rewriter.py` can collapse into a single rewriter
 that accepts either a `TextSegment` range or a node.
 That is precisely the "both AST-based and character-based rewriting" item.

@@ -33,12 +33,13 @@ Authors:
 
 ## Context
 
-The goal of this ADR is to establish a coherent test architecture for the Renaissance project that supports
-maintainability, extensibility, and comprehensive coverage.
-To ensure maintainability and extensibility a test architecture is crucial. The project needs a coherent set of
-testing frameworks covering behavior-driven tests, unit tests, performance benchmarks, and inline documentation
-examples. The choice of frameworks has implications for test discovery, fixture sharing, CI integration, and the
-ability to express the domain-specific requirements listed below.
+The goal of this ADR is to establish a coherent test architecture for the Renaissance project that supports maintainability, extensibility,
+and comprehensive coverage.
+To ensure maintainability and extensibility a test architecture is crucial.
+The project needs a coherent set of testing frameworks covering behavior-driven tests, unit tests, performance benchmarks,
+and inline documentation examples.
+The choice of frameworks has implications for test discovery, fixture sharing, CI integration,
+and the ability to express the domain-specific requirements listed below.
 
 ## Requirements
 
@@ -49,10 +50,8 @@ ability to express the domain-specific requirements listed below.
 - Independent of layout (whitespace) and comments (presence, absence, content).
 - Support for placeholders; placeholders are AST nodes.
 - Support for explicit and implicit placeholders.
-- Robustness: implicit placeholders must not be triggered inside strings (`"$X"`) or
-  comments (`/* $X */`).
-- Multiple occurrences of the same placeholder express an equality constraint
-  (e.g., `$f; var = $f;`).
+- Robustness: implicit placeholders must not be triggered inside strings (`"$X"`) or comments (`/* $X */`).
+- Multiple occurrences of the same placeholder express an equality constraint (e.g., `$f; var = $f;`).
 - Multiple assignments of placeholders (e.g., `$f($$before, $arg, $$after)`).
 
 #### Placeholder matching rules
@@ -79,8 +78,7 @@ ability to express the domain-specific requirements listed below.
 - Language-agnostic kinds: definition, statement, expression, declaration, …
 - Parser-specific kinds: e.g., `IASTIfStatement`.
 - Find by AST pattern (nested): e.g., `if ($x == MAX) { $$stmts; }`.
-- Find consecutive (non-overlapping): `find "aa" in "aaa"` → one match;
-  `find "aa" in "aaaa"` → two non-overlapping matches.
+- Find consecutive (non-overlapping): `find "aa" in "aaa"` → one match; `find "aa" in "aaaa"` → two non-overlapping matches.
 
 #### Navigation functionality
 
@@ -91,8 +89,7 @@ ability to express the domain-specific requirements listed below.
 #### Transformation functionality
 
 - The encoding of a file must never change.
-- File/directory metadata may only change when an actual transformation occurred;
-  analysis or a failing filter are not sufficient.
+- File/directory metadata may only change when an actual transformation occurred; analysis or a failing filter are not sufficient.
 - *Offset-based* batch modifications:
     - Insert and replace (remove = replace with `""`).
     - Containment rule: contained operations are ignored.
@@ -129,8 +126,8 @@ pytest-bdd is chosen over Behave and Robot Framework (see [Alternatives consider
 - Coverage is measured with `pytest-cov` (`--cov-report=term-missing`).
 - Performance baselines are stored in `.benchmarks/` (git-ignored by default).
 
-The conventions for writing tests, including the assertion style with PyHamcrest, are in
-[Test conventions](../../development-conventions/test-conventions.md).
+The conventions for writing tests, including the assertion style with PyHamcrest,
+are in [Test conventions](../../development-conventions/test-conventions.md).
 
 ## Example
 
@@ -173,11 +170,11 @@ Feature: Find functionality
 
 ## Rationale
 
-pytest is the de-facto standard for Python unit testing, so all other frameworks are chosen for their
-integration with it. pytest-bdd shares pytest fixtures, the CLI, plugins, and reporting — eliminating the
-overhead of a separate test runner. pytest-benchmark plugs into the same run. doctest keeps examples
-in sync with the documentation automatically. PyHamcrest makes assertions self-documenting and produces
-readable failure messages.
+pytest is the de-facto standard for Python unit testing,
+so all other frameworks are chosen for their integration with it. pytest-bdd shares pytest fixtures, the CLI, plugins, and reporting —
+eliminating the overhead of a separate test runner. pytest-benchmark plugs into the same run. doctest keeps examples in sync with the
+documentation automatically.
+PyHamcrest makes assertions self-documenting and produces readable failure messages.
 
 ## Consequences
 

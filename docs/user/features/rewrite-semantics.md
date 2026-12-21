@@ -15,8 +15,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 ## User-facing summary
 
 The rewrite semantics feature governs how multiple collected changes — replacements and insertions —
-are applied to a source file in a single rewrite step. It defines which combinations are valid and
-which produce errors, so that transformation authors can reason about the outcome of composing changes.
+are applied to a source file in a single rewrite step.
+It defines which combinations are valid and which produce errors,
+so that transformation authors can reason about the outcome of composing changes.
 
 ## Related concepts
 
@@ -30,10 +31,9 @@ which produce errors, so that transformation authors can reason about the outcom
 
 ## Corner case: Dominated, overlapping replacements
 
-When a replacement is dominated by another replacement, it is excluded from the
-result — as if it were never collected. However, it is still checked for
-overlaps with other changes. An overlap among dominated replacements therefore
-still produces an error.
+When a replacement is dominated by another replacement, it is excluded from the result — as if it were never collected.
+However, it is still checked for overlaps with other changes.
+An overlap among dominated replacements therefore still produces an error.
 
 See [Architecture: rewrite semantics](../../developer/architecture/rewrite-semantics.md) for the rationale behind this choice.
 
@@ -96,23 +96,20 @@ See [Figure 1.2 in the concept page](../concepts/rewrite-semantics.md#rewrite-se
 
 ## Scenario: Combination of insertions and replacement on the same node
 
-See
-[prepend, surround, append, and replace](../concepts/rewrite-semantics.md#particular-combinations)
-in the concept page for the formal rule: wherever the node's own text would appear in the
-combined-insertions order, the replacement text appears instead when the node is also replaced.
+See [prepend, surround, append, and replace](../concepts/rewrite-semantics.md#particular-combinations) in the concept page
+for the formal rule: wherever the node's own text would appear in the combined-insertions order,
+the replacement text appears instead when the node is also replaced.
 
 1. prepend and replace: the prepend text always precedes the replacement text.
 1. replace and append: the replacement text always precedes the append text.
-1. surround and replace: the surround's before-text always precedes, and its after-text always
-    follows, the replacement text.
+1. surround and replace: the surround's before-text always precedes, and its after-text always follows, the replacement text.
 
 Each of the three combinations holds regardless of collection order.
 
 ## Scenario: Combination of multiple prepends
 
-1. on the same node: see
-    [multiple prepends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-    in the concept page for the ordering rule and example.
+1. on the same node: see [multiple prepends at the same text location](../concepts/rewrite-semantics.md#particular-combinations) in the
+    concept page for the ordering rule and example.
 
 1. on a node and a descendant of that node:
     See the concept page for an illustration of
@@ -134,9 +131,8 @@ Each of the three combinations holds regardless of collection order.
 
 ## Scenario: Combination of multiple appends
 
-1. on the same node: see
-    [multiple appends at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-    in the concept page for the ordering rule and example.
+1. on the same node: see [multiple appends at the same text location](../concepts/rewrite-semantics.md#particular-combinations) in the
+    concept page for the ordering rule and example.
 
 1. on a node and a descendant of that node
 
@@ -158,12 +154,11 @@ Each of the three combinations holds regardless of collection order.
 
 Surround has before- and after-text.
 
-1. on the same node: see
-    [multiple surrounds at the same text location](../concepts/rewrite-semantics.md#particular-combinations)
-    in the concept page.
+1. on the same node: see [multiple surrounds at the same text location](../concepts/rewrite-semantics.md#particular-combinations) in the
+    concept page.
 
-1. on a node and a descendant of that node: see the concept page rule linked above for the general
-    rule; the table below gives the testable scenario.
+1. on a node and a descendant of that node: see the concept page rule linked above for the general rule;
+    the table below gives the testable scenario.
 
     | BDD keyword | step description                                                                              |
     | ----------- | --------------------------------------------------------------------------------------------- |
@@ -194,11 +189,10 @@ The expected output is `exp(abs(a) + b)` and NOT `abs(exp(a) + b)`.
 ## Scenario: Combination of insertions at a shared sibling boundary
 
 See the concept page for the general rule and an illustration of
-   [insertions at a shared sibling boundary](../concepts/rewrite-semantics.md#rewrite-semantics-append-prepend):
-   any text inserted at the end of a sibling (append text, or a surround's after-text) always precedes
-   any text inserted at the start of the next, consecutive sibling (prepend text, or a surround's before-text),
-   for all four combinations of the two operators — append/prepend, append/surround, surround/prepend,
-   and surround/surround — and regardless of collection order.
+[insertions at a shared sibling boundary](../concepts/rewrite-semantics.md#rewrite-semantics-append-prepend): any text inserted at the end
+of a sibling (append text, or a surround's after-text) always precedes any text inserted at the start of the next, consecutive sibling
+(prepend text, or a surround's before-text), for all four combinations of the two operators — append/prepend, append/surround,
+surround/prepend, and surround/surround — and regardless of collection order.
 
 | BDD keyword | step description                                                                                                                          |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,4 +214,5 @@ Given the two statements in C++ `i++;++j;` and two changes
 
 Note that the statement `i++;` ends and the statement `++j;` starts at the same position in the source code.
 
-The expected output is `i++;/* postfix increment *//* prefix increment */++j;` and NOT `i++;/* prefix increment *//* postfix increment */++j;`.
+The expected output is `i++;/* postfix increment *//* prefix increment */++j;`
+and NOT `i++;/* prefix increment *//* postfix increment */++j;`.

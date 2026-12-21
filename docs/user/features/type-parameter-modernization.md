@@ -12,10 +12,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## User-facing summary
 
-Rewrites legacy [type parameter](../concepts/type-parameters.md) declarations (`TypeVar`, `ParamSpec` and
-`TypeVarTuple`) to [PEP 695](https://peps.python.org/pep-0695/) syntax across a project. `ruff`'s `UP047` only does
-part of this: it skips imported type parameters, nested functions and (outside preview) `default=`, and keeps the old
-declaration.
+Rewrites legacy [type parameter](../concepts/type-parameters.md) declarations
+(`TypeVar`, `ParamSpec` and `TypeVarTuple`) to [PEP 695](https://peps.python.org/pep-0695/) syntax across a project.
+`ruff`'s `UP047` only does part of this: it skips imported type parameters, nested functions and
+(outside preview) `default=`, and keeps the old declaration.
 
 **Before:**
 
@@ -38,26 +38,29 @@ On xarray, the tool converted type parameters in 8 files
 
 The tool runs four phases on each file:
 
-1. **Localize.** An import of a type parameter from another project file (`from shapes import T`) is replaced by a copy
-   of its declaration.
-2. **Convert.** Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
-   constraints and `default=` (`def f[T: str = str](...)`). `covariant=` and `contravariant=` (on `TypeVar` and
-   `ParamSpec`) are dropped. A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do
-   methods of a class generic over `T` (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
-3. **Remove.** A module-level declaration that nothing uses any more is deleted, including one left behind by `ruff`'s
-   `UP046` or `UP047`.
-4. **Drop the underscore.** `def f[_T](x: _T)` becomes `def f[T](x: T)`, see
-   [Private type parameters](private-type-parameters.md).
+1. **Localize.**
+   An import of a type parameter from another project file (`from shapes import T`) is replaced by a copy of its declaration.
+2. **Convert.**
+   Every function whose signature uses a declared type parameter gets its own `[T]`, with bound, constraints and `default=`
+   (`def f[T: str = str](...)`).
+   `covariant=` and `contravariant=` (on `TypeVar` and `ParamSpec`) are dropped.
+   A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do methods of a class generic over `T`
+   (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
+3. **Remove.**
+   A module-level declaration that nothing uses any more is deleted, including one left behind by `ruff`'s `UP046` or `UP047`.
+4. **Drop the underscore.**
+   `def f[_T](x: _T)` becomes `def f[T](x: T)`, see [Private type parameters](private-type-parameters.md).
 
-Files are processed origins first, and again while the names other files import from them change. A declaration left
-unused by localization is therefore removed in the same run.
+Files are processed origins first, and again while the names other files import from them change.
+A declaration left unused by localization is therefore removed in the same run.
 
 ## Inputs
 
 A `.py` file or a directory, and `--py`, the oldest Python version the project supports (see *API entry points*).
 
-Imports are resolved against `<path>` (in a `src/` layout, pass `src/`). Only a module-level `from X import T`, where
-`X` is a file under `<path>`, is localized. These imports stay, and the origin keeps its declaration:
+Imports are resolved against `<path>` (in a `src/` layout, pass `src/`).
+Only a module-level `from X import T`, where `X` is a file under `<path>`, is localized.
+These imports stay, and the origin keeps its declaration:
 
 - imports from outside `<path>`;
 - imports inside an `if` or `try` block, or inside a function;
@@ -66,9 +69,9 @@ Imports are resolved against `<path>` (in a `src/` layout, pass `src/`). Only a 
 
 ### Shared declaration files { #feature-type-parameter-modernization-ignore }
 
-The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__`
-lists it. To keep a shared file such as `types.py`, name it with `--ignore FILE...`, relative to `<path>`. The file is
-not processed, and files importing from it keep that import, so their functions using it are not converted.
+The tool cannot see other projects, so a declaration that nothing in the project uses is removed, unless `__all__` lists it.
+To keep a shared file such as `types.py`, name it with `--ignore FILE...`, relative to `<path>`.
+The file is not processed, and files importing from it keep that import, so their functions using it are not converted.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --ignore pkg/types.py pkg/aliases.py
@@ -78,9 +81,9 @@ Put `<path>` before `--ignore`, which takes every value after it.
 
 ### Disabling localization { #feature-type-parameter-modernization-no-localization }
 
-A localized `T` is a copy, a different object from the original, so code that compares type parameters with `is`
-sees two objects. `--no-localization` keeps every project import of a type parameter, so the functions using it are not
-converted. Unlike `--ignore`, every file is still processed.
+A localized `T` is a copy, a different object from the original, so code that compares type parameters with `is` sees two objects.
+`--no-localization` keeps every project import of a type parameter, so the functions using it are not converted.
+Unlike `--ignore`, every file is still processed.
 
 ```shell
 python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --no-localization
@@ -89,15 +92,15 @@ python src/rejuvenation/migration_type_recipes.py ./some_repo --py 3.12 --no-loc
 ## Outputs / effects
 
 - Files are changed in place, then cleaned up by the `ruff` step (see *The `ruff` step*).
-- With `--report`, each refused change is listed with its reason (see *Constraints*). Without it, only the number of
-  files left for manual review and their reasons are printed.
-- A file under `ERRORS` may be partly changed, since each phase is saved before the next one runs. A file that is not
-  valid UTF-8 is listed there with its `UnicodeDecodeError`, and left unchanged.
+- With `--report`, each refused change is listed with its reason (see *Constraints*).
+  Without it, only the number of files left for manual review and their reasons are printed.
+- A file under `ERRORS` may be partly changed, since each phase is saved before the next one runs.
+  A file that is not valid UTF-8 is listed there with its `UnicodeDecodeError`, and left unchanged.
 
 ### Known limitations
 
-The report does not explain these cases, so check the result with `git diff`. Their causes are in
-[Refactoring recipes](../../developer/modules/recipes.md#non-goals).
+The report does not explain these cases, so check the result with `git diff`.
+Their causes are in [Refactoring recipes](../../developer/modules/recipes.md#non-goals).
 
 **Can break code:**
 
@@ -133,7 +136,8 @@ The report does not explain these cases, so check the result with `git diff`. Th
 
 ## Constraints
 
-Each case below stops one change. With `--report`, it is listed under `NEEDS MANUAL REVIEW` with this message:
+Each case below stops one change.
+With `--report`, it is listed under `NEEDS MANUAL REVIEW` with this message:
 
 | Report message                                                                           | Section                                  |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -150,14 +154,14 @@ Each case below stops one change. With `--report`, it is listed under `NEEDS MAN
 
 ### Python version gates { #feature-type-parameter-modernization-version-gates }
 
-`--py` is the oldest Python version the project supports, not the one running the tool. It must be 3.12 or higher,
-since [PEP 695](https://peps.python.org/pep-0695/) syntax is a `SyntaxError` before that. Syntax from a later PEP is
-only written when `--py` allows it.
+`--py` is the oldest Python version the project supports, not the one running the tool.
+It must be 3.12 or higher, since [PEP 695](https://peps.python.org/pep-0695/) syntax is a `SyntaxError` before that.
+Syntax from a later PEP is only written when `--py` allows it.
 
 #### PEP 696 version gate { #feature-type-parameter-modernization-pep696-version-gate }
 
-A `default=` needs Python 3.13 ([PEP 696](https://peps.python.org/pep-0696/)). Below that, the declaration and the
-functions using it are not converted, since dropping the default would change what type checkers infer.
+A `default=` needs Python 3.13 ([PEP 696](https://peps.python.org/pep-0696/)).
+Below that, the declaration and the functions using it are not converted, since dropping the default would change what type checkers infer.
 
 ```python
 T = TypeVar("T", default=int)
@@ -166,14 +170,16 @@ T = TypeVar("T", default=int)
 def first(items: list[T]) -> T: ...
 ```
 
-With `--py 3.13` this becomes `def first[T = int](items: list[T]) -> T: ...`. With `--py 3.12` the file is unchanged.
+With `--py 3.13` this becomes `def first[T = int](items: list[T]) -> T: ...`.
+With `--py 3.12` the file is unchanged.
 
-**What to do:** run again with `--py 3.13` if the project supports it. Otherwise keep the declaration.
+**What to do:** run again with `--py 3.13` if the project supports it.
+Otherwise keep the declaration.
 
 ### No PEP 695 equivalent { #feature-type-parameter-modernization-no-pep695-equivalent }
 
-The `[...]` syntax cannot write a `bound=` on a `ParamSpec` or `TypeVarTuple`, `covariant=` or `contravariant=` on a
-`TypeVarTuple`, a `**mapping` of options, or a keyword added by a later Python version.
+The `[...]` syntax cannot write a `bound=` on a `ParamSpec` or `TypeVarTuple`, `covariant=` or `contravariant=` on a `TypeVarTuple`,
+a `**mapping` of options, or a keyword added by a later Python version.
 
 ```python
 P = ParamSpec("P", bound=int)
@@ -187,8 +193,8 @@ def run(func: Callable[P, int]) -> Callable[P, int]: ...
 ### Shares a function with a refused one { #feature-type-parameter-modernization-shares-function-with-unconvertible }
 
 A function cannot mix `[...]` type parameters with legacy ones
-([PEP 695](https://peps.python.org/pep-0695/#compatibility-with-traditional-typevars)), so a function that uses a
-refused declaration keeps all its type parameters legacy.
+([PEP 695](https://peps.python.org/pep-0695/#compatibility-with-traditional-typevars)),
+so a function that uses a refused declaration keeps all its type parameters legacy.
 
 ```python
 P = ParamSpec("P", bound=int)
@@ -198,13 +204,15 @@ Ts = TypeVarTuple("Ts")
 def run(func: Callable[P, tuple[*Ts]]) -> Callable[P, tuple[*Ts]]: ...
 ```
 
-`P` is reported for its own reason, and `Ts` for this one. Functions that use `Ts` without `P` are still converted.
+`P` is reported for its own reason, and `Ts` for this one.
+Functions that use `Ts` without `P` are still converted.
 
 **What to do:** fix the refused declaration as its section describes, and run the tool again.
 
 ### Exported via `__all__` { #feature-type-parameter-modernization-declared-type-parameter-exported }
 
-`T` is in its file's `__all__`, so it is public API. The functions are converted and the declaration stays:
+`T` is in its file's `__all__`, so it is public API.
+The functions are converted and the declaration stays:
 
 ```python
 __all__ = ["T", "first"]
@@ -215,7 +223,8 @@ T = TypeVar("T")
 def first[T](items: list[T]) -> T: ...
 ```
 
-An imported `T` listed in `__all__` keeps its import. `__all__ += ["T"]` is read too, `__all__.append(...)` is not.
+An imported `T` listed in `__all__` keeps its import.
+`__all__ += ["T"]` is read too, `__all__.append(...)` is not.
 
 **What to do:** remove `T` from `__all__`, which breaks code that imports it, and run the tool again.
 
@@ -233,15 +242,15 @@ class Box(Generic[T]):
 
 A standalone function that also uses `T` is converted, and `T` is then listed both as modified and for review.
 
-**What to do:** run `ruff check --select UP046 --fix --unsafe-fixes` with `target-version` 3.12 or higher, which
-rewrites `class Box(Generic[T]):` to `class Box[T]:`, and run the tool again. `UP046` leaves `Protocol[T]` and other
-bases alone, so write `class Box[T](MutableSet[T]):` by hand.
+**What to do:** run `ruff check --select UP046 --fix --unsafe-fixes` with `target-version` 3.12 or higher,
+which rewrites `class Box(Generic[T]):` to `class Box[T]:`, and run the tool again.
+`UP046` leaves `Protocol[T]` and other bases alone, so write `class Box[T](MutableSet[T]):` by hand.
 
 ### Name not available at module level { #feature-type-parameter-modernization-name-not-at-module-level }
 
 A copied declaration needs every name its arguments use (`bound=Shape`) as the same object in the importing file.
-The import stays when the origin binds the name only inside a block, such as `if TYPE_CHECKING:`, or when the
-importing file binds it to something else.
+The import stays when the origin binds the name only inside a block, such as `if TYPE_CHECKING:`,
+or when the importing file binds it to something else.
 
 ```python
 # shapes.py
@@ -258,8 +267,8 @@ If the importing file has another `Shape`, rename one of the two.
 
 ### Origin imports `TypeVar` conditionally { #feature-type-parameter-modernization-origin-imports-constructor-conditionally }
 
-The origin imports `TypeVar` inside an `if` or `try` block. A copy would use the importing file's `TypeVar`, which
-may differ at runtime or for the type checker.
+The origin imports `TypeVar` inside an `if` or `try` block.
+A copy would use the importing file's `TypeVar`, which may differ at runtime or for the type checker.
 
 ```python
 # shapes.py
@@ -277,9 +286,10 @@ The importing file keeps its import, and `shapes.py` is reported under *Imported
 
 ### Imported by another project file { #feature-type-parameter-modernization-imported-elsewhere-in-project }
 
-After the run, another file still uses `T` from this module: it reads `shapes.T`, imports `T` under another name, or
-keeps `from shapes import T` because localizing was refused or disabled. The functions are converted and the
-declaration stays. This is only checked when a directory is passed, and not for an `import *` of this module.
+After the run, another file still uses `T` from this module: it reads `shapes.T`, imports `T` under another name,
+or keeps `from shapes import T` because localizing was refused or disabled.
+The functions are converted and the declaration stays.
+This is only checked when a directory is passed, and not for an `import *` of this module.
 
 ```python
 # other.py
@@ -293,8 +303,8 @@ def last(items: list[shapes.T]) -> shapes.T: ...
 
 ### New name not free { #feature-type-parameter-modernization-new-name-not-free }
 
-Dropping the underscore would clash: the function or class already uses the new name (it reads or assigns `T`, or has
-another type parameter `T`), or the new name is not valid (`_class` would become `class`).
+Dropping the underscore would clash: the function or class already uses the new name
+(it reads or assigns `T`, or has another type parameter `T`), or the new name is not valid (`_class` would become `class`).
 
 ```python
 def f[_T](x: _T) -> _T:
@@ -348,8 +358,7 @@ The type parameter keeps its leading underscore.
 
 - [Refactoring recipes](../../developer/modules/recipes.md)
 - `src/renaissance/recipes/type_parameter_check.py`, `type_parameter_rules.py`, `type_parameter_declarations.py`,
-  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and
-  `python_refactoring.py`.
+  `type_parameter_localization.py`, `type_parameter_uses.py`, `step_runner.py` and `python_refactoring.py`.
 - `src/renaissance/utils/import_resolution.py`, `cst_utils.py` and `ruff_utils.py`
 - `src/rejuvenation/migration_type_recipes.py` (the CLI)
 
@@ -369,8 +378,8 @@ python src/rejuvenation/migration_type_recipes.py <path> --py MAJOR.MINOR \
 | `--ignore FILE...`  | Leave these files untouched (see *Shared declaration files*)                 |
 | `--no-localization` | Keep every project import of a type parameter (see *Disabling localization*) |
 
-A directory scan skips names starting with `.`, and `__pycache__` and `venv` directories. Files are changed in place,
-so run the tool on a clean git checkout.
+A directory scan skips names starting with `.`, and `__pycache__` and `venv` directories.
+Files are changed in place, so run the tool on a clean git checkout.
 
 ### The `ruff` step
 
@@ -380,17 +389,17 @@ Unless `--no-ruff` is given, the CLI runs two commands on the modified files:
 2. `ruff format` formats the files.
 
 - Both change whole files, including imports and lines the tool did not touch.
-- `--select` replaces the project's `select` and `ignore`; its other settings, such as `per-file-ignores` and
-  `line-length`, still apply. A project without a `ruff` configuration gets the one of the directory the CLI runs from.
+- `--select` replaces the project's `select` and `ignore`; its other settings, such as `per-file-ignores` and `line-length`, still apply.
+  A project without a `ruff` configuration gets the one of the directory the CLI runs from.
 - Without `ruff` in the environment that runs the CLI, the step is silently skipped.
 
 ### Output
 
-The CLI prints `File <path> checked.` per file, or `checked again.` when a file is processed again, and then
-`File <path> failed: <error>` for each file under `ERRORS`. It then prints the commit message if a file was modified,
-and otherwise only its last line, `N files left for manual review: ...`, if a file needs review. With `--report`, a run
-where `shapes.py` declares and uses `T`, `main.py` imports it and
-`box.py` has `class Box(Generic[T])` writes:
+The CLI prints `File <path> checked.` per file, or `checked again.` when a file is processed again,
+and then `File <path> failed: <error>` for each file under `ERRORS`.
+It then prints the commit message if a file was modified, and otherwise only its last line, `N files left for manual review: ...`,
+if a file needs review.
+With `--report`, a run where `shapes.py` declares and uses `T`, `main.py` imports it and `box.py` has `class Box(Generic[T])` writes:
 
 ````text
 Renaissance TypeParameterCheck migration report
@@ -437,17 +446,19 @@ Convert type parameters to PEP 695 syntax in 2 files (Python 3.12+).
 ```
 ````
 
-- Paths are relative to `<path>`. A file can be both modified and in need of review, so the first line can add up to
-  more than the total.
-- The kinds table counts each name once per file. A name with a reason for review counts as *Needs review*, even when
-  it was also converted. The reasons table counts names, and is left out when nothing needs review.
-- `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused
-  declaration removed, and leading underscore removed.
-- `IGNORED FILES` lists the `--ignore` files, which are not counted as processed. With `--ignore` or
-  `--no-localization`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
-- `ERRORS` gives each file with the first line of its error. The other lines of an error, such as the code excerpt
-  of a syntax error, follow in a code block.
-- `COMMIT MESSAGE` is left out when no file was modified. It lists at most ten names per action.
+- Paths are relative to `<path>`.
+  A file can be both modified and in need of review, so the first line can add up to more than the total.
+- The kinds table counts each name once per file.
+  A name with a reason for review counts as *Needs review*, even when it was also converted.
+  The reasons table counts names, and is left out when nothing needs review.
+- `MODIFIED` uses four actions: converted to PEP 695 in functions, import replaced by a local declaration, unused declaration removed,
+  and leading underscore removed.
+- `IGNORED FILES` lists the `--ignore` files, which are not counted as processed.
+  With `--ignore` or `--no-localization`, the kinds table gets an `Ignored` column: each name kept imported, once per importing file.
+- `ERRORS` gives each file with the first line of its error.
+  The other lines of an error, such as the code excerpt of a syntax error, follow in a code block.
+- `COMMIT MESSAGE` is left out when no file was modified.
+    It lists at most ten names per action.
 
 ### Exit codes
 

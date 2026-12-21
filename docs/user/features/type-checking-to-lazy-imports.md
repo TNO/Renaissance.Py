@@ -12,10 +12,10 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## User-facing summary
 
-Replaces each module-level `if TYPE_CHECKING:` block that only holds imports by those imports, written as
-[PEP 810](https://peps.python.org/pep-0810/) lazy imports. `ruff` has no rule for this
-([astral-sh/ruff#29378](https://github.com/astral-sh/ruff/issues/29378)). The recipe finds and
-rewrites the blocks with [pattern matching](pattern-matching.md).
+Replaces each module-level `if TYPE_CHECKING:` block that only holds imports by those imports,
+written as [PEP 810](https://peps.python.org/pep-0810/) lazy imports.
+`ruff` has no rule for this ([astral-sh/ruff#29378](https://github.com/astral-sh/ruff/issues/29378)).
+The recipe finds and rewrites the blocks with [pattern matching](pattern-matching.md).
 
 **Before:**
 
@@ -38,22 +38,24 @@ lazy from pathlib import Path
 
 ## Inputs
 
-A `.py` file whose project targets Python 3.15 or later. Before 3.15, `lazy` is a syntax error.
+A `.py` file whose project targets Python 3.15 or later.
+Before 3.15, `lazy` is a syntax error.
 
 ## Outputs / effects
 
-- A block `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` or `if False:` (the older form) is replaced by its
-  imports, each with `lazy` in front and dedented to module level. An import that is already lazy keeps a single
-  `lazy`.
+- A block `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` or `if False:`
+  (the older form) is replaced by its imports, each with `lazy` in front and dedented to module level.
+  An import that is already lazy keeps a single `lazy`.
 - The file is changed in place.
-- `from typing import TYPE_CHECKING` stays. `ruff check --select F401 --fix` removes it once nothing uses it.
+- `from typing import TYPE_CHECKING` stays.
+    `ruff check --select F401 --fix` removes it once nothing uses it.
 
 ### Known limitations
 
-- The comment on the `if` line and the comments between the `if` and its first import are lost. A comment above the
-  `if`, a comment after an import and a comment between two imports are kept.
-- A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep
-  their indentation. The code stays valid, and `ruff format` dedents them.
+- The comment on the `if` line and the comments between the `if` and its first import are lost.
+  A comment above the `if`, a comment after an import and a comment between two imports are kept.
+- A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep their indentation.
+  The code stays valid, and `ruff format` dedents them.
 - A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
   ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
@@ -69,10 +71,11 @@ A block stays unchanged when:
 - it holds a statement that is not an import;
 - it holds a star import or a `__future__` import, which PEP 810 does not allow to be lazy;
 - it is not at module level, for example inside a function or a `try`;
-- it imports a name that a builtin or an earlier statement of the module already binds, also in an earlier
-  `TYPE_CHECKING` block. `import a.b` binds `a`.
+- it imports a name that a builtin or an earlier statement of the module already binds, also in an earlier `TYPE_CHECKING` block.
+  `import a.b` binds `a`.
 
-The last rule keeps the value of the name. Here, a lazy import would replace `None`:
+The last rule keeps the value of the name.
+Here, a lazy import would replace `None`:
 
 ```python
 OrderedDict = None
@@ -81,12 +84,13 @@ if TYPE_CHECKING:
     from collections import OrderedDict
 ```
 
-A lazy import still runs, when its name is first used. Under `TYPE_CHECKING`, it never ran:
+A lazy import still runs, when its name is first used.
+Under `TYPE_CHECKING`, it never ran:
 
-- Something that evaluates annotations, such as `typing.get_type_hints`, now imports the module. A module that only
-  type checkers know (`_typeshed`) then raises `ModuleNotFoundError` instead of `NameError`.
-- A filter set with `sys.set_lazy_imports_filter` can make a lazy import eager. Such a module then fails at the import
-  line.
+- Something that evaluates annotations, such as `typing.get_type_hints`, now imports the module.
+  A module that only type checkers know (`_typeshed`) then raises `ModuleNotFoundError` instead of `NameError`.
+- A filter set with `sys.set_lazy_imports_filter` can make a lazy import eager.
+  Such a module then fails at the import line.
 
 ## Related concepts
 
@@ -107,8 +111,7 @@ A lazy import still runs, when its name is first used. Under `TYPE_CHECKING`, it
 python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 ```
 
-Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and
-`__pycache__`.
+Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
 
 ## Change considerations
 

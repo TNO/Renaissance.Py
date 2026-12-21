@@ -33,26 +33,27 @@ Authors:
 
 ## Context
 
-> **Superseded by the protocol-based node model.** This ADR records the historical
-> class-hierarchy approach. The current architecture uses structural node protocols,
-> shared `SemanticKind` values, and parser-local kind maps instead.
+> **Superseded by the protocol-based node model.**
+> This ADR records the historical class-hierarchy approach.
+> The current architecture uses structural node protocols, shared `SemanticKind` values, and parser-local kind maps instead.
 
-The superseded hierarchy has now been removed. This is an intentional breaking
-change: consumers must use `NodeProtocol`, `SemanticKind`, `PatternKind`,
-`parser_kind`, and parser-local predicates. No compatibility wrapper is provided.
+The superseded hierarchy has now been removed.
+This is an intentional breaking change: consumers must use `NodeProtocol`, `SemanticKind`, `PatternKind`, `parser_kind`,
+and parser-local predicates.
+No compatibility wrapper is provided.
 
-the goal of this ADR is to establish a robust and maintainable type hierarchy for AST nodes use in the algorithms
-within the Renaissance project and across the languages.
+the goal of this ADR is to establish a robust and maintainable type hierarchy
+for AST nodes use in the algorithms within the Renaissance project and across the languages.
 
-AST node types are currently identified by string-based type names (e.g., re.compile(kind,
-`(?i)Function_?Decl".IGNORECASE)`). This approach is fragile, hard to refactor, and requires every consumer to know the
-exact string values. In addition, helper functions such as `is_statement`and `is_expression` must each maintain their
-own lookup tables. A class hierarchy provides a more robust and idiomatic solution.
+AST node types are currently identified by string-based type names (e.g., re.compile(kind, `(?i)Function_?Decl".IGNORECASE)`).
+This approach is fragile, hard to refactor, and requires every consumer to know the exact string values.
+In addition, helper functions such as `is_statement`and `is_expression` must each maintain their own lookup tables.
+A class hierarchy provides a more robust and idiomatic solution.
 
 ## Decision
 
-The class-hierarchy decision in this ADR is no longer the target architecture. It is
-retained as historical context for the compatibility code being removed incrementally.
+The class-hierarchy decision in this ADR is no longer the target architecture.
+It is retained as historical context for the compatibility code being removed incrementally.
 
 The current decision is documented in [ADR 03](03_duck_typing.md) and uses:
 
@@ -71,10 +72,9 @@ The remainder of this section describes the superseded approach.
 
 ## Implementation notes
 
-- Define abstract base classes for the common node categories (e.g., `statement`, `expression`,`declaration`) following
-  Doxygen terminology.
-- Language-specific node kinds that have no Doxygen equivalent are represented as native Python classes inheriting from
-  the appropriate base.
+- Define abstract base classes for the common node categories (e.g., `statement`, `expression`,`declaration`) following Doxygen terminology.
+- Language-specific node kinds that have no Doxygen equivalent are represented
+  as native Python classes inheriting from the appropriate base.
 - Replace all `node.type == "..."` comparisons with `isinstance(node.type, Statement)` checks.
 - Implement helper predicates as thin wrappers:
 
@@ -97,11 +97,11 @@ assert not is_expression(node)  # False
 
 ## Rationale
 
-Using the class hierarchy to determine node types is more robust than string comparisons: it is refactor-safe,
-IDE-navigable, and benefits from Python's `isinstance` semantics. Following Doxygen's well-known taxonomy for common
-node categories ensures consistency with established conventions and makes the codebase accessible to developers
-familiar with that terminology. Helper functions become trivially simple and generically applicable across all language
-frontends.
+Using the class hierarchy to determine node types is more robust than string comparisons: it is refactor-safe, IDE-navigable,
+and benefits from Python's `isinstance` semantics.
+Following Doxygen's well-known taxonomy for common node categories ensures consistency with established conventions
+and makes the codebase accessible to developers familiar with that terminology.
+Helper functions become trivially simple and generically applicable across all language frontends.
 
 ## Consequences
 
@@ -120,7 +120,8 @@ Negative:
 ## Alternatives considered
 
 - String-based type names — rejected because they are fragile, not refactor-safe, and require consumers to know exact string values.
-- Enum-based type tags — rejected because they do not compose well with inheritance and still require explicit lookup tables in helper functions.
+- Enum-based type tags — rejected because they do not compose well with inheritance
+    and still require explicit lookup tables in helper functions.
 
 ## Related decisions
 
