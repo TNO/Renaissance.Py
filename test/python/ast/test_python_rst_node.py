@@ -39,22 +39,6 @@ from utils_for_tests import reject_unsupported_code
 class TestPythonRstNode:
     """AI: Tests for the RST-based Python AST node implementation."""
 
-    @pytest.mark.parametrize(
-        ("left", "right", "expected"),
-        [
-            pytest.param("f(1)", "f(1)", True, id="same-call"),
-            pytest.param("f(1)", "f(1, 2)", False, id="right-has-extra-argument"),
-            pytest.param("f(1, 2)", "f(1)", False, id="left-has-extra-argument"),
-            pytest.param("f(1)", "g(1)", False, id="different-callee"),
-        ],
-    )
-    def test_call_equality_requires_matching_arguments(self, left: str, right: str, expected: bool) -> None:
-        """Verify calls compare their callee and complete argument lists in either direction."""
-        left_node = PythonRstNode.load_from_text(left).children[0].children[0]
-        right_node = PythonRstNode.load_from_text(right).children[0].children[0]
-
-        assert (left_node == right_node) is expected
-
     @pytest.fixture(autouse=True)
     def setup(self) -> None:
         """AI: Build the shared Python factory, sample AST, and pattern factory used by the RST node tests."""
@@ -96,18 +80,23 @@ class TestPythonRstNode:
     @pytest.mark.parametrize(
         ("left", "right", "expected"),
         [
-            ("f(1)", "f(1)", True),
-            ("f(1)", "f(1, 2)", False),
-            ("f(1, 2)", "f(1)", False),
-            ("f(1)", "g(1)", False),
+            pytest.param("x", "x", True, id="same-variable"),
+            pytest.param("x", "y", False, id="different-variable"),
+            pytest.param("f", "f()", False, id="variable-versus-call"),
+            pytest.param("f()", "f()", True, id="same-call-without-arguments"),
+            pytest.param("f(1)", "f(1)", True, id="same-call-with-one-argument"),
+            pytest.param("f(1, 2)", "f(1, 2)", True, id="same-call-with-two-arguments"),
+            pytest.param("f(1)", "g(1)", False, id="different-callee"),
+            pytest.param("f(1)", "f(1, 2)", False, id="right-has-extra-argument"),
+            pytest.param("f(1, 2)", "f(1)", False, id="left-has-extra-argument"),
         ],
     )
-    def test_call_expression_equality(self, left: str, right: str, expected: bool) -> None:
-        """Verify call expressions compare their callee and complete argument list."""
+    def test_expression_equality_requires_matching_structure(self, left: str, right: str, *, expected: bool) -> None:
+        """Verify expressions, such as calls and variables, compare their names and complete child lists in either direction."""
         left_node = PythonRstNode.load_from_text(left).children[0].children[0]
         right_node = PythonRstNode.load_from_text(right).children[0].children[0]
 
-        assert (left_node == right_node) is expected
+        assert_that(left_node == right_node, equal_to(expected))
 
     def test_named_expr(self) -> None:
         """AI: Verify a walrus-operator condition in an if-statement parses with parser kind 'NamedExpr'."""

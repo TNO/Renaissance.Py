@@ -259,20 +259,22 @@ class TestPythonFactory:
         assert_that(node.signature, equal_to(code))
 
     @pytest.mark.parametrize(
-        ("source", "pattern", "matches"),
+        ("source", "expected"),
         [
-            ("f(1) == f(1)", "$x == $x", True),
-            ("f(1) == f(1, 2)", "$x == $x", False),
-            ("f(1, 2) == f(1)", "$x == $x", False),
-            ("f(1) == g(1)", "$x == $x", False),
+            ("f() == f()", True),
+            ("f(1) == f(1)", True),
+            ("f(1, 2) == f(1, 2)", True),
+            ("f(1) == f(1, 2)", False),
+            ("f(1, 2) == f(1)", False),
+            ("f(1) == g(1)", False),
         ],
     )
-    def test_call_pattern_requires_matching_arguments(self, source, pattern, matches) -> None:
-        """Verify call patterns require the same callee and exact argument count."""
-        source_node = self.factory.create_from_text(source).body[0]
-        pattern_node = self.pattern_factory.create_statement(pattern)
+    def test_repeated_placeholder_requires_identical_calls(self, source: str, *, expected: bool) -> None:
+        """Verify a repeated placeholder requires the same callee and exact argument count."""
+        source_node = PythonRstNode.load_from_text(source).children[0]
+        pattern_node = self.pattern_factory.create_statement("$x == $x")
 
-        assert_that(pattern_node == source_node, equal_to(matches))
+        assert_that(pattern_node == source_node, equal_to(expected))
 
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
     def test_comments(self, code) -> None:
