@@ -6,8 +6,9 @@ of this repository, also available at:
 https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 -->
 
-<!-- The text is kept in AGENTS.md in the repository root, where AI agents look for it, and included here.
-The heading comes from AGENTS.md, so this file starts without one. -->
+<!-- Includes AGENTS.md from the repository root; see "Files in the repository root" in the documentation
+conventions. -->
 <!-- rumdl-disable MD041 -->
+<!-- RECHECK when rumdl is updated: MD041 does not see the included heading, see https://github.com/rvben/rumdl/issues/1124 -->
 
 --8<-- "AGENTS.md"

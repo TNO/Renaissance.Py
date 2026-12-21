@@ -1,6 +1,6 @@
 # CONTRIBUTOR LICENSE AGREEMENT
 
-Version 1.0
+Version 1.0.1
 
 By submitting any Contribution to this Project, you agree to the following terms.
 
@@ -35,7 +35,7 @@ By submitting any Contribution to this Project, you agree to the following terms
 
     You expressly agree that the Maintainer may:
 
-    (a) distribute the Contribution as part of the Project under the [Eclipse Public License 2.0 (EPL-2.0)](LICENSE);
+    (a) distribute the Contribution as part of the Project under the Eclipse Public License 2.0 (EPL-2.0) in `LICENSE`;
 
     (b) distribute the Contribution under any future version of the EPL;
 

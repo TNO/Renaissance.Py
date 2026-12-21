@@ -161,6 +161,11 @@ nav:
           - Test conventions: developer/development-conventions/test-conventions.md
           - Documentation conventions: developer/development-conventions/documentation-conventions.md
           - Tool configuration: developer/development-conventions/tool-configuration.md
+      - Contributing:
+          - Overview: developer/contributing/index.md
+          - Contribution policy: developer/contributing/contribution-policy.md
+          - Contributor License Agreement: developer/contributing/cla.md
+          - License: developer/contributing/license.md
       - Guidelines for AI agents: developer/agents.md
 
       - Guard rail tools:

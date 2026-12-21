@@ -39,9 +39,3 @@ maintainability before style.
 - Report a problem only with a concrete input or state that triggers it.
 - Check the pull request against the development conventions, in particular for completeness, location, duplication,
   untested interaction with other features, and minimal and concise documentation.
-
-## AGENTS.md
-
-`docs/developer/agents.md` includes this file from another folder, so relative links in it would break. Keep file
-paths in `AGENTS.md` as plain code text, such as `docs/glossary.md`, rather than links. Links to headings in the file
-itself and absolute URLs work.
