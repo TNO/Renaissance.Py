@@ -200,6 +200,11 @@ def _contains(outer: Sequence[Rewritable], inner: Sequence[Rewritable]) -> bool:
     return all(any(container is node or is_ancestor_of(container, node) for container in outer) for node in inner)
 
 
+def _is_beside(node: Rewritable, start: int, end: int) -> bool:
+    """Return whether node has text and all of it is before start or after end."""
+    return node.offset < node.end_offset and (node.end_offset <= start or node.offset >= end)
+
+
 class _RewriteActions:
     """Data container for a list of rewrite actions to be applied later on to the AST."""
 
@@ -233,9 +238,9 @@ class _RewriteActions:
         self.rewrites.append(rewrite)
 
     def apply(self) -> bytes:
-        """Return the content with the rewrites applied, without those on nodes that a replace or remove rewrite contains."""
+        """Return the content with the rewrites applied, without those that a replace or remove rewrite overwrites."""
         replacing = self.__replacing_rewrites(self.rewrites)
-        rewrites = [rewrite for rewrite in self.rewrites if not any(_contains(other.nodes, rewrite.nodes) for other in replacing)]
+        rewrites = [rewrite for rewrite in self.rewrites if not any(self.__overwrites(other, rewrite) for other in replacing)]
         self.__check_for_conflicting_rewrites(rewrites)
         rewriter = Rewriter(self.content[:])
 
@@ -278,6 +283,22 @@ class _RewriteActions:
 
     def apply_to_string(self) -> str:
         return self.apply().decode(self.encoding)
+
+    def __overwrites(self, outer: _RewriteAction, inner: _RewriteAction) -> bool:
+        """Return whether the nodes of outer contain those of inner, and none of inner is beside the text that outer replaces.
+
+        A comment above a statement can be a descendant of that statement, but outside its text.
+        """
+        if not _contains(outer.nodes, inner.nodes):
+            return False
+        start, end = _RewriteActions.__correct_for_comments_and_whitespace(
+            self.node.offset,
+            self.content,
+            outer.include_whitespace,
+            outer.include_comments,
+            outer.nodes,
+        )
+        return not any(_is_beside(node, self.node.offset + start, self.node.offset + end) for node in inner.nodes)
 
     @staticmethod
     def __replacing_rewrites(rewrites: Sequence[_RewriteAction]) -> list[_RewriteAction]:
@@ -532,7 +553,14 @@ class _RewriteActions:
         if node == self.node:
             return node.text
         # the descendants may need to be rewritten as well
-        rewrites = [rewrite for rewrite in self.rewrites if any(is_ancestor_of(node, rewrite_node) for rewrite_node in rewrite.nodes)]
+        rewrites = [
+            rewrite
+            for rewrite in self.rewrites
+            if any(
+                is_ancestor_of(node, rewrite_node) and not _is_beside(rewrite_node, node.offset, node.end_offset)
+                for rewrite_node in rewrite.nodes
+            )
+        ]
         if rewrites:
             rewriter = _RewriteActions(node, self.encoding, self.correct_indent, rewrites)
             return rewriter.apply_to_string()
