@@ -155,9 +155,13 @@ nav:
 
   - Developer documentation:
       - Overview: developer/index.md
-      - Coding conventions: developer/coding-conventions.md
+      - Development conventions:
+          - Overview: developer/development-conventions/index.md
+          - Coding conventions: developer/development-conventions/coding-conventions.md
+          - Test conventions: developer/development-conventions/test-conventions.md
+          - Documentation conventions: developer/development-conventions/documentation-conventions.md
+          - Tool configuration: developer/development-conventions/tool-configuration.md
       - Guidelines for AI agents: developer/agents.md
-      - Tool configuration: developer/tool-configuration.md
 
       - Guard rail tools:
           - Overview: developer/tools/index.md

@@ -8,15 +8,53 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 # Coding conventions
 
-This page captures conventions that are smaller in scope than an [architecture decision](architecture/adr/README.md):
+This page captures conventions that are smaller in scope than an [architecture decision](../architecture/adr/README.md):
 naming, formatting, and other day-to-day coding habits rather than design decisions.
 
 We follow the standard Python coding conventions,
 such as [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/).
 This coding conventions are enforced via `ruff`.
 
-The conventions that AI agents must follow are summarised in [Guidelines for AI agents](agents.md), kept in `AGENTS.md`
-in the repository root. When a convention changes, update `AGENTS.md` too.
+## Python version
+
+The project supports a single Python version, the one in `requires-python` in `pyproject.toml`, because backward
+compatibility would increase the development and maintenance effort. Do not add compatibility code for other versions.
+
+## Design
+
+- Distinguish node identity (the same parser node, possibly in different wrappers) from structural equality
+  (equivalent code, possibly at another position), also in `in`, `.index` and `.remove`. `is` is not reliable for
+  every parser, because a parser binding may create a new wrapper for the same node.
+- Analyses and transformations treat AST nodes as read-only and immutable, so that they work with every parser.
+  A parser may provide mutable nodes.
+- Transformations change the text, not the tree.
+- Distinguish byte offsets from character offsets, so that non-ASCII source works.
+- A rewrite keeps the encoding of the file, and the comments and layout outside the code it replaces.
+- The core is independent of language and parser: knowledge of one language or parser belongs in its parser
+  integration, also when no import gives it away. The [layering check](../tools/check-layering.md) lists the layers.
+- A module parses with `ast` or with libcst, not with both.
+- Prefer an existing ruff rule to new code that fixes the same.
+- Remove private code that nothing uses, or that only its own tests use. Unused public API is not dead code: users of
+  the framework call it.
+
+## Recipes
+
+A recipe rewrites source code that its author has never seen.
+
+- Handle valid input that the rewrite could break: nested scopes, shadowed names, names that other files import,
+  decorators, string annotations and comments.
+- When a rewrite is not certainly safe, leave the code unchanged.
+- Find and replace code with patterns, and take bindings, scopes and usages from the Python integration
+  (`referenced_by`, `references`). Do not import libcst.
+- Do not add a recipe that repeats what a ruff rule already fixes; see [Rejected recipes](../modules/rejected-recipes.md).
+
+## Style
+
+- Use a plain `for` loop for side effects, not a comprehension.
+- Prefer a `lazy` import to an `if TYPE_CHECKING:` block.
+- A docstring matches what the code does, and covers the parameters, return value, side effects, exceptions and
+  constraints that a caller needs to know. It does not repeat the signature.
+- A comment explains why, not what.
 
 ## Naming conventions
 
@@ -51,16 +89,16 @@ The stricter settings we still want — all `ruff` rules and `pyright`'s `strict
 because the existing issues would fail every build.
 Instead of disabling those checks, their issues are *budgeted* by `tools/lint_budget.py`:
 
-* the strict settings live in the script (`ruff --select ALL`, minus the rules `pyproject.toml` deliberately ignores)
+- the strict settings live in the script (`ruff --select ALL`, minus the rules `pyproject.toml` deliberately ignores)
   and in `pyrightconfig.strict.json`;
-* `lint-budget.json` records how many issues of each kind (`ruff` rule code, `pyright` rule name) currently exist;
-* CI runs `python tools/lint_budget.py --check` and fails when a pull request exceeds the budget of any kind,
+- `lint-budget.json` records how many issues of each kind (`ruff` rule code, `pyright` rule name) currently exist;
+- CI runs `python tools/lint_budget.py --check` and fails when a pull request exceeds the budget of any kind,
   so no new issue of any kind can be introduced;
-* a pull request that *lowers* a count passes: the budget is a ceiling, never a quota;
-* run `python tools/lint_budget.py` locally after fixing issues to lower the budget to the new counts, or leave it:
+- a pull request that *lowers* a count passes: the budget is a ceiling, never a quota;
+- run `python tools/lint_budget.py` locally after fixing issues to lower the budget to the new counts, or leave it:
   after the merge — and once a week — the `lint budget` workflow runs the script on `main` and opens an auto-merging
   pull request with the lowered `lint-budget.json`, so the counts can only ratchet down;
-* `--init` records the current counts as the budget; use it only for the first run or an approved exception.
+- `--init` records the current counts as the budget; use it only for the first run or an approved exception.
 
 The `lint budget` workflow opens its pull request with a GitHub App token, because the checks of a pull request
 opened with the default `GITHUB_TOKEN` are never triggered, so auto-merge would wait for them forever.
