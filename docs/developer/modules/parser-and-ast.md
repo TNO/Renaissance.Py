@@ -121,7 +121,8 @@ instead of a `name` or `arg` property.
 On the CST adapter, `properties` holds the values a node has itself, such as the identifier of a `Name` or the `star` of an argument.
 A number or string has its evaluated value, so `'a'` and `"a"` are equal.
 The text in an f-string or t-string is not evaluated; the `prefix` of the string tells whether it is raw.
-Layout, such as whitespace and quotes, is not a property.
+Layout, such as whitespace and quotes, is not a property, except where the string keeps it:
+the expression in `f"{x = }"` and in any t-string has its source as `text`.
 The `name` of a node is the identifier it consists of or declares.
 
 The CST adapter has the statements of a module or body as its children, as `ast` has: libcst's `SimpleStatementLine` is not a node.
@@ -193,6 +194,7 @@ The names of a `global` or `nonlocal` statement must be compared too ([issue 326
 Code that differs only in layout is then equal, as on `ast`.
 A comma or colon that changes the meaning stays relevant: `x[a,]` indexes with a tuple,
 and the place of the colon tells `x[1:]` from `x[:1]`.
+The `text` property tells `f"{x=}"` from `f"{x = }"`, which give different strings.
 
 The matcher reads the comparer from the `comparer` attribute of a pattern node.
 It skips the irrelevant properties and children of both the pattern and the code, and checks a repeated placeholder with the comparer.
