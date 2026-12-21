@@ -16,42 +16,33 @@ You are to generate Python code (Python 3.14 only) that provides Hypothesis stra
 STRICT CONSTRAINTS / CONVENTIONS
 
 A) Python 3.14-only codebase:
-    - Do NOT use: from __future__ import annotations
-    - Do NOT use typing.List / typing.Optional. Use built-in generics: list[T], dict[K,V], tuple[...] and union types: X | None.
-    - Type hints should use `list[...]`, `dict[...]`, `tuple[...]`, `ast.expr | None`.
-B) Hypothesis typing:
-    - Every @composite strategy must type its draw parameter as DrawFn.
-    - The module must import DrawFn: `from hypothesis.strategies import DrawFn`.
-C) Naming / structure:
-    - Provide a uniform generator family with these PUBLIC functions only:
-       gen_type, gen_base, gen_list, gen_dict, gen_union, gen_tuple
-     Do NOT add separate list_type_and_value / dict_type_and_value / union_type_and_value / tuple_type_and_value wrappers.
-     Focused tests should call gen_list/gen_union/gen_dict/gen_tuple directly.
-    - Do NOT pass a SearchStrategy “child” parameter around. The generators must call gen_type(depth-1) internally.
-D) Builders:
-    - All AST node construction helpers must be PRIVATE and start with `_build_`.
-     Example: use `_build_arg`, NOT `_make_arg`.
-    - Group all `_build_*` helpers together in one section.
-E) Size policy:
-    - Provide one function: `max_len(depth: int) -> int` that returns `3 * depth`.
-    - NEVER inline `3 * depth` anywhere; always call max_len(depth).
-    - Lists/tuples/dicts must allow empty values (min size = 0).
-    - Unions must have minimum arms 2.
-F) Union special-cases (must live inside gen_union):
-    - If depth <= 1: max number of union arms is 2 (so unions are exactly 2 arms at these depths).
-    - Else: max number of union arms is max_len(depth).
-    - Additionally: for depth <= 2, union arms must be base types only (i.e., generated from gen_base at “depth=0”).
-G) Performance / energy:
-    - When building the BitOr chain for union type expressions, avoid list slicing copies; use `islice` from itertools where appropriate.
-H) Dict typing correctness:
-    - Use this builder exactly (or functionally identical):
-       def _build_dict(keys: list[ast.expr], values: list[ast.expr]) -> ast.Dict:
-           return ast.Dict(keys=list(keys), values=values)
-     Rationale: ast.Dict.keys accepts list[expr | None], list is invariant; we copy keys to satisfy typing.
-I) Base types:
-    - Must include these base type names: bool, int, str, float, bytes, NoneType.
-    - NoneType must generate the instance `None` (as an ast.Constant(value=None)).
-    - Base type_expr must be ast.Name(id=..., ctx=Load()) using those names. (We only need AST validity; runtime execution is not required.)
+    - Do NOT use: from __future__ import annotations - Do NOT use typing.List / typing.Optional.
+       Use built-in generics: list[T], dict[K,V], tuple[...] and union types: X | None. - Type hints should use `list[...]`, `dict[...]`,
+       `tuple[...]`, `ast.expr | None`.
+       B) Hypothesis typing: - Every @composite strategy must type its draw parameter as DrawFn. - The module must import DrawFn:
+       `from hypothesis.strategies import DrawFn`.
+       C) Naming / structure: - Provide a uniform generator family with these PUBLIC functions only: gen_type, gen_base, gen_list, gen_dict,
+       gen_union, gen_tuple Do NOT add separate list_type_and_value / dict_type_and_value / union_type_and_value / tuple_type_and_value
+       wrappers.
+       Focused tests should call gen_list/gen_union/gen_dict/gen_tuple directly. - Do NOT pass a SearchStrategy “child” parameter around.
+       The generators must call gen_type(depth-1) internally.
+       D) Builders: - All AST node construction helpers must be PRIVATE and start with `_build_`.
+       Example: use `_build_arg`, NOT `_make_arg`. - Group all `_build_*` helpers together in one section.
+       E) Size policy: - Provide one function: `max_len(depth: int) -> int` that returns `3 * depth`. - NEVER inline `3 * depth` anywhere;
+       always call max_len(depth). - Lists/tuples/dicts must allow empty values (min size = 0). - Unions must have minimum arms 2.
+       F) Union special-cases (must live inside gen_union): - If depth <= 1: max number of union arms is 2
+       (so unions are exactly 2 arms at these depths). - Else: max number of union arms is max_len(depth). - Additionally: for depth <= 2, union arms must be base types only
+       (i.e., generated from gen_base at “depth=0”).
+       G) Performance / energy: - When building the BitOr chain for union type expressions, avoid list slicing copies;
+       use `islice` from itertools where appropriate.
+       H) Dict typing correctness: - Use this builder exactly
+       (or functionally identical):
+       def _build_dict(keys: list[ast.expr], values: list[ast.expr]) -> ast.Dict: return ast.Dict(keys=list(keys), values=values) Rationale:
+       ast.Dict.keys accepts list[expr | None], list is invariant; we copy keys to satisfy typing.
+       I) Base types: - Must include these base type names: bool, int, str, float, bytes,
+       NoneType. - NoneType must generate the instance `None`
+       (as an ast.Constant(value=None)). - Base type_expr must be ast.Name(id=..., ctx=Load()) using those names.
+       (We only need AST validity; runtime execution is not required.)
 
 REQUIRED OUTPUT API
 
@@ -69,7 +60,8 @@ REQUIRED OUTPUT API
 LAZINESS REQUIREMENT
 
 - Every gen_* returns (type_expr, value_gen_strategy). value_gen must be a SearchStrategy[ast.expr] that generates the matching AST value.
-- Do not eagerly draw a value in the generator unless unavoidable. Prefer to return a composed strategy, e.g., st.lists(elem_vg, ...).map(_build_list).
+- Do not eagerly draw a value in the generator unless unavoidable.
+    Prefer to return a composed strategy, e.g., st.lists(elem_vg, ...).map(_build_list).
 
 NON-VERBOSE STYLE
 
@@ -77,8 +69,7 @@ NON-VERBOSE STYLE
 - Avoid redundant checks that are already handled by gen_type(depth-1).
 - Do not introduce config objects or include_* boolean flags.
 
-TESTS (MUST GENERATE)
-Produce a separate test module (pytest + hypothesis) with tests that verify each generator produces what it promises:
+TESTS (MUST GENERATE) Produce a separate test module (pytest + hypothesis) with tests that verify each generator produces what it promises:
 
 1) test_gen_list_generates_list:
 
@@ -102,18 +93,18 @@ Produce a separate test module (pytest + hypothesis) with tests that verify each
     - type_expr is a BinOp chain with BitOr (at least one BinOp at root)
     - flatten leaves; number of leaves:
         - if depth <= 1 => exactly 2
-        - if depth > 1 => between 2 and max_len(depth)
-     and if depth <= 2 all leaves must be ast.Name of base types only (including NoneType).
+        - if depth > 1 => between 2 and max_len(depth) and if depth <= 2 all leaves must be ast.Name of base types only
+            (including NoneType).
     - value_expr = data.draw(value_gen) must be ast.expr
-    - additionally for depth <= 2, since arms are base types, value_expr should be ast.Constant whose underlying Python value type
-      matches one of the union arms:
-      bool->bool, int->int, str->str, float->float, bytes->bytes, NoneType->NoneType (type(None)).
+    - additionally for depth <= 2, since arms are base types,
+      value_expr should be ast.Constant whose underlying Python value type matches one of the union arms: bool->bool, int->int, str->str,
+      float->float, bytes->bytes, NoneType->NoneType (type(None)).
 
 5) test_smoke_compile:
 
-    - for depth=0, for each gen_base/gen_list/gen_dict/gen_union/gen_tuple, build an annotated assignment:
-      x: <type_expr> = <value_expr>
-      wrap in ast.Module and compile() it. Compilation must succeed.
+    - for depth=0, for each gen_base/gen_list/gen_dict/gen_union/gen_tuple, build an annotated assignment: x:
+      <type_expr> = <value_expr> wrap in ast.Module and compile() it.
+      Compilation must succeed.
     - Note: execution is not required.
 
 IMPORTANT: OUTPUT FORMAT

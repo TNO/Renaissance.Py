@@ -47,8 +47,7 @@ AST Pattern are found consecutive, i.e., the found matches do not overlap
 
 * Find "aa" in "aaa" has only one match
 * Find "aa" in "aaaa" has only two non-overlapping matches
-* A match inside another match is found only on request, see
-  [Matches inside a match](pattern-matching.md#scenario-matches-inside-a-match)
+* A match inside another match is found only on request, see [Matches inside a match](pattern-matching.md#scenario-matches-inside-a-match)
 
 ## Scenario: Find sequence
 
@@ -59,8 +58,8 @@ So the sequence of arguments `0,3` is found in `f(0,3)`, `g(0,3,1)`, `h(1,0,3)`,
 
 ## Scenario: Illegal find-patterns
 
-As we are already looking for (sub)sequences, starting and/or ending a `find` pattern with
-a `unconstrainted` multi placeholders is considered an error.
+As we are already looking for (sub)sequences,
+starting and/or ending a `find` pattern with a `unconstrainted` multi placeholders is considered an error.
 
 We allow for the following kinds of constraints
 

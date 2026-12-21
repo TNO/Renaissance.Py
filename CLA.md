@@ -10,14 +10,15 @@ By submitting any Contribution to this Project, you agree to the following terms
 
     "Maintainer" means the copyright holder(s) and any entity designated by them to manage the Project.
 
-    "Contribution" means any source code, object code, documentation, configuration files, test material, designs,
-    bug fixes, enhancements, or other material intentionally submitted to the Project.
+    "Contribution" means any source code, object code, documentation, configuration files, test material, designs, bug fixes, enhancements,
+    or other material intentionally submitted to the Project.
 
 2. Authority
 
     You represent and warrant that:
 
-    (a) you are the sole author of the Contribution, or otherwise have sufficient rights to grant the permissions described in this Agreement;
+    (a) you are the sole author of the Contribution,
+    or otherwise have sufficient rights to grant the permissions described in this Agreement;
 
     (b) the Contribution does not knowingly infringe any third-party intellectual property rights; and
 
@@ -27,9 +28,9 @@ By submitting any Contribution to this Project, you agree to the following terms
 
     You agree that all Contributions are submitted under the [MIT License](https://en.wikipedia.org/wiki/MIT_License).
 
-    By submitting a Contribution, you grant the Maintainer a perpetual, worldwide, non-exclusive, irrevocable,
-    royalty-free license to use, reproduce, modify, prepare derivative works of, publicly display, publicly perform,
-    sublicense, distribute, and otherwise exploit the Contribution.
+    By submitting a Contribution, you grant the Maintainer a perpetual, worldwide, non-exclusive, irrevocable, royalty-free license to use,
+    reproduce, modify, prepare derivative works of, publicly display, publicly perform, sublicense, distribute,
+    and otherwise exploit the Contribution.
 
 4. Right to Re-License
 
@@ -41,8 +42,8 @@ By submitting any Contribution to this Project, you agree to the following terms
 
     (c) distribute the Contribution under any other open source license; and
 
-    (d) distribute, license, sublicense, or otherwise exploit the Contribution under commercial, proprietary,
-    closed-source, or other licensing terms.
+    (d) distribute, license, sublicense, or otherwise exploit the Contribution under commercial, proprietary, closed-source,
+    or other licensing terms.
 
     No additional permission from the Contributor shall be required for such licensing activities.
 
@@ -57,12 +58,10 @@ By submitting any Contribution to this Project, you agree to the following terms
 7. Disclaimer
 
     The Contribution is provided "AS IS", without warranties or conditions of any kind, express or implied,
-    including without limitation any warranties of merchantability, fitness for a particular purpose, title,
-    or non-infringement.
+    including without limitation any warranties of merchantability, fitness for a particular purpose, title, or non-infringement.
 
 8. Governing Law
 
     This Agreement shall be governed by the substantive laws of the Netherlands.
 
-    By submitting a Contribution to the Project, you acknowledge that you have read and
-    agree to the terms of this Agreement.
+    By submitting a Contribution to the Project, you acknowledge that you have read and agree to the terms of this Agreement.

@@ -14,46 +14,39 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## Adding a parser integration
 
-A parser integration adapts an external syntax tree to the structural node
-contract used by Renaissance. The integration belongs in its own directory:
+A parser integration adapts an external syntax tree to the structural node contract used by Renaissance.
+The integration belongs in its own directory:
 
 ```text
 src/renaissance/integrations/<parser>/
 test/<parser-or-language>/
 ```
 
-Keep parser-specific code inside that directory. Generic matching, traversal,
-rewriting, and refactoring code should depend on the node protocol rather than
-on parser classes.
+Keep parser-specific code inside that directory.
+Generic matching, traversal, rewriting, and refactoring code should depend on the node protocol rather than on parser classes.
 
 ## Current status
 
 Renaissance provides reusable mechanisms, not a universal parser abstraction.
-Parser adapters choose their own parsing, source-span, trivia, navigation, and
-reparsing implementations.
+Parser adapters choose their own parsing, source-span, trivia, navigation, and reparsing implementations.
 
 ### Shared facilities
 
-- An adapter that satisfies `NodeProtocol` can use generic traversal, finding,
-  and matching.
-- An adapter whose nodes also satisfy `Rewritable` can use the shared
-  `ASTRewriter`.
-- `SemanticKind` is optional. It is a coarse convenience for broad searches,
-  diagnostics, and tests; recipes may instead use `parser_kind` or parser-local
-  predicates.
+- An adapter that satisfies `NodeProtocol` can use generic traversal, finding, and matching.
+- An adapter whose nodes also satisfy `Rewritable` can use the shared `ASTRewriter`.
+- `SemanticKind` is optional.
+  It is a coarse convenience for broad searches, diagnostics, and tests; recipes may instead use `parser_kind` or parser-local predicates.
 
 ### Adapter responsibilities
 
-Each adapter owns its parsing and reparsing, node construction and navigation
-helpers, source-span calculation, comment and whitespace handling, and any
-reference or data-flow analysis it provides. Renaissance does not require a
-shared parser factory, trivia model, reference model, or navigation API.
+Each adapter owns its parsing and reparsing, node construction and navigation helpers, source-span calculation,
+comment and whitespace handling, and any reference or data-flow analysis it provides.
+Renaissance does not require a shared parser factory, trivia model, reference model, or navigation API.
 
 ### Recipes
 
-Renaissance shares transformation mechanisms across adapters, but recipes
-normally select and generate language- or parser-specific code. Validate a
-recipe against the source and trivia behavior of the selected adapter.
+Renaissance shares transformation mechanisms across adapters, but recipes normally select and generate language- or parser-specific code.
+Validate a recipe against the source and trivia behavior of the selected adapter.
 
 ## Node contract
 
@@ -69,12 +62,11 @@ signature: str
 name: str
 ```
 
-The core protocol is the minimum contract for traversal and matching. It
-allows a node to participate in generic finding and matching, but does not
-make that node a source-text rewrite target.
+The core protocol is the minimum contract for traversal and matching.
+It allows a node to participate in generic finding and matching, but does not make that node a source-text rewrite target.
 
-`ASTRewriter` is shared across integrations. It accepts nodes satisfying its
-separate `Rewritable` protocol:
+`ASTRewriter` is shared across integrations.
+It accepts nodes satisfying its separate `Rewritable` protocol:
 
 ```python
 offset: int
@@ -85,13 +77,11 @@ text: str
 parent: Rewritable | None
 ```
 
-`parent` provides the upward navigation consumed by the rewriter. Adapters may
-also provide navigation helpers such as `root`, `next_sibling`, and
-`preceding_sibling` for their own recipes.
+`parent` provides the upward navigation consumed by the rewriter.
+Adapters may also provide navigation helpers such as `root`, `next_sibling`, and `preceding_sibling` for their own recipes.
 
-To use one node in the complete workflow, it must satisfy both protocols and
-its source locations must address the same original source as the root passed
-to `ASTRewriter`:
+To use one node in the complete workflow, it must satisfy both protocols and its source locations must address the same original source
+as the root passed to `ASTRewriter`:
 
 ```text
 parse with a backend-specific factory
@@ -103,45 +93,38 @@ parse with a backend-specific factory
 -> reparse with that backend's factory
 ```
 
-The shared rewriter does not prescribe how an adapter derives source spans,
-preserves comments and whitespace, or reparses source. Each adapter supplies
-those behaviors individually. Reference and data-flow collections
-(`references`, `referenced_by`) are also parser-specific because not every
-parser can provide the same analysis. Keep the original parser node available
-when callers need parser-specific data. The Python CST adapter resolves them
-with libcst's scope analysis, which also finds names used inside string
-annotations. An annotation or type hint written above a definition in the
-same scope still refers to it, since it is evaluated lazily. The Python RST
-adapter takes the same references from the CST adapter, matching nodes by
-byte offset: ask a definition's `Name` child for `referenced_by`, and a use
-for `references`. A use inside a string annotation is the whole string. A
-binding without a `Name` node, such as an import or an `except ... as` name,
-has no references on the RST adapter.
+The shared rewriter does not prescribe how an adapter derives source spans, preserves comments and whitespace, or reparses source.
+Each adapter supplies those behaviors individually.
+Reference and data-flow collections (`references`, `referenced_by`) are also parser-specific
+because not every parser can provide the same analysis.
+Keep the original parser node available when callers need parser-specific data.
+The Python CST adapter resolves them with libcst's scope analysis, which also finds names used inside string annotations.
+An annotation or type hint written above a definition in the same scope still refers to it, since it is evaluated lazily.
+The Python RST adapter takes the same references from the CST adapter, matching nodes by byte offset:
+ask a definition's `Name` child for `referenced_by`, and a use for `references`.
+A use inside a string annotation is the whole string.
+A binding without a `Name` node, such as an import or an `except ... as` name, has no references on the RST adapter.
 
-The native Python `ast.AST` adapter is a lightweight structural adapter and
-does not preserve source trivia in the same way as the lossless Python RST/CST
-adapters. Use the lossless adapter when source-preserving rewriting is needed.
-`PythonRefactoring` parses with the RST adapter by default; pass
-`node_class=PythonCstNode` to use the CST adapter instead. Patterns need the
-RST adapter: on the CST adapter, the `create*` methods of `PythonPatternFactory`
-and `replace_stmt` raise `NotImplementedError`.
+The native Python `ast.AST` adapter is a lightweight structural adapter and does not preserve source trivia in the same way
+as the lossless Python RST/CST adapters.
+Use the lossless adapter when source-preserving rewriting is needed.
+`PythonRefactoring` parses with the RST adapter by default; pass `node_class=PythonCstNode` to use the CST adapter instead.
+Patterns need the RST adapter: on the CST adapter,
+the `create*` methods of `PythonPatternFactory` and `replace_stmt` raise `NotImplementedError`.
 
-The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a
-list field such as `body`, and an `ImportFromModule` for the module of a `from`
-import, leading dots included (`..m` in `from ..m import y`), with `module` and
-`level` as its properties. The name of a `def`, `async def`, `class`,
-parameter or type parameter is its first child, a `Name` node positioned on the
-name, instead of a `name` or `arg` property.
+The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a list field such as `body`,
+and an `ImportFromModule` for the module of a `from` import, leading dots included
+(`..m` in `from ..m import y`), with `module` and `level` as its properties.
+The name of a `def`, `async def`, `class`, parameter or type parameter is its first child, a `Name` node positioned on the name,
+instead of a `name` or `arg` property.
 
-An `ImplicitNode` has position 0, except the `type_params` of a `def`,
-`async def`, `class` or `type` statement: it spans the brackets (`[T, U]`), so
-a rewrite can replace or remove the type parameters as one continuous text
-segment.
+An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
+(`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
 
 ## Classify nodes
 
-`parser_kind` preserves the exact spelling supplied by the parser. Map that
-spelling to the shared vocabulary in a parser-local map:
+`parser_kind` preserves the exact spelling supplied by the parser.
+Map that spelling to the shared vocabulary in a parser-local map:
 
 ```python
 PARSER_KIND_MAP = {
@@ -153,17 +136,16 @@ self.parser_kind = parser_node.kind
 self.semantic_kind = PARSER_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 ```
 
-`semantic_kind` is an optional, coarse shared vocabulary. Use it for broad
-searches, stable display labels, and cross-adapter tests where the shared
-concept is useful. It is not a universal language taxonomy and does not make
-recipes or replacement text portable. Use `parser_kind` or a parser-local
-predicate whenever a recipe depends on exact grammar or parser behavior. Do
-not create a shared nominal class for a parser-only concept.
+`semantic_kind` is an optional, coarse shared vocabulary.
+Use it for broad searches, stable display labels, and cross-adapter tests where the shared concept is useful.
+It is not a universal language taxonomy and does not make recipes or replacement text portable.
+Use `parser_kind` or a parser-local predicate whenever a recipe depends on exact grammar or parser behavior.
+Do not create a shared nominal class for a parser-only concept.
 
 ## Use predicates
 
-Use a parser-local predicate when several parser spellings represent one
-adapter concept, or when the condition combines multiple node fields:
+Use a parser-local predicate when several parser spellings represent one adapter concept,
+or when the condition combines multiple node fields:
 
 ```python
 TYPE_REFERENCE_KINDS = frozenset({"TypeRef", "TYPE_REF"})
@@ -173,20 +155,19 @@ def is_parser_type_reference(node: NodeProtocol) -> bool:
     return node.parser_kind in TYPE_REFERENCE_KINDS
 ```
 
-Patterns are not node classifications. Represent one-node and all-node
-placeholders with `PatternKind.MATCH_ONE` and `PatternKind.MATCH_ALL`.
+Patterns are not node classifications.
+Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `PatternKind.MATCH_ALL`.
 
 ## Equality and display
 
-For equality and hashing, use semantic identity when it is mapped and exact
-parser identity otherwise:
+For equality and hashing, use semantic identity when it is mapped and exact parser identity otherwise:
 
 ```python
 kind_key = semantic_kind if semantic_kind is not SemanticKind.NODE else parser_kind
 ```
 
-Normal AST display is semantic-first. Developer diagnostics can request exact
-parser labels with:
+Normal AST display is semantic-first.
+Developer diagnostics can request exact parser labels with:
 
 ```python
 ASTShower.get_node(node, display_parser_kind=True)
@@ -206,81 +187,71 @@ Add focused tests for:
 - references, when supported
 - default and parser-detail display modes
 
-Use the existing backend tests as the primary contract examples. Cross-backend
-tests establish the `NodeProtocol` matching contract; rewrite, trivia, and
-reparse behavior remain tests and responsibilities of the selected adapter.
+Use the existing backend tests as the primary contract examples.
+Cross-backend tests establish the `NodeProtocol` matching contract; rewrite, trivia,
+and reparse behavior remain tests and responsibilities of the selected adapter.
 
 ## Clang prerequisites
 
-The repository has two independent Clang backends, and they obtain Clang in
-different ways:
+The repository has two independent Clang backends, and they obtain Clang in different ways:
 
 | Backend            | Needs                           | Obtained from                                          |
 | ------------------ | ------------------------------- | ------------------------------------------------------ |
 | `ClangASTNode`     | the `libclang` library          | the pinned `libclang-ng` wheel, installed by `uv sync` |
 | `ClangJsonASTNode` | the `clang` or `clang++` driver | an LLVM installation on the machine                    |
 
-`ClangASTNode` works without extra setup: `clang_ast_node.py` points libclang
-at the bundled native library, so its version is pinned by `pyproject.toml`
-and is identical on every machine.
+`ClangASTNode` works without extra setup: `clang_ast_node.py` points libclang at the bundled native library,
+so its version is pinned by `pyproject.toml` and is identical on every machine.
 
-`ClangJsonASTNode` runs the compiler driver as a subprocess, because
-`-Xclang -ast-dump=json` is a frontend action that the library API does not
-expose. That driver is not part of the Python dependencies and must be
-installed separately. Without it, every `clang_json` test fails.
+`ClangJsonASTNode` runs the compiler driver as a subprocess,
+because `-Xclang -ast-dump=json` is a frontend action that the library API does not expose.
+That driver is not part of the Python dependencies and must be installed separately.
+Without it, every `clang_json` test fails.
 
 ### Determine the required version
 
-Both backends are compared against the same expectations in the cross-backend
-tests, so the driver should have the same LLVM major version as the bundled
-library. The bundled version is the one pinned in `pyproject.toml`. Print the
-LLVM version it corresponds to by running this command from the project
-directory (the folder containing `pyproject.toml`):
+Both backends are compared against the same expectations in the cross-backend tests,
+so the driver should have the same LLVM major version as the bundled library.
+The bundled version is the one pinned in `pyproject.toml`.
+Print the LLVM version it corresponds to by running this command from the project directory (the folder containing `pyproject.toml`):
 
 ```powershell
 uv run python -c "from importlib.metadata import version; print('.'.join(version('libclang-ng').split('.')[:3]))"
 ```
 
-The `libclang-ng` version has four components, such as `22.1.4.2`. The first
-three are the LLVM version, `22.1.4` in this example, and the fourth is the
-wheel build number.
+The `libclang-ng` version has four components, such as `22.1.4.2`.
+The first three are the LLVM version, `22.1.4` in this example, and the fourth is the wheel build number.
 
 ### Install that version
 
-Installing software, especially with administrator or `sudo` rights, gives it
-full control over your system. Only download from the official pages below, and
-read any script before running it with `sudo`.
+Installing software, especially with administrator or `sudo` rights, gives it full control over your system.
+Only download from the official pages below, and read any script before running it with `sudo`.
 
-Install that version from its LLVM release page,
-`https://github.com/llvm/llvm-project/releases/tag/llvmorg-<version>`, for
-example [LLVM 22.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-22.1.4).
-It offers downloads for Windows, Linux, and macOS, each with a signature, and
-describes how to verify a download with it. Make sure the `bin` folder of the
-installation is on `PATH`, or point `RENAISSANCE_CLANG` at the driver as
-described below.
+Install that version from its LLVM release page, `https://github.com/llvm/llvm-project/releases/tag/llvmorg-<version>`,
+for example [LLVM 22.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-22.1.4).
+It offers downloads for Windows, Linux, and macOS, each with a signature, and describes how to verify a download with it.
+Make sure the `bin` folder of the installation is on `PATH`, or point `RENAISSANCE_CLANG` at the driver as described below.
 
-A package manager can be used instead, as long as it installs the same major
-version. Things to know about the common ones:
+A package manager can be used instead, as long as it installs the same major version.
+Things to know about the common ones:
 
-- winget (`LLVM.LLVM`) needs the version exactly as published, such as
-  `22.1.4`; `winget show LLVM.LLVM --versions` lists them. Like the installer
-  from the release page, it installs into `C:\Program Files\LLVM`, which needs
-  administrator rights, and does not add `C:\Program Files\LLVM\bin` to `PATH`.
-- [apt.llvm.org](https://apt.llvm.org/), for Debian, Ubuntu, and WSL, takes the
-  major version and installs version-suffixed binaries such as `clang-22`,
+- winget (`LLVM.LLVM`) needs the version exactly as published, such as `22.1.4`; `winget show LLVM.LLVM --versions` lists them.
+  Like the installer from the release page, it installs into `C:\Program Files\LLVM`, which needs administrator rights,
+  and does not add `C:\Program Files\LLVM\bin` to `PATH`.
+- [apt.llvm.org](https://apt.llvm.org/), for Debian, Ubuntu, and WSL,
+  takes the major version and installs version-suffixed binaries such as `clang-22`,
   while `clang` remains the usually older distribution version.
 - Homebrew has versioned formulas such as `llvm@22`.
 
-Open a new terminal afterwards, so that the updated `PATH` is picked up, and
-check that the driver is reachable and reports the expected version:
+Open a new terminal afterwards, so that the updated `PATH` is picked up,
+and check that the driver is reachable and reports the expected version:
 
 ```powershell
 clang --version
 ```
 
-When `clang` is not recognized even though the install succeeded, its `bin`
-folder is not on `PATH`. Either add it, or point `RENAISSANCE_CLANG` at the
-driver as described below.
+When `clang` is not recognized even though the install succeeded, its `bin` folder is not on `PATH`.
+Either add it, or point `RENAISSANCE_CLANG` at the driver as described below.
 
 ### Select a specific driver
 
@@ -291,14 +262,12 @@ The driver is resolved in this order:
 1. the `RENAISSANCE_CLANG` environment variable
 1. `clang`, or `clang++` for C++, found on `PATH`
 
-When none of these resolves to an executable driver, parsing raises
-`FileNotFoundError` describing these options, rather than failing inside the
-subprocess call.
+When none of these resolves to an executable driver, parsing raises `FileNotFoundError` describing these options,
+rather than failing inside the subprocess call.
 
-Set `RENAISSANCE_CLANG` when `PATH` does not already point at the intended
-driver. This is the normal case on Windows, where the installer leaves `PATH`
-alone, and on Linux, where the LLVM apt repository installs `clang-22` while
-`clang` remains the distribution version:
+Set `RENAISSANCE_CLANG` when `PATH` does not already point at the intended driver.
+This is the normal case on Windows, where the installer leaves `PATH` alone, and on Linux,
+where the LLVM apt repository installs `clang-22` while `clang` remains the distribution version:
 
 ```bash
 export RENAISSANCE_CLANG=/usr/bin/clang++-22
@@ -309,11 +278,10 @@ $env:RENAISSANCE_CLANG = "C:/Program Files/LLVM/bin/clang++.exe"
 & $env:RENAISSANCE_CLANG --version
 ```
 
-The major version of the resolved driver is compared with the pinned
-`libclang-ng` version, and a mismatch raises a warning such as
-`clang++ is LLVM 18 while libclang is pinned to LLVM 22; the ASTs may differ.`
-Only the major version is compared, so any `22.x` driver satisfies a `22.1.4`
-pin. No warning means the versions agree.
+The major version of the resolved driver is compared with the pinned `libclang-ng` version,
+and a mismatch raises a warning such as `clang++ is LLVM 18 while libclang is pinned to LLVM 22; the ASTs may differ.` Only the major
+version is compared, so any `22.x` driver satisfies a `22.1.4` pin.
+No warning means the versions agree.
 
 ## Validation
 
@@ -327,5 +295,4 @@ uv run pyright ./src ./test ./tools ./features
 uv run mkdocs build --strict
 ```
 
-The Clang backends additionally require the setup described in
-[Clang prerequisites](#clang-prerequisites).
+The Clang backends additionally require the setup described in [Clang prerequisites](#clang-prerequisites).

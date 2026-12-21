@@ -12,21 +12,20 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 **Stable ID:** `ARCH-ENVIRONMENT-REGULAR-EXPRESSIONS`
 
-This page summarises the capabilities and limitations of Python's `re` module and the practices we follow when using
-regular expressions for searching and transforming text.
-See the [`re` module documentation](https://docs.python.org/3/library/re.html) and the
-[Regular Expression HOWTO](https://docs.python.org/3/howto/regex.html) for the full reference.
+This page summarises the capabilities and limitations of Python's `re` module and the practices we follow when using regular expressions
+for searching and transforming text.
+See the [`re` module documentation](https://docs.python.org/3/library/re.html)
+and the [Regular Expression HOWTO](https://docs.python.org/3/howto/regex.html) for the full reference.
 
 ## Key conclusions
 
 1. Regular expressions work on both `str` and `bytes`, but a `bytes` pattern matches bytes, not characters.
    Its results therefore depend on the encoding of the input, so `str` is the preferred default.
 1. Python has no built-in transaction or batch mechanism for combining multiple changes.
-   A single `re.sub` call applies all its matches against the original text,
-   but combining several rules or edits requires custom logic.
+   A single `re.sub` call applies all its matches against the original text, but combining several rules or edits requires custom logic.
 1. Python has no built-in operation to modify a single group of a match.
-   The replacement always covers the whole match;
-   modifying a group is done by rebuilding the match, by using lookarounds, or by splicing group spans in a callback.
+   The replacement always covers the whole match; modifying a group is done by rebuilding the match, by using lookarounds,
+   or by splicing group spans in a callback.
 
 ## Capabilities of `re`
 
@@ -79,15 +78,15 @@ pattern.prefixmatch("user@host.com")  # match: group 1 did not match, so the end
 pattern.prefixmatch("<user@host.com")  # None: '<' without '>'
 ```
 
-A conditional accepts at most two branches. Group the alternatives of a branch to use more of them:
+A conditional accepts at most two branches.
+Group the alternatives of a branch to use more of them:
 
 ```python
 re.compile(r"(a)?(?(1)b|c|d)")  # re.PatternError: conditional backref with more than two branches
 re.compile(r"(a)?(?(1)b|(?:c|d))")  # the no-pattern matches 'c' or 'd'
 ```
 
-Python does not support lookaround conditions such as `(?(?=x)then|else)`;
-use two opposite lookarounds instead: `(?=x)then|(?!x)else`.
+Python does not support lookaround conditions such as `(?(?=x)then|else)`; use two opposite lookarounds instead: `(?=x)then|(?!x)else`.
 
 Further reading:
 
@@ -98,8 +97,7 @@ Further reading:
 ## Strings, bytes, and encodings
 
 - A `str` pattern matches decoded Unicode code points, so the file encoding only matters when decoding the file.
-- A `bytes` pattern matches raw bytes:
-  `.` matches a single byte, `\w`, `\d`, `\s` and case-insensitive matching are ASCII-only,
+- A `bytes` pattern matches raw bytes: `.` matches a single byte, `\w`, `\d`, `\s` and case-insensitive matching are ASCII-only,
   and match positions are byte offsets instead of character offsets.
 - UTF-8 is safe for ASCII-only `bytes` patterns: an ASCII byte never occurs inside a multi-byte UTF-8 sequence.
 - UTF-16 and several legacy encodings (for example Shift-JIS) are not safe for `bytes` patterns,
@@ -218,22 +216,23 @@ m.span("w"), m.span("r1"), m.span("r2")  # (4, 7), (8, 11), (12, 15)
 - Use `re.VERBOSE` for complex patterns, so they can contain whitespace and comments.
 - Prefer named groups over numbered groups for readability and stability.
 - Escape literal and user-supplied text with `re.escape()`.
-- Use `fullmatch` for validation; use `\A` and `\z` (`\Z` before Python 3.14) to anchor at the start and end of the whole string,
-  because `^` and `$` change meaning with `MULTILINE`.
+- Use `fullmatch` for validation; use `\A` and `\z`
+  (`\Z` before Python 3.14) to anchor at the start and end of the whole string, because `^` and `$` change meaning with `MULTILINE`.
 - Use non-capturing groups `(?:...)` when the capture is not needed.
 
 ### Text and encoding
 
-- Prefer `str`. Omit `encoding` for the default UTF-8 encoding; provide it only for a different encoding.
+- Prefer `str`.
+    Omit `encoding` for the default UTF-8 encoding; provide it only for a different encoding.
 - Use `bytes` patterns only for byte offsets, `mmap`, or binary data, and only on UTF-8 input with ASCII patterns.
-- Preserve line endings when rewriting files by opening them with `newline=""`,
-  and handle a byte order mark explicitly, for example with the `utf-8-sig` encoding.
+- Preserve line endings when rewriting files by opening them with `newline=""`, and handle a byte order mark explicitly,
+  for example with the `utf-8-sig` encoding.
 
 ### Performance and safety
 
 - Compile patterns that are reused, for example at module level.
-- Avoid nested or ambiguous quantifiers such as `(a+)+` or `(.*)*`:
-  they cause catastrophic backtracking, which is a denial-of-service risk on untrusted input.
+- Avoid nested or ambiguous quantifiers such as `(a+)+` or `(.*)*`: they cause catastrophic backtracking,
+  which is a denial-of-service risk on untrusted input.
   Use atomic groups or possessive quantifiers (Python 3.11+), or limit the input size.
 - Prefer `finditer` over `findall` for large inputs or when match positions are needed.
 
@@ -247,7 +246,7 @@ m.span("w"), m.span("r1"), m.span("r2")  # (4, 7), (8, 11), (12, 15)
 
 ### When not to use regular expressions
 
-- Do not use regular expressions to transform source code or other structured languages:
-  they cannot reliably handle nesting, strings, and comments.
+- Do not use regular expressions to transform source code or other structured languages: they cannot reliably handle nesting, strings,
+  and comments.
   Use a parser instead, such as `ast`, `tokenize`, `libcst`, or tree-sitter.
 - Regular expressions remain useful within such tools for token-level checks or for matching inside the text of a node.

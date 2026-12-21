@@ -213,5 +213,9 @@ MD013.line-length = 140
 MD013.heading-line-length = 140
 MD013.tables = false
 MD013.code-blocks = false
+MD013.reflow = true
+MD013.reflow-mode = "semantic-line-breaks"
 MD060.enabled = true
 MD060.style = "aligned"
+# CLA.md is a legal text: reflow must not change it unnoticed in a review.
+per-file-ignores."CLA.md" = [ "MD013" ]

@@ -69,7 +69,8 @@ Document the design decisions that determine how <topic> is implemented.
 
 ### When to use this template
 
-Use this template for pages in `docs/developer/architecture/` that record design decisions for a specific topic, subsystem, or workflow step.
+Use this template for pages in `docs/developer/architecture/` that record design decisions for a specific topic, subsystem,
+or workflow step.
 
 ### Anchor and stable ID conventions
 

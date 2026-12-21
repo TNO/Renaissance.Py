@@ -26,10 +26,8 @@ See [Analysis](user/concepts/analysis.md).
 
 ### Ancestor
 
-An AST node that contains another node within its subtree, at any depth,
-including the node itself.
-A *proper ancestor* excludes the node itself; the direct parent is the nearest
-proper ancestor.
+An AST node that contains another node within its subtree, at any depth, including the node itself.
+A *proper ancestor* excludes the node itself; the direct parent is the nearest proper ancestor.
 
 ### Append
 
@@ -38,8 +36,8 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### AST (Abstract Syntax Tree)
 
-A hierarchical representation of source code produced by a compiler front-end,
-abstracting over syntactic details such as whitespace, comments, and delimiters.
+A hierarchical representation of source code produced by a compiler front-end, abstracting over syntactic details such as whitespace,
+comments, and delimiters.
 See [Matching](user/concepts/matching.md).
 
 ### Automation
@@ -59,19 +57,17 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Code base
 
-The full set of production, validation, and
-supporting artifacts — including source code, tests, build scripts, and documentation —
+The full set of production, validation, and supporting artifacts — including source code, tests, build scripts, and documentation —
 that together constitute a software system.
 A code base is typically multi-language, multi-project, and evolves over decades.
 See [Evolving and maintaining code](user/concepts/code-base-evolution-and-maintenance.md).
 
 ### Collection of changes
 
-The act of registering one or more [changes](#change) against a syntax tree during
-the *collect* step of a [rewrite step](#rewrite-step), before any changes are
-committed. The sequence in which changes are registered is the *collection order*,
-which affects output ordering only when the same operator is applied multiple times
-to the same node.
+The act of registering one or more [changes](#change) against a syntax tree during the *collect* step of a [rewrite step](#rewrite-step),
+before any changes are committed.
+The sequence in which changes are registered is the *collection order*,
+which affects output ordering only when the same operator is applied multiple times to the same node.
 See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Composition
@@ -90,10 +86,8 @@ See [Matching](user/concepts/matching.md).
 
 ### Descendant
 
-An AST node contained within the subtree of another node, at any depth,
-including the node itself.
-A *proper descendant* excludes the node itself; the direct children are the nearest
-proper descendants.
+An AST node contained within the subtree of another node, at any depth, including the node itself.
+A *proper descendant* excludes the node itself; the direct children are the nearest proper descendants.
 
 ### Dominated change
 
@@ -123,9 +117,9 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Integration
 
-A parser-specific bridge (e.g., tree-sitter, Clang, Python's `ast` module) that makes a parser's native
-nodes conform to the core [AST](#ast-abstract-syntax-tree) node's `Protocol`, implemented as a wrapper, an
-adapter, or via duck typing.
+A parser-specific bridge (e.g., tree-sitter, Clang, Python's `ast` module)
+that makes a parser's native nodes conform to the core [AST](#ast-abstract-syntax-tree) node's `Protocol`, implemented as a wrapper,
+an adapter, or via duck typing.
 See [ADR 14](developer/architecture/adr/14_code_repositories.md).
 
 ---
@@ -139,8 +133,8 @@ See [Matching](user/concepts/matching.md).
 
 ### Matching
 
-The process of locating occurrences in source code that satisfy a pattern,
-governed by a conceptual view that defines granularity, structure, classification, and equality.
+The process of locating occurrences in source code that satisfy a pattern, governed by a conceptual view that defines granularity,
+structure, classification, and equality.
 See [Matching](user/concepts/matching.md).
 
 ---
@@ -149,10 +143,9 @@ See [Matching](user/concepts/matching.md).
 
 ### Node (AST node)
 
-A single element in an [AST](#ast-abstract-syntax-tree), representing a syntactic
-construct such as a statement, expression, identifier, or punctuation token.
-Every node has a [range](#range) in the original source text, defined by its
-start and end position.
+A single element in an [AST](#ast-abstract-syntax-tree), representing a syntactic construct such as a statement, expression, identifier,
+or punctuation token.
+Every node has a [range](#range) in the original source text, defined by its start and end position.
 See [Matching](user/concepts/matching.md).
 
 ---
@@ -181,29 +174,29 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 ### Range
 
 A contiguous region of the original source text, expressed as a start and end offset.
-Every AST [node](#node-ast-node) has a range; the range of a [replacement](#replacement)
-is derived from the range of the replaced node or sequence of nodes.
+Every AST [node](#node-ast-node) has a range;
+the range of a [replacement](#replacement) is derived from the range of the replaced node or sequence of nodes.
 See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Recipe
 
-A combination of multiple standard analyses and transformations (rules) applied in a coordinated way to
-perform a non-trivial refactoring; more powerful than a single find / filter / modify rule.
+A combination of multiple standard analyses and transformations (rules) applied in a coordinated way to perform a non-trivial refactoring;
+more powerful than a single find / filter / modify rule.
 See [ADR 14](developer/architecture/adr/14_code_repositories.md).
 
 ### Rejuvenation
 
-A concrete, runnable application of [Renaissance](#renaissance) that evolves a [code base](#code-base) in
-response to change, so that it keeps delivering value. That change originates from one of three sources:
+A concrete, runnable application of [Renaissance](#renaissance) that evolves a [code base](#code-base) in response to change,
+so that it keeps delivering value.
+That change originates from one of three sources:
 
 - the **customer** — e.g., additional or changed requirements;
-- the **organization** — e.g., business strategy, process, or structure (see the BAPO model: Business,
-  Architecture, Process, Organisation); or
-- the **environment** — e.g., the language, dependency, library, OS, or tooling versions a code base
-  relies on.
+- the **organization** — e.g., business strategy, process, or structure
+  (see the BAPO model: Business, Architecture, Process, Organisation); or
+- the **environment** — e.g., the language, dependency, library, OS, or tooling versions a code base relies on.
 
-Transpilation (translating from one programming language to another) and migration (moving to a new
-language, dependency, or tooling version) are approaches used to respond to such change.
+Transpilation (translating from one programming language to another) and migration
+(moving to a new language, dependency, or tooling version) are approaches used to respond to such change.
 See [ADR 14](developer/architecture/adr/14_code_repositories.md).
 
 ### Removal
@@ -213,8 +206,8 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Renaissance
 
-The parser-agnostic core of the project: the unified AST model, match-pattern engine, rewriter, and other
-language- and parser-agnostic components.
+The parser-agnostic core of the project: the unified AST model, match-pattern engine, rewriter,
+and other language- and parser-agnostic components.
 See [ADR 14](developer/architecture/adr/14_code_repositories.md).
 
 ### Replacement
@@ -224,8 +217,8 @@ See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ### Rewrite step
 
-The sequential process of (1) parsing source code, (2) collecting [changes](#change), and
-(3) committing those changes to produce modified source code.
+The sequential process of (1) parsing source code, (2) collecting [changes](#change),
+and (3) committing those changes to produce modified source code.
 See [Rewrite semantics](user/concepts/rewrite-semantics.md).
 
 ---

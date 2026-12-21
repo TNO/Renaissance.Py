@@ -8,8 +8,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 # Tree-sitter integration
 
-This package parses C++ and Java with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) into an `LST` of
-`LSTNode`s, on which the generic matcher and rewriter work.
+This package parses C++ and Java with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) into an `LST` of `LSTNode`s,
+on which the generic matcher and rewriter work.
 The grammars are the dependencies `tree-sitter-cpp` and `tree-sitter-java`, which `uv sync` installs.
 
 ## Modules
@@ -18,8 +18,8 @@ The grammars are the dependencies `tree-sitter-cpp` and `tree-sitter-java`, whic
 - `lst.py`: `LST` and `LSTNode`.
 - `kinds.py`: `TREE_SITTER_KIND_MAP`, from tree-sitter node kinds to `SemanticKind`s.
 - `factory.py`: `TreeSitterPatternFactory` builds patterns with `$x` and `$$x` placeholders.
-- `extractor.py`: `Extractor` finds patterns in code; `JavaCodeGraphExtractor` and `CppCodeGraphExtractor` build a
-  graph of files, functions and calls.
+- `extractor.py`: `Extractor` finds patterns in code; `JavaCodeGraphExtractor` and `CppCodeGraphExtractor` build a graph of files,
+  functions and calls.
 - `visualizer.py`: `LstVisualizer` renders an `LST` as a Mermaid diagram.
 
 ## Example
@@ -37,8 +37,8 @@ matches = Extractor(factory, ["$f($x);"]).run("foo(1);")
 
 ## Clang
 
-`ClangAdapter` in `integrations/clang/clang_adapter.py` builds the same `LST` with libclang, which resolves includes
-and expands macros. libclang comes with the `libclang-ng` dependency.
+`ClangAdapter` in `integrations/clang/clang_adapter.py` builds the same `LST` with libclang,
+which resolves includes and expands macros. libclang comes with the `libclang-ng` dependency.
 
 ```python
 from renaissance.integrations.clang.clang_adapter import ClangAdapter

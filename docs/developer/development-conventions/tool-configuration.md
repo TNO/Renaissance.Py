@@ -15,5 +15,5 @@ To keep the repository free of files for each tool, such as linters, type checke
 1. Use the root of the repository only when the tool supports no other location, such as `.editorconfig`,
    `.gitattributes` or `.coderabbit.yml`.
 
-A configuration file holds only the tool's settings. Rules and guidance belong in the documentation, and for AI agents
-in [`AGENTS.md`](../agents.md).
+A configuration file holds only the tool's settings.
+Rules and guidance belong in the documentation, and for AI agents in [`AGENTS.md`](../agents.md).

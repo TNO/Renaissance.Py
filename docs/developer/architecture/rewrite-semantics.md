@@ -29,12 +29,10 @@ yet a prepend or an append on exactly the units that are replaced must still be 
 even though its location lies within the text range of that replacement.
 Stated over text ranges, the rule thus needs an exception that cannot be expressed in text ranges alone.
 
-Stated over units the exception disappears:
-a change is ignored when the units of a replacement contain its units,
+Stated over units the exception disappears: a change is ignored when the units of a replacement contain its units,
 and insertions on the same units are not contained, hence not ignored.
-The AST-based view gives a second reason:
-a node and one of its descendants can have equal text ranges - e.g., a declaration statement node
-and the declaration node it contains in the CDT parser - so their text ranges cannot tell them apart,
+The AST-based view gives a second reason: a node and one of its descendants can have equal text ranges - e.g.,
+a declaration statement node and the declaration node it contains in the CDT parser - so their text ranges cannot tell them apart,
 whereas their units can.
 
 **Decision**:
@@ -53,11 +51,9 @@ The following behaviours are possible when such a situation occurs:
 * **keep-last**: drop earlier collected changes and keep the last one
 * **reject**: reject the combination and stop processing.
 
-Diagnostics may be produced in addition to the selected behaviour
-(e.g., warnings for keep-first/keep-last, errors for reject).
+Diagnostics may be produced in addition to the selected behaviour (e.g., warnings for keep-first/keep-last, errors for reject).
 
-The reject behaviour is independent of the order in which changes are collected,
-whereas keep-first and keep-last depend on that order.
+The reject behaviour is independent of the order in which changes are collected, whereas keep-first and keep-last depend on that order.
 
 **Decision**:
 
@@ -67,8 +63,8 @@ For simplicity, we have decided that
 
 Note that removing two overlapping sequences of nodes is treated the same as replacing them and thus considered an impossible change.
 
-Combining changes on nodes from different roots is also an impossible change - see
-[Position consistency](position-consistency.md) for why this is rejected rather than applied.
+Combining changes on nodes from different roots is also an impossible change - see [Position consistency](position-consistency.md)
+for why this is rejected rather than applied.
 
 ## Repeated changes
 
@@ -79,11 +75,10 @@ To give some examples,
 * a node is prepended with the same text multiple times.
 
 The behaviour of a change could be [idempotent](https://en.wikipedia.org/wiki/Idempotence) or not.
-Furthermore, who makes this decision? The user or the framework?
+Furthermore, who makes this decision?
+The user or the framework?
 
-**Decision**:
-Based on our experience with Renaissance that
-many features were never needed by high-quality transformations,
+**Decision**: Based on our experience with Renaissance that many features were never needed by high-quality transformations,
 we have decided to keep the rules as simple as possible.
 
 1. The behaviour of changes is not configurable by the user, but fixed by the framework.
@@ -91,11 +86,9 @@ we have decided to keep the rules as simple as possible.
 
 Note that non-idempotence results in quite different behaviours, depending on the kind of change:
 
-* **Replacements**:
-  replacing the same node twice is considered an impossible combination - even when the replacement is the same.
+* **Replacements**: replacing the same node twice is considered an impossible combination - even when the replacement is the same.
 
-* **Insertions**:
-  The same text can be appended multiple times to the same node.
+* **Insertions**: The same text can be appended multiple times to the same node.
   The text will be inserted as many times as the number of appends.
 
 ## Combinations at the same text location
@@ -117,19 +110,19 @@ Options include
 We have chosen
 
 1. When different AST-nodes are involved to order based on AST structure, e.g., for prepends, appends, and surrounds of different AST nodes
-1. When the same AST-node is involved to order based on the (reversed) order of insertion into the collection of changes -
-see [Particular combinations](../../user/concepts/rewrite-semantics.md#particular-combinations) in the concept page for how the
-direction depends on the operator (prepends/surround-before-texts vs. appends/surround-after-texts) and for concrete examples.
+1. When the same AST-node is involved to order based on the (reversed) order of insertion into the collection of changes - see
+    [Particular combinations](../../user/concepts/rewrite-semantics.md#particular-combinations) in the concept page for how the direction
+    depends on the operator (prepends/surround-before-texts vs. appends/surround-after-texts) and for concrete examples.
 
 ## TO BE Removed?
 
-The following text is already covered by previous remarks, yet without some details. Are the details relevant, useful for our developers?
+The following text is already covered by previous remarks, yet without some details.
+Are the details relevant, useful for our developers?
 
 ### Corner case: Identical replacements
 
 Replacing the same AST node with different texts is not possible.
-For the corner case of replacing the same AST node more than once with the same text,
-different behaviours are possible:
+For the corner case of replacing the same AST node more than once with the same text, different behaviours are possible:
 
 1. error: the combination of replacements is considered invalid and an error is raised.
 1. [idempotent](https://en.wikipedia.org/wiki/Idempotence):
@@ -155,6 +148,5 @@ different behaviours are possible:
 
 **Decision**:
 
-This framework adopts non-idempotent insertion semantics:
-applying append, prepend, or surround multiple times to the same AST node results in repeated insertions,
-even when the inserted text is identical.
+This framework adopts non-idempotent insertion semantics: applying append, prepend,
+or surround multiple times to the same AST node results in repeated insertions, even when the inserted text is identical.

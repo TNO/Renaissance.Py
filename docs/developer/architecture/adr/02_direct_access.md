@@ -32,25 +32,25 @@ Authors:
 
 ## Context
 
-The goal of this ADR is to allow the developer of a new language for Renaissance
-to create refactorings that is expressive and concise
+The goal of this ADR is to allow the developer of a new language for Renaissance to create refactorings that is expressive and concise
 
-Direct access refers to exposing node fields and attributes using a Pythonic style (e.g., `function_definition.body`, `function_definition.name`)
+Direct access refers to exposing node fields and attributes using a Pythonic style
+(e.g., `function_definition.body`, `function_definition.name`)
 
 rather than using children and properties such as `function_definition.children[3].children` or `function_definition.properties['name']`.
 This allows for natural attribute access, simpler metaprogramming, and compatibility with Python tooling and idioms.
 
 ## Decision
 
-Adopt a Pythonic direct-access convention for node definitions. Nodes may declare a `_fields`(as in CPython's `ast`
-module) that names structural fields. Consumers and tools should read these fields rather than
-relying on children and properties methods. Implementations should still provide stable,
-documented APIs for direct ast node manipulation.
+Adopt a Pythonic direct-access convention for node definitions.
+Nodes may declare a `_fields`(as in CPython's `ast` module) that names structural fields.
+Consumers and tools should read these fields rather than relying on children and properties methods.
+Implementations should still provide stable, documented APIs for direct ast node manipulation.
 
 ## Implementation notes
 
-`ASTExtension` in `src/renaissance/integrations/python/ast/ast_node.py` derives the matcher's properties and
-children from the `_fields` of CPython's `ast` nodes:
+`ASTExtension` in `src/renaissance/integrations/python/ast/ast_node.py` derives the matcher's properties
+and children from the `_fields` of CPython's `ast` nodes:
 
 ```python
 class ASTExtension:
@@ -69,8 +69,8 @@ class ASTExtension:
 
 ## Rationale
 
-Using Python conventions reduces boilerplate, makes code easier to inspect and manipulate, and aligns with developer
-expectations in a Python project.
+Using Python conventions reduces boilerplate, makes code easier to inspect and manipulate,
+and aligns with developer expectations in a Python project.
 
 ## Consequences
 

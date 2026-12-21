@@ -28,12 +28,12 @@ When a match is found, the modify step either replaces the entire match or perfo
 ### Replace vs manipulate
 
 **Replace** substitutes the entire matched node with new text or a new pattern.
-**Manipulate** performs targeted modifications within the match, such as inserting text before
-a placeholder or replacing a placeholder within the match.
+**Manipulate** performs targeted modifications within the match,
+such as inserting text before a placeholder or replacing a placeholder within the match.
 
 Code owners typically prefer minimally invasive changes: layout should be preserved and comments should not be removed.
-Because whitespace and comments are ignored when building an AST, manipulation within the match produces
-smaller diffs that are easier for code owners to review and accept.
+Because whitespace and comments are ignored when building an AST,
+manipulation within the match produces smaller diffs that are easier for code owners to review and accept.
 
 #### Decision
 
@@ -75,8 +75,8 @@ Correctness of the final code is not guaranteed by text replacement.
 
 The user is responsible for ensuring that removal of an AST node results in correct code.
 
-For efficiency, it is recommended that the [standard libraries](standard-libraries.md#ast-aware-removal-of-node)
-provide, for each language, functionality for correct removal of an AST node in all situations.
+For efficiency, it is recommended that the [standard libraries](standard-libraries.md#ast-aware-removal-of-node) provide, for each language,
+functionality for correct removal of an AST node in all situations.
 
 ### Meta data
 
@@ -86,8 +86,7 @@ A file and folder, including their meta-data, are only allowed to change when th
 
 ### Identity transformations
 
-An identity transformation, like a node replaced by itself, is a corner case
-in which nothing syntactically and semantically changes.
+An identity transformation, like a node replaced by itself, is a corner case in which nothing syntactically and semantically changes.
 
 Should an identity transformation be considered a change?
 
@@ -97,8 +96,7 @@ As file access is slow, preventing unnecessary file access will improve executio
 
 Scarce resources are needed to develop and maintain the logic to check for real, non-trivial changes.
 
-A transformation can always be designed, e.g., by including an equality check,
-to not perform the identity transformation.
+A transformation can always be designed, e.g., by including an equality check, to not perform the identity transformation.
 
 #### Decision - Identity transformations
 

@@ -33,32 +33,29 @@ Authors:
 
 ## Context
 
-The goal of this ADR is to clarify the distinction between code factories and pattern factories in the
-Renaissance project.
+The goal of this ADR is to clarify the distinction between code factories and pattern factories in the Renaissance project.
 
-In the current implementation a pattern is just an AST node. This is not desirable: while a pattern may be
-realized using an AST node under the hood, it may also carry additional information that has no place in a
-plain AST node.
+In the current implementation a pattern is just an AST node.
+This is not desirable: while a pattern may be realized using an AST node under the hood,
+it may also carry additional information that has no place in a plain AST node.
 
-For example, to pattern-match `create_expression('$x')` it is convenient for the pattern to also record the
-desired syntactic kind (expression, statement, declaration, …). Without that extra information the correct
-kind must be inferred from the surrounding context — which is possible in most cases (as demonstrated by an
-earlier prototype) but is fragile and adds complexity to the matcher.
+For example, to pattern-match `create_expression('$x')` it is convenient for the pattern to also record the desired syntactic kind
+(expression, statement, declaration, …).
+Without that extra information the correct kind must be inferred from the surrounding context — which is possible in most cases
+(as demonstrated by an earlier prototype) but is fragile and adds complexity to the matcher.
 
-Having a separate `Pattern` type that wraps an AST node and adds metadata makes both the code factory and
-the pattern factory first-class concepts with clearly separated responsibilities.
+Having a separate `Pattern` type that wraps an AST node and adds metadata makes both the code factory
+and the pattern factory first-class concepts with clearly separated responsibilities.
 
 ## Decision
 
 Introduce two distinct factory families:
 
-- **Code factories** — turn source-code snippets (given a syntactic context: statement, declaration,
-  expression, …) into plain AST nodes.
-- **Pattern factories** — create `Pattern` objects that are used for matching. A `Pattern` wraps an AST node
-  and additionally records the expected syntactic kind and any other match-time metadata.
+- **Code factories** — turn source-code snippets (given a syntactic context: statement, declaration, expression, …) into plain AST nodes.
+- **Pattern factories** — create `Pattern` objects that are used for matching.
+  A `Pattern` wraps an AST node and additionally records the expected syntactic kind and any other match-time metadata.
 
-A `Pattern` is therefore **not** an AST node; it is a separate value type that holds an AST node together
-with matching metadata.
+A `Pattern` is therefore **not** an AST node; it is a separate value type that holds an AST node together with matching metadata.
 
 ## Implementation notes
 
@@ -67,10 +64,9 @@ with matching metadata.
     - `kind: SyntacticKind` — the expected kind (e.g., `EXPRESSION`, `STATEMENT`, `DECLARATION`).
     - Optional: captured variable names, constraints, etc.
 - Code factories (`code_factory`) accept a source snippet and a `SyntacticKind` and return an `AstNode`.
-- Pattern factories (`pattern_factory`) accept a source snippet with placeholders (e.g., `$x`) and a
-  `SyntacticKind` and return a `Pattern`.
-- The matcher operates on `Pattern` objects, not raw `AstNode` objects, so it can exploit the stored `kind`
-  without re-inferring it from context.
+- Pattern factories (`pattern_factory`) accept a source snippet with placeholders (e.g., `$x`) and a `SyntacticKind` and return a `Pattern`.
+- The matcher operates on `Pattern` objects, not raw `AstNode` objects,
+  so it can exploit the stored `kind` without re-inferring it from context.
 
 ```python
 from dataclasses import dataclass
@@ -106,10 +102,11 @@ matches = matcher.find(tree, expr_pattern)
 
 ## Rationale
 
-Keeping `Pattern` separate from `AstNode` respects the single-responsibility principle: AST nodes represent
-source structure; patterns represent match intent. Encoding the syntactic kind directly in the `Pattern`
-eliminates the need for fragile context inference in the matcher and makes pattern creation explicit and
-self-documenting. The two factory families mirror this separation cleanly.
+Keeping `Pattern` separate from `AstNode` respects the single-responsibility principle: AST nodes represent source structure;
+patterns represent match intent.
+Encoding the syntactic kind directly in the `Pattern` eliminates the need for fragile context inference in the matcher
+and makes pattern creation explicit and self-documenting.
+The two factory families mirror this separation cleanly.
 
 ## Consequences
 
@@ -127,10 +124,11 @@ Negative:
 
 ## Alternatives considered
 
-- Reuse `AstNode` as pattern (current approach) — rejected because it conflates structural representation
-  with match metadata and requires fragile kind inference in the matcher.
-- Subclass `AstNode` to create `PatternNode` — rejected because inheritance couples the pattern type to the
-  node hierarchy and still requires carrying extra fields not appropriate for plain nodes.
+- Reuse `AstNode` as pattern (current approach) —
+  rejected because it conflates structural representation with match metadata and requires fragile kind inference in the matcher.
+- Subclass `AstNode` to create `PatternNode` —
+  rejected because inheritance couples the pattern type to the node hierarchy and still requires carrying extra fields not appropriate
+  for plain nodes.
 
 ## Related decisions
 

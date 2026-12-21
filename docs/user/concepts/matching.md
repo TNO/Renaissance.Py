@@ -24,19 +24,23 @@ Finding matches is not absolute but depends on the conceptual view of the object
 
 For example, a conceptual view on text is defined by a set of dimensions, such as:
 
-* **Granularity:** What is the smallest element? E.g., character or word.
+* **Granularity:** What is the smallest element?
+    E.g., character or word.
 * **Structure:** Is the text a flat sequence or a hierarchy, with chapters, sections, and paragraphs?
-* **Classification:** What classes of elements exist? E.g., nouns, verbs, numbers, email addresses, exclamations, and questions.
-* **Equality:** When are two elements considered equal? E.g., is case relevant (e.g., `here`, `Here`, `HERE`)?
+* **Classification:** What classes of elements exist?
+    E.g., nouns, verbs, numbers, email addresses, exclamations, and questions.
+* **Equality:** When are two elements considered equal?
+    E.g., is case relevant (e.g., `here`, `Here`, `HERE`)?
 
-The different conceptual views lead to different matching outcomes. For example:
+The different conceptual views lead to different matching outcomes.
+For example:
 
 * `a` and `A` are different characters, but might represent the same letter.
 * `here` and `there` are different words, but the sequence of characters `here` occurs within `there` under a character-based view.
 * A chapter and a section might share the same title, e.g., `Introduction`.
 
-[Table 1.1](#matching-table-text_examples) clearly illustrates the difference in finding matches,
-i.e., whether a needle occurs within a haystack, for several conceptual views.
+[Table 1.1](#matching-table-text_examples) clearly illustrates the difference in finding matches, i.e.,
+whether a needle occurs within a haystack, for several conceptual views.
 
 /// html | figure#matching-table-text_examples
 
@@ -50,9 +54,9 @@ _Table 1.1: Examples of whether a match is present under several conceptual view
 
 ///
 
-Text editors provide options that influence matching,
-such as case sensitivity, whole-word matching, and pattern-based descriptions using regular expressions,
-which correspond respectively to the conceptual-view dimensions of equality, granularity, and classification.
+Text editors provide options that influence matching, such as case sensitivity, whole-word matching,
+and pattern-based descriptions using regular expressions, which correspond respectively to the conceptual-view dimensions of equality,
+granularity, and classification.
 See for example [Figure 1.1](#matching-equal-notepadplusplus-find) that shows options supported by Notepad++.
 
 /// html | figure#matching-equal-notepadplusplus-find
@@ -100,8 +104,8 @@ Matches can also be found based on a pattern.
 A pattern can contain placeholders, also known as a meta variables, holes, or wildcards, to represent its variable parts.
 A pattern can contain back references, either by name or position, to express constraints between parts of the pattern.
 Each match found corresponds to an element that adheres to that pattern, i.e., the element is an instance of the pattern.
-As in the previous sections, the result of pattern matching depends on the conceptual view,
-in particular on the chosen granularity, structure, classification, and equality.
+As in the previous sections, the result of pattern matching depends on the conceptual view, in particular on the chosen granularity,
+structure, classification, and equality.
 The following subsections contain examples showing that different conceptual views may yield different matches on the same input.
 
 ### Regular-expression patterns
@@ -127,9 +131,11 @@ MyPrint((a + 12) * matrix[0][1])
 
 However, the matches — `MyPrint(name, "is", age, "years (old)` and `MyPrint((a+12)` — do not correspond to function calls.
 
-The inability to capture all function calls is not specific to this particular pattern, but reflects a fundamental limitation of regular expressions.
+The inability to capture all function calls is not specific to this particular pattern,
+but reflects a fundamental limitation of regular expressions.
 Regular expressions lack the expressive power to represent unbounded hierarchical structure.
-Consequently, regular expressions cannot match arbitrarily deep nesting of balanced delimiters, such as parentheses, quotes, brackets, and braces.
+Consequently, regular expressions cannot match arbitrarily deep nesting of balanced delimiters, such as parentheses, quotes, brackets,
+and braces.
 
 ### Structure-based patterns
 
@@ -171,8 +177,8 @@ MyPrint((a + 12) * matrix[0][1])
 
 AST-based patterns respect the grammar of the language and distinguish syntactic constructs precisely.
 However, they do not account for semantic properties, such as the type of an argument.
-Consequently, AST-based patterns cannot distinguish between the distinct overloads of a function,
-e.g., `MyPrint(string)` and `MyPrint(int)` in the previous example.
+Consequently, AST-based patterns cannot distinguish between the distinct overloads of a function, e.g.,
+`MyPrint(string)` and `MyPrint(int)` in the previous example.
 
 ## 2. Pattern language
 
@@ -189,7 +195,8 @@ Patterns may use ordinary source notation already known to developers.
 
 A placeholder may occur more than once in a pattern.
 Every occurrence of a placeholder, except the first, is a _back reference_.
-By repeating a placeholder, a pattern expresses an equivalence constraint: all occurrences of the placeholder must be bound to equivalent values.
+By repeating a placeholder, a pattern expresses an equivalence constraint:
+all occurrences of the placeholder must be bound to equivalent values.
 What equivalent means depends on the conceptual view:
 
 * for ASTs, the bound nodes must be of the same kind and syntactically equivalent;
@@ -197,11 +204,9 @@ What equivalent means depends on the conceptual view:
 
 For ASTs, the kind of a repeated placeholder is not determined by its first occurrence.
 It is the kind of the largest AST node that fits every occurrence.
-For example, in the C++ pattern `$x = $x + $v;`,
-the first `$x` can only bind an lvalue expression,
-while the second occurrence is, on its own, an implicit lvalue-to-rvalue conversion around that expression.
-Hence, `$x` binds the variable reference `a` at both occurrences,
-and the pattern matches `a = a + 1;` but not `a = b + 1;`.
+For example, in the C++ pattern `$x = $x + $v;`, the first `$x` can only bind an lvalue expression, while the second occurrence is,
+on its own, an implicit lvalue-to-rvalue conversion around that expression.
+Hence, `$x` binds the variable reference `a` at both occurrences, and the pattern matches `a = a + 1;` but not `a = b + 1;`.
 
 ## 3. Nested matches
 
