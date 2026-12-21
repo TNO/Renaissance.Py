@@ -199,7 +199,7 @@ RST_NODE_COMPARER = NodeComparer(
 
 The comparer uses the exact parser kind, because different constructs can share a semantic kind:
 `yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
-The names of a `global` or `nonlocal` statement must be compared too ([issue 326](https://github.com/TNO/Renaissance.Py/issues/326)).
+The names of a `global` or `nonlocal` statement must be compared too.
 
 `CST_NODE_COMPARER` skips the children that only lay out the code: whitespace, comments, line ends, commas, semicolons and brackets.
 Code that differs only in layout is then equal, as on `ast`.
@@ -222,7 +222,7 @@ LST_NODE_COMPARER = NodeComparer(
 A rewrite keeps the irrelevant nodes inside the code that a placeholder binds.
 A `$$x` placeholder binds the code from its first to its last relevant node.
 
-Tree-sitter and Clang nodes must use identity `==` too ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
+Tree-sitter and Clang nodes must use identity `==` too.
 
 Normal AST display is semantic-first.
 Developer diagnostics can request exact parser labels with:
