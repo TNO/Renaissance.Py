@@ -6,16 +6,15 @@
 
 """Tests that a pattern matches the same code, with the same captures, on both Python backends."""
 
-lazy from collections.abc import Sequence
-
 import pytest
 from hamcrest import assert_that, calling, empty, equal_to, has_length, raises
 
+from python.ast.backends import captured_code, find_matches, on_both_backends
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree.match_finder import match_pattern
-lazy from renaissance.syntax_tree.match_finder import PatternMatch
+lazy from python.ast.backends import PythonNodeType
 
 STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, `*a` is an expression like any other, so `$x` matches it, see #503."
@@ -26,23 +25,18 @@ DECORATORS_ARE_ONE_NODE = pytest.mark.xfail(
 KEYWORDS_AND_DOTS_NOT_CAPTURED = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On libcst, `**$$kws` matches only `**` arguments, and `$m` no dots before a module name."
 )
+PLACEHOLDER_OF_TWO_KINDS = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="On ast, `$f` is a statement in one place and an expression in the other, see #400."
+)
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
 
-def _find(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> Sequence[PatternMatch]:
-    """Return the matches of pattern in the statements of code, both parsed into nodes of node_type."""
-    patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
-    return match_pattern(node_type.load_from_text(code).children, patterns)
-
-
-def _captures(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> list[dict[str, list[str]]]:
+def _captures(node_type: PythonNodeType, pattern: str, code: str) -> list[dict[str, list[str]]]:
     """Return, for each match of pattern in code, the code that each placeholder captures."""
-    return [
-        {name: [node.signature for node in nodes] for name, nodes in match.expansions.items()} for match in _find(node_type, pattern, code)
-    ]
+    return [captured_code(match) for match in find_matches(node_type, pattern, code)]
 
 
-@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+@on_both_backends
 class TestPatternOnBothBackends:
     """Tests that a pattern matches the same code, with the same captures, on both Python backends."""
 
@@ -86,7 +80,7 @@ class TestPatternOnBothBackends:
     )
     def test_placeholder_captures_the_code_it_stands_for(
         self,
-        node_type: type[PythonRstNode | PythonCstNode],
+        node_type: PythonNodeType,
         pattern: str,
         code: str,
         captures: dict[str, list[str]],
@@ -112,16 +106,30 @@ class TestPatternOnBothBackends:
             pytest.param(GENERIC_FUNCTION_PATTERN, "def f[T](x: int): pass\n", id="annotation-is-another-type"),
         ],
     )
-    def test_pattern_does_not_match_other_code(self, node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
+    def test_pattern_does_not_match_other_code(self, node_type: PythonNodeType, pattern: str, code: str) -> None:
         """A pattern does not match code that differs outside its placeholders, or that fills one placeholder with different code."""
-        assert_that(_find(node_type, pattern, code), empty())
+        assert_that(find_matches(node_type, pattern, code), empty())
 
-    def test_decorator_pattern_matches_the_decorator(self, node_type: type[PythonRstNode | PythonCstNode]) -> None:
+    @pytest.mark.parametrize(
+        ("code", "expected_count"),
+        [
+            pytest.param("def f(): pass\n", 0, id="none"),
+            pytest.param("@a\ndef f(): pass\n", 1, id="one"),
+            pytest.param("@a\n@b(1)\ndef f(): pass\n", 2, id="several"),
+        ],
+    )
+    def test_placeholder_captures_every_decorator(self, node_type: PythonNodeType, code: str, expected_count: int) -> None:
+        """`@$$d` matches a function whatever its number of decorators, and captures each one."""
+        matches = find_matches(node_type, "@$$d\ndef f(): pass", code)
+        assert_that(matches, has_length(1))
+        assert_that(captured_code(matches[0])["$$d"], has_length(expected_count))
+
+    def test_decorator_pattern_matches_the_decorator(self, node_type: PythonNodeType) -> None:
         """A pattern made with create_decorators matches a decorator and captures its argument."""
         pattern = PythonPatternFactory(PythonFactory(node_type)).create_decorators("@d($x)")
         matches = match_pattern(node_type.load_from_text("@d(1)\ndef f(): pass\n").children, [pattern])
         assert_that(matches, has_length(1))
-        assert_that([node.signature for node in matches[0].expansions["$x"]], equal_to(["1"]))
+        assert_that(captured_code(matches[0]), equal_to({"$x": ["1"]}))
 
 
 @pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=STARRED_IS_AN_EXPRESSION), PythonCstNode])
@@ -133,9 +141,9 @@ class TestPatternOnBothBackends:
         pytest.param("b[$x]", "b[*a]\n", id="index"),
     ],
 )
-def test_single_placeholder_does_not_match_a_starred_item(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
+def test_single_placeholder_does_not_match_a_starred_item(node_type: PythonNodeType, pattern: str, code: str) -> None:
     """A `$` placeholder does not match an item with a `*`, which is valid in fewer places than the item itself."""
-    assert_that(_find(node_type, pattern, code), empty())
+    assert_that(find_matches(node_type, pattern, code), empty())
 
 
 @pytest.mark.parametrize("node_type", [PythonRstNode, pytest.param(PythonCstNode, marks=KEYWORDS_AND_DOTS_NOT_CAPTURED)])
@@ -149,14 +157,20 @@ def test_single_placeholder_does_not_match_a_starred_item(node_type: type[Python
     ],
 )
 def test_placeholder_captures_keyword_arguments_and_relative_modules(
-    node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str, captures: dict[str, list[str]]
+    node_type: PythonNodeType, pattern: str, code: str, captures: dict[str, list[str]]
 ) -> None:
     """`**$$kws` captures named and unpacked keyword arguments, and `$m` a module with the dots before it."""
     assert_that(_captures(node_type, pattern, code), equal_to([captures]))
 
 
+@pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=PLACEHOLDER_OF_TWO_KINDS), PythonCstNode])
+def test_repeated_placeholder_is_a_statement_and_an_expression(node_type: PythonNodeType) -> None:
+    """A placeholder that is a whole statement in one place and an expression in another matches the same code in both."""
+    assert_that(_captures(node_type, "$f; var = $f", "foo(); var = foo()\n"), equal_to([{"$f": ["foo()"]}]))
+
+
 @pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=DECORATORS_ARE_ONE_NODE), PythonCstNode])
-def test_decorator_pattern_matches_one_of_several_decorators(node_type: type[PythonRstNode | PythonCstNode]) -> None:
+def test_decorator_pattern_matches_one_of_several_decorators(node_type: PythonNodeType) -> None:
     """A pattern for one decorator matches that decorator of a function that has another one too."""
     pattern = PythonPatternFactory(PythonFactory(node_type)).create_decorators("@a")
     matches = match_pattern(node_type.load_from_text("@a\n@b\ndef f(): pass\n").children, [pattern])
