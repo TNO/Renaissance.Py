@@ -20,6 +20,9 @@ lazy from renaissance.syntax_tree.match_finder import PatternMatch
 STARRED_IS_AN_EXPRESSION = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, `*a` is an expression like any other, so `$x` matches it, see #503."
 )
+DECORATORS_ARE_ONE_NODE = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="On ast, a decorator pattern stands for the whole list of decorators, see #506."
+)
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
 
@@ -126,6 +129,14 @@ class TestPatternOnBothBackends:
 def test_single_placeholder_does_not_match_a_starred_item(node_type: type[PythonRstNode | PythonCstNode], pattern: str, code: str) -> None:
     """A `$` placeholder does not match an item with a `*`, which is valid in fewer places than the item itself."""
     assert_that(_find(node_type, pattern, code), empty())
+
+
+@pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=DECORATORS_ARE_ONE_NODE), PythonCstNode])
+def test_decorator_pattern_matches_one_of_several_decorators(node_type: type[PythonRstNode | PythonCstNode]) -> None:
+    """A pattern for one decorator matches that decorator of a function that has another one too."""
+    pattern = PythonPatternFactory(PythonFactory(node_type)).create_decorators("@a")
+    matches = match_pattern(node_type.load_from_text("@a\n@b\ndef f(): pass\n").children, [pattern])
+    assert_that([node.signature.strip() for match in matches for node in match.nodes], equal_to(["@a"]))
 
 
 def test_several_decorators_are_no_pattern_on_the_cst_backend() -> None:

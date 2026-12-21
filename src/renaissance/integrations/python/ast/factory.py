@@ -211,6 +211,9 @@ class PythonPatternFactory:
             ValueError: param has several decorators, and the factory parses with PythonCstNode, which has no node for a list.
 
         """
+        # TODO(FrancescoPezzella): return a pattern for each decorator on both node classes. On PythonRstNode the pattern stands
+        #  for the whole list, so `@a` does not match in `@a` `@b` `def f(): pass`; on PythonCstNode `@a` `@b` is rejected.
+        #  https://github.com/TNO/Renaissance.Py/issues/506
         function = self.create_statement(param + "\ndef test(): pass")
         if isinstance(function.node, PythonCstNode):
             decorators = [child for child in function.children if child.parser_kind == "Decorator"]
