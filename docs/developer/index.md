@@ -14,6 +14,8 @@ The developer documentation describes the implementation-oriented view of the re
 
 1. [Architecture](architecture/index.md)
 1. [Coding conventions](coding-conventions.md)
+1. [Guidelines for AI agents](agents.md)
+1. [Tool configuration](tool-configuration.md)
 1. [Guard rail tools](tools/index.md)
 1. [Feature ↔ test mapping](feature-test-map/index.md)
 1. [Code modules](modules/index.md)

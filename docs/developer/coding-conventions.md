@@ -15,6 +15,9 @@ We follow the standard Python coding conventions,
 such as [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/).
 This coding conventions are enforced via `ruff`.
 
+The conventions that AI agents must follow are summarised in [Guidelines for AI agents](agents.md), kept in `AGENTS.md`
+in the repository root. When a convention changes, update `AGENTS.md` too.
+
 ## Naming conventions
 
 Do not use digits as abbreviations for words (e.g. `2` for "to", `4` for "for").
