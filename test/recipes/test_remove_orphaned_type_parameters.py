@@ -150,7 +150,7 @@ class TestRemoveOrphanedTypeParameters:
         """A call of something else that is named TypeVar can do anything, so it stays."""
         recipe = _run(imports + DECLARATION, tmp_path)
         assert_that(recipe.apply_to_string(), equal_to(imports + DECLARATION))
-        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.UNKNOWN_CONSTRUCTOR)]))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.CONSTRUCTOR_NOT_FROM_TYPING)]))
 
     @pytest.mark.parametrize(
         "rest",
@@ -174,18 +174,22 @@ class TestRemoveOrphanedTypeParameters:
     @pytest.mark.parametrize(
         ("source", "other_source", "reason"),
         [
-            pytest.param(DECLARATION + EXPORT, "", UnsafeReason.NAMED_IN_STRING, id="exported"),
-            pytest.param(DECLARATION + '__all__.append("T")\n', "", UnsafeReason.NAMED_IN_STRING, id="appended-to-exports"),
-            pytest.param(DECLARATION + STRING_TYPE_ALIAS, "", UnsafeReason.NAMED_IN_STRING, id="string-type-alias"),
-            pytest.param(DECLARATION, IMPORT_BY_ANOTHER_FILE, UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-by-another-file"),
-            pytest.param('T = TypeVar("T", bound=register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-a-keyword-argument"),
-            pytest.param('T = TypeVar("T", *register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-unpacked-arguments"),
+            pytest.param(DECLARATION + EXPORT, "", UnsafeReason.EXPORTED_WITH_ALL, id="exported"),
+            pytest.param(DECLARATION + '__all__.append("T")\n', "", UnsafeReason.EXPORTED_WITH_ALL, id="appended-to-exports"),
+            pytest.param(DECLARATION + STRING_TYPE_ALIAS, "", UnsafeReason.MAYBE_USED_IN_STRING, id="string-type-alias"),
             pytest.param(
-                'T = TypeVar("T", **register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-unpacked-keyword-arguments"
+                DECLARATION + '__all__ = ["Items"]\n' + STRING_TYPE_ALIAS,
+                "",
+                UnsafeReason.MAYBE_USED_IN_STRING,
+                id="string-next-to-exports",
             ),
-            pytest.param('T = TypeVar("T", bound=(Bound := int))\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="name-bound-in-an-argument"),
-            pytest.param('T = TypeVar("T"); x = 1\n', "", UnsafeReason.SHARES_ITS_LINE, id="before-another-statement"),
-            pytest.param('x = 1; T = TypeVar("T")\n', "", UnsafeReason.SHARES_ITS_LINE, id="after-another-statement"),
+            pytest.param(DECLARATION, IMPORT_BY_ANOTHER_FILE, UnsafeReason.MAYBE_USED_IN_OTHER_FILE, id="imported-by-another-file"),
+            pytest.param('T = TypeVar("T", bound=register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-a-keyword-argument"),
+            pytest.param('T = TypeVar("T", *register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-unpacked-arguments"),
+            pytest.param('T = TypeVar("T", **register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-unpacked-keyword-arguments"),
+            pytest.param('T = TypeVar("T", bound=(Bound := int))\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="name-bound-in-an-argument"),
+            pytest.param('T = TypeVar("T"); x = 1\n', "", UnsafeReason.OTHER_CODE_ON_SAME_LINE, id="before-another-statement"),
+            pytest.param('x = 1; T = TypeVar("T")\n', "", UnsafeReason.OTHER_CODE_ON_SAME_LINE, id="after-another-statement"),
         ],
     )
     def test_keeps_a_declaration_that_is_not_safe_to_remove(
@@ -203,7 +207,7 @@ class TestRemoveOrphanedTypeParameters:
         recipe = RemoveOrphanedTypeParameters(file)
         recipe.run()
         assert_that(file.read_text(), equal_to(IMPORTS + DECLARATION))
-        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.PROJECT_UNKNOWN)]))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.NO_PROJECT_GIVEN)]))
 
     @pytest.mark.parametrize("target", ["config.T", 'types["T"]'])
     def test_ignores_a_type_parameter_that_has_no_name_of_its_own(self, tmp_path: Path, target: str) -> None:
@@ -221,7 +225,7 @@ class TestRemoveOrphanedTypeParameters:
         recipe.project = PythonProject(tmp_path)
         recipe.run()
         assert_that(file.read_text(), equal_to(f"\ufeff{IMPORTS}{DECLARATION}"))
-        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.BYTE_ORDER_MARK)]))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
 
     def test_decides_about_each_declaration_apart(self, tmp_path: Path) -> None:
         """One unused declaration is removed, while a used one and one that is not safe to remove stay."""
@@ -229,7 +233,7 @@ class TestRemoveOrphanedTypeParameters:
         recipe = _run(IMPORTS + source, tmp_path)
         assert_that(recipe.apply_to_string(), equal_to(IMPORTS + source.removeprefix(DECLARATION)))
         assert_that(
-            recipe.outcomes, equal_to([REMOVED, Outcome("P", changed=False, reason=UnsafeReason.NAMED_IN_STRING, kind="ParamSpec")])
+            recipe.outcomes, equal_to([REMOVED, Outcome("P", changed=False, reason=UnsafeReason.EXPORTED_WITH_ALL, kind="ParamSpec")])
         )
 
 
