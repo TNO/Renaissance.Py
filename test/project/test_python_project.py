@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from hamcrest import assert_that
+
 from renaissance.project.python_project import PythonProject
 
 DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
@@ -17,10 +18,13 @@ IMPORT = "from pkg.types import T\n"
 
 
 def _uses_elsewhere(root: Path, files: dict[str, str], file: str) -> bool:
-    """Write files, a map from path to source, under root; return whether another file than file uses its name T."""
+    """Write files, a map from path to source, under root; return whether another file than file uses its name T.
+
+    The files are written in Latin-1, so a character outside ASCII makes a file that is not valid UTF-8.
+    """
     for path, source in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(source)
+        (root / path).write_text(source, encoding="latin-1")
     return PythonProject(root).uses_elsewhere(root / file, "T")
 
 
@@ -79,6 +83,7 @@ class TestUsesElsewhere:
         "source",
         [
             pytest.param(f"{IMPORT}print T\n", id="syntax-error"),
+            pytest.param(f'{IMPORT}x = "\xe9"\n', id="not-utf-8"),
             pytest.param(f'{IMPORT}x = t"a" t"b"\n', id="t-strings-that-libcst-cannot-parse"),
         ],
     )
