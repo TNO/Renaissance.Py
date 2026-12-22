@@ -1,0 +1,187 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""Tests for RemoveOrphanedTypeParameters.
+
+Pyright and the interpreter show that a declaration which only a string names cannot be removed.
+"""
+
+import json
+import runpy
+lazy from pathlib import Path
+
+import pyright
+import pytest
+from hamcrest import assert_that, calling, empty, equal_to, not_, raises
+
+from renaissance.recipes.outcome import Outcome
+from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
+from renaissance.recipes.type_parameter_rules import UnsafeReason
+
+IMPORTS = "from typing import Generic, ParamSpec, TypeAlias, TypeVar, TypeVarTuple\n"
+DECLARATION = 'T = TypeVar("T")\n'
+STRING_TYPE_ALIAS = 'Items: TypeAlias = "list[T]"\n'
+EXPORT = '__all__ = ["T"]\n'
+READ_OUTSIDE_THE_DEFINITION = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="libcst takes a name in a default or decorator of a function for the type parameter of that function.",
+)
+REMOVED = Outcome("T", changed=True, kind="TypeVar")
+
+
+def _run(source: str, directory: Path, imported_names: frozenset[str] = frozenset()) -> RemoveOrphanedTypeParameters:
+    """Run the recipe in memory on source, of which other files import imported_names, and return the recipe."""
+    file = directory / "x.py"
+    file.write_text(source)
+    recipe = RemoveOrphanedTypeParameters(file)
+    recipe.project_wide_imported_names = imported_names
+    recipe.in_memory = True
+    recipe.run()
+    return recipe
+
+
+def _kept(reason: UnsafeReason) -> Outcome:
+    """Return the outcome of a TypeVar `T` that nothing uses, but that stays for reason."""
+    return Outcome("T", changed=False, reason=reason, kind="TypeVar")
+
+
+def _type_errors(source: str, directory: Path) -> list[str]:
+    """Return the message of each error that pyright reports for source."""
+    (directory / "module.py").write_text(source)
+    result = pyright.run("--outputjson", "module.py", capture_output=True, text=True, cwd=directory)
+    output = str(result.stdout)
+    report = json.loads(output[output.index("{") :])
+    return [item["message"] for item in report["generalDiagnostics"] if item["severity"] == "error"]
+
+
+class TestRemoveOrphanedTypeParameters:
+    """Tests for RemoveOrphanedTypeParameters.run."""
+
+    @pytest.mark.parametrize(
+        "rest",
+        [
+            pytest.param("x = 1\n", id="unreferenced"),
+            pytest.param("def b[T](x: T) -> T:\n    return x\n", id="function-with-its-own-type-parameter"),
+            pytest.param("class Box[T]:\n    def get(self, x: T) -> T:\n        return x\n", id="class-with-its-own-type-parameter"),
+            pytest.param("def outer():\n    def inner[T](x: T) -> T:\n        return x\n", id="nested-function"),
+            pytest.param("def outer[T](x: T) -> T:\n    def inner(y: T) -> T:\n        return y\n    return inner(x)\n", id="closure"),
+            pytest.param('def b():\n    """Return a T."""\n', id="named-in-a-docstring"),
+            pytest.param("# T was here\nx = 1\n", id="named-in-a-comment"),
+            pytest.param('x = "Type"\n', id="part-of-a-word-in-a-string"),
+        ],
+    )
+    def test_removes_a_declaration_that_nothing_uses(self, tmp_path: Path, rest: str) -> None:
+        """A declaration is removed when no code uses it, also if a type parameter with the same name is used."""
+        recipe = _run(IMPORTS + DECLARATION + rest, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(IMPORTS + rest))
+        assert_that(recipe.outcomes, equal_to([REMOVED]))
+
+    @pytest.mark.parametrize(
+        ("declaration", "name", "kind"),
+        [
+            pytest.param('T = TypeVar("T", int, str)\n', "T", "TypeVar", id="constraints"),
+            pytest.param('T = TypeVar("T", bound=int, covariant=True)\n', "T", "TypeVar", id="keyword-arguments"),
+            pytest.param('T = TypeVar(\n    "T",\n    bound=int,\n)\n', "T", "TypeVar", id="multi-line"),
+            pytest.param('P = ParamSpec("P")\n', "P", "ParamSpec", id="param-spec"),
+            pytest.param('Ts = TypeVarTuple("Ts")\n', "Ts", "TypeVarTuple", id="type-var-tuple"),
+        ],
+    )
+    def test_removes_each_kind_of_declaration(self, tmp_path: Path, declaration: str, name: str, kind: str) -> None:
+        """A TypeVar, a ParamSpec and a TypeVarTuple are removed, whatever their arguments."""
+        recipe = _run(f"{IMPORTS}{declaration}x = 1\n", tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(f"{IMPORTS}x = 1\n"))
+        assert_that(recipe.outcomes, equal_to([Outcome(name, changed=True, kind=kind)]))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param('T = TypeVar("T")  # noqa: PLC0105\nx = 1\n', "x = 1\n", id="comment-after-it"),
+            pytest.param(
+                '# explains both T and U below\nT = TypeVar("T")\nU = TypeVar("U")\nPair = tuple[U, U]\n',
+                '# explains both T and U below\nU = TypeVar("U")\nPair = tuple[U, U]\n',
+                id="comment-above-it",
+            ),
+        ],
+    )
+    def test_removes_only_the_comment_after_the_declaration(self, tmp_path: Path, source: str, expected: str) -> None:
+        """The comment on the line of a removed declaration goes with it; one above it can be about the next line too."""
+        assert_that(_run(IMPORTS + source, tmp_path).apply_to_string(), equal_to(IMPORTS + expected))
+
+    @pytest.mark.parametrize(
+        "rest",
+        [
+            pytest.param("def b(x: T) -> T:\n    return x\n", id="annotation"),
+            pytest.param("def a[T](x: T) -> T:\n    return x\ndef b(x: T) -> T:\n    return x\n", id="only-one-function-converted"),
+            pytest.param('def b(x: "T") -> None: ...\n', id="string-annotation"),
+            pytest.param('def b(x: "list[T]") -> None: ...\n', id="inside-a-string-annotation"),
+            pytest.param("class Box(Generic[T]): ...\n", id="generic-base"),
+            pytest.param("def b[T](x=T): ...\n", id="default-of-a-converted-function", marks=READ_OUTSIDE_THE_DEFINITION),
+            pytest.param("@d(T)\ndef b[T](): ...\n", id="decorator-of-a-converted-function", marks=READ_OUTSIDE_THE_DEFINITION),
+        ],
+    )
+    def test_keeps_a_declaration_that_is_used(self, tmp_path: Path, rest: str) -> None:
+        """A declaration that is still used stays, without an outcome."""
+        source = IMPORTS + DECLARATION + rest
+        recipe = _run(source, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(source))
+        assert_that(recipe.outcomes, empty())
+
+    @pytest.mark.parametrize(
+        ("source", "imported_names", "reason"),
+        [
+            pytest.param(DECLARATION + EXPORT, frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="exported"),
+            pytest.param(DECLARATION + '__all__.append("T")\n', frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="appended-to-exports"),
+            pytest.param(DECLARATION + STRING_TYPE_ALIAS, frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="string-type-alias"),
+            pytest.param(DECLARATION, frozenset({"T"}), UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-by-another-file"),
+            pytest.param('T = TypeVar("T"); x = 1\n', frozenset[str](), UnsafeReason.SHARES_ITS_LINE, id="before-another-statement"),
+            pytest.param('x = 1; T = TypeVar("T")\n', frozenset[str](), UnsafeReason.SHARES_ITS_LINE, id="after-another-statement"),
+        ],
+    )
+    def test_keeps_a_declaration_that_is_not_safe_to_remove(
+        self, tmp_path: Path, source: str, imported_names: frozenset[str], reason: UnsafeReason
+    ) -> None:
+        """A declaration that nothing seems to use stays when removing it can break code, and its outcome tells why."""
+        recipe = _run(IMPORTS + source, tmp_path, imported_names)
+        assert_that(recipe.apply_to_string(), equal_to(IMPORTS + source))
+        assert_that(recipe.outcomes, equal_to([_kept(reason)]))
+
+    @pytest.mark.parametrize("target", ["config.T", 'types["T"]'])
+    def test_ignores_a_type_parameter_that_has_no_name_of_its_own(self, tmp_path: Path, target: str) -> None:
+        """A TypeVar assigned to an attribute or an item stays, without an outcome."""
+        source = f'{IMPORTS}{target} = TypeVar("T")\n'
+        recipe = _run(source, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(source))
+        assert_that(recipe.outcomes, empty())
+
+    def test_decides_about_each_declaration_apart(self, tmp_path: Path) -> None:
+        """One unused declaration is removed, while a used one and one that is not safe to remove stay."""
+        source = 'T = TypeVar("T")\nU = TypeVar("U")\nP = ParamSpec("P")\n__all__ = ["P"]\nPair = tuple[U, U]\n'
+        recipe = _run(IMPORTS + source, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(IMPORTS + source.removeprefix(DECLARATION)))
+        assert_that(
+            recipe.outcomes, equal_to([REMOVED, Outcome("P", changed=False, reason=UnsafeReason.NAMED_IN_STRING, kind="ParamSpec")])
+        )
+
+
+class TestNameInAString:
+    """Tests that code which names a type parameter only in a string works after the recipe, but not without the declaration."""
+
+    def test_a_string_type_alias_keeps_its_type(self, tmp_path: Path) -> None:
+        """Pyright accepts a string type alias after the recipe, and reports an error when its declaration is removed."""
+        after_recipe = _run(IMPORTS + DECLARATION + STRING_TYPE_ALIAS, tmp_path).apply_to_string()
+        assert_that(_type_errors(after_recipe, tmp_path), empty())
+        assert_that(_type_errors(IMPORTS + STRING_TYPE_ALIAS, tmp_path), not_(empty()))
+
+    def test_an_exported_name_can_be_imported(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A star import of a file that exports the name works after the recipe, and fails when its declaration is removed."""
+        monkeypatch.syspath_prepend(tmp_path)
+        (tmp_path / "after_recipe.py").write_text(_run(IMPORTS + DECLARATION + EXPORT, tmp_path).apply_to_string())
+        (tmp_path / "without_declaration.py").write_text(IMPORTS + EXPORT)
+        for module in ("after_recipe", "without_declaration"):
+            (tmp_path / f"import_{module}.py").write_text(f"from {module} import *\n")
+        runpy.run_path(str(tmp_path / "import_after_recipe.py"))
+        assert_that(calling(runpy.run_path).with_args(str(tmp_path / "import_without_declaration.py")), raises(AttributeError, "T"))
