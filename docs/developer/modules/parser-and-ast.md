@@ -75,9 +75,10 @@ extended_end_offset: int
 filename: str
 text: str
 parent: Rewritable | None
+children: Sequence[Rewritable]
 ```
 
-`parent` provides the upward navigation consumed by the rewriter.
+The rewriter uses `parent` and `children` to find the edits inside a node.
 Adapters may also provide navigation helpers such as `root`, `next_sibling`, and `preceding_sibling` for their own recipes.
 
 To use one node in the complete workflow, it must satisfy both protocols and its source locations must address the same original source
@@ -219,6 +220,7 @@ The `text` property tells `f"{x=}"` from `f"{x = }"`, which give different strin
 A group without children is still there, so `[$$tps]` matches a function without type parameters, and `f($$a)` does not match `f(k=1)`.
 Groups exist only in the comparison: the `children` and `parent` of a `PythonCstNode` never contain one.
 A placeholder can capture a group, such as the module `..m`, and a rewrite can replace it.
+An edit inside a group is kept when a replacement text uses that placeholder.
 
 The matcher reads the comparer from the `comparer` attribute of a pattern node.
 It skips the irrelevant properties and children of both the pattern and the code, and checks a repeated placeholder with the comparer.
