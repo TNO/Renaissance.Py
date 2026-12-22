@@ -16,8 +16,8 @@ lazy from pathlib import Path
 import pyright
 import pytest
 from hamcrest import assert_that, calling, empty, equal_to, not_, raises
-from renaissance.project.python_project import PythonProject
 
+from renaissance.project.python_project import PythonProject
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
 from renaissance.recipes.type_parameter_rules import UnsafeReason
