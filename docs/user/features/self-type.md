@@ -142,7 +142,7 @@ class C(A): ...
 
 ## Implemented by code modules
 
-- [Refactoring recipes](../../developer/modules/recipes.md)
+- [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/self_type.py`
 - `src/renaissance/recipes/import_edits.py`
 - `src/renaissance/integrations/python/ast/util.py`
@@ -157,4 +157,4 @@ Without `FILE`, every Python source under the working directory is processed, ex
 
 ## Change considerations
 
-See `SelfType` in [Refactoring recipes](../../developer/modules/recipes.md).
+See `SelfType` in [Typing recipes](../../developer/modules/typing-recipes.md).

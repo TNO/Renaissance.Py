@@ -78,6 +78,9 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
     def f[T](x=T): ...
     ```
 
+- A file that starts with a UTF-8 byte order mark is corrupted: `T = TypeVar("T")` followed by `x = 1` becomes `T == 1`
+  ([issue 153](https://github.com/TNO/Renaissance.Py/issues/153)).
+
 - A name that another file has only in a string, as in `getattr(shapes, "T")`, is not a use.
 
 - Another project can import the name. Only a declaration that is in `__all__` is kept for that.
@@ -145,7 +148,7 @@ T = TypeVar("T"); x = 1
 
 ## Implemented by code modules
 
-- [Refactoring recipes](../../developer/modules/recipes.md)
+- [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/project/python_project.py`
@@ -168,4 +171,4 @@ the recipe no project, so it removes nothing.
 
 ## Change considerations
 
-See `RemoveOrphanedTypeParameters` in [Refactoring recipes](../../developer/modules/recipes.md).
+See `RemoveOrphanedTypeParameters` in [Typing recipes](../../developer/modules/typing-recipes.md).
