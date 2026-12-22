@@ -50,6 +50,11 @@ class Rewritable(Protocol):
         ...
 
     @property
+    def children(self) -> Sequence[Self]:
+        """Nodes directly inside this node."""
+        ...
+
+    @property
     def text(self) -> str:
         """Source text of this node."""
         ...
@@ -193,11 +198,19 @@ class _RewriteAction:
         return []
 
 
+def _is_inside(node: Rewritable, outer: Rewritable) -> bool:
+    """Return whether node is a descendant of outer, by its parent links or as a child of outer or a descendant of one.
+
+    The children of a group, such as the dots and name of a module, have another parent than the group.
+    """
+    return is_ancestor_of(outer, node) or any(child is node or is_ancestor_of(child, node) for child in outer.children)
+
+
 def _contains(outer: Sequence[Rewritable], inner: Sequence[Rewritable]) -> bool:
     """Return whether outer contains inner: each inner node is in outer or inside one of its nodes, and they are not the same."""
     if len(outer) == len(inner) and all(a is b for a, b in zip(outer, inner, strict=True)):
         return False
-    return all(any(container is node or is_ancestor_of(container, node) for container in outer) for node in inner)
+    return all(any(container is node or _is_inside(node, container) for container in outer) for node in inner)
 
 
 def _is_beside(node: Rewritable, start: int, end: int) -> bool:
@@ -320,7 +333,7 @@ class _RewriteActions:
         all_nodes = [(rewrite, node) for rewrite in self.__replacing_rewrites(rewrites) for node in rewrite.nodes if node != self.node]
         for i, (rewrite_a, node_a) in enumerate(all_nodes):
             for rewrite_b, node_b in all_nodes[i + 1 :]:
-                if rewrite_a is rewrite_b or is_ancestor_of(node_b, node_a) or is_ancestor_of(node_a, node_b):
+                if rewrite_a is rewrite_b or _is_inside(node_a, node_b) or _is_inside(node_b, node_a):
                     continue
                 if not (node_a.end_offset < node_b.offset or node_a.offset > node_b.end_offset):
                     raise ValueError(
@@ -560,7 +573,7 @@ class _RewriteActions:
             rewrite
             for rewrite in self.rewrites
             if any(
-                is_ancestor_of(node, rewrite_node) and not _is_beside(rewrite_node, node.offset, node.end_offset)
+                _is_inside(rewrite_node, node) and not _is_beside(rewrite_node, node.offset, node.end_offset)
                 for rewrite_node in rewrite.nodes
             )
         ]
