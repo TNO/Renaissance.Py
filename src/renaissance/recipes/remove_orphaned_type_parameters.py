@@ -18,6 +18,7 @@ from renaissance.utils.ast_utils import traverse
 lazy from renaissance.project.python_project import PythonProject
 
 KINDS = ("TypeVar", "ParamSpec", "TypeVarTuple")
+CONSTRUCTOR_IMPORTS = ("from typing import $$names", "from typing_extensions import $$names")
 
 
 class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
@@ -42,41 +43,67 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
         Each unused declaration becomes an Outcome with its kind, and with an UnsafeReason if it stays.
         """
         self.outcomes = []
-        patterns = {kind: self.pattern_factory.create_statements(f"$name = {kind}($$args, **$$kws)") for kind in KINDS}
+        pattern = self.pattern_factory.create_statements("$name = $constructor($$args, **$$kws)")
         for statement in self.body:
-            for kind, pattern in patterns.items():
-                for match in match_pattern([statement], pattern, recursive=False):
-                    self._remove_if_unused(statement, match.expansions["$name"][0], kind)
+            for match in match_pattern([statement], pattern, recursive=False):
+                self._remove_if_unused(statement, match.expansions["$name"][0], match.expansions["$constructor"][0])
         self.commit()
 
-    def _remove_if_unused(self, declaration: PythonCstNode, name: PythonCstNode, kind: str) -> None:
-        """Remove declaration, which assigns a kind of type parameter to name, if nothing uses it and that is safe."""
+    def _remove_if_unused(self, declaration: PythonCstNode, name: PythonCstNode, constructor: PythonCstNode) -> None:
+        """Remove declaration, which assigns a call of constructor to name, if nothing uses it and that is safe."""
         # The target can also be an attribute, as in `config.T = TypeVar("T")`.
-        if name.parser_kind != "Name" or name.referenced_by:
+        if constructor.name not in KINDS or name.parser_kind != "Name" or name.referenced_by:
             return
-        reason = self._reason_to_keep(declaration, name.name)
-        self.outcomes.append(Outcome(name.name, changed=reason is None, reason=reason, kind=kind))
+        reason = self._reason_to_keep_call(declaration, constructor) or self._reason_to_keep_name(declaration, name.name)
+        self.outcomes.append(Outcome(name.name, changed=reason is None, reason=reason, kind=constructor.name))
         if reason is None:
             self.remove([declaration, *_comment_after(declaration)], include_comments=False)
 
-    def _reason_to_keep(self, declaration: PythonCstNode, name: str) -> UnsafeReason | None:
-        """Return why the unused declaration of name cannot be removed, or None if it can."""
-        if self._is_named_in_a_string(declaration, name):
-            return UnsafeReason.NAMED_IN_STRING
-        if _shares_its_line(declaration):
-            return UnsafeReason.SHARES_ITS_LINE
-        if self.project is None:
-            return UnsafeReason.PROJECT_UNKNOWN
-        if self.project.uses_elsewhere(Path(self.filename), name):
-            return UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT
+    def _reason_to_keep_call(self, declaration: PythonCstNode, constructor: PythonCstNode) -> UnsafeReason | None:
+        """Return why the call of constructor in declaration cannot be removed, or None if it can."""
+        # The rewriter would remove the wrong text, because the offsets of the nodes count the mark.
+        if declaration.translation_unit.content.startswith("\ufeff"):
+            return UnsafeReason.FILE_HAS_BYTE_ORDER_MARK
+        definitions = constructor.references
+        if not definitions or not all(self._imports_from_typing(definition.node, constructor.name) for definition in definitions):
+            return UnsafeReason.CONSTRUCTOR_NOT_FROM_TYPING
+        if _argument_runs_code(declaration):
+            return UnsafeReason.ARGUMENT_RUNS_CODE
         return None
 
-    def _is_named_in_a_string(self, declaration: PythonCstNode, name: str) -> bool:
-        """Return whether a string outside declaration, other than a docstring, has name as a word."""
-        nodes = (node for statement in self.body if statement is not declaration for node in traverse(statement))
-        # A docstring is the only child of an expression statement.
-        parts = (child for node in nodes if node.parser_kind != "Expr" for child in node.children)
-        return any(part.parser_kind == "SimpleString" and re.search(rf"\b{re.escape(name)}\b", part.signature) for part in parts)
+    def _imports_from_typing(self, definition: PythonCstNode, name: str) -> bool:
+        """Return whether definition imports name from typing or typing_extensions, without `as`."""
+        patterns = (self.pattern_factory.create_statements(text) for text in CONSTRUCTOR_IMPORTS)
+        matches = (match for pattern in patterns for match in match_pattern([definition], pattern, recursive=False))
+        return any(imported.signature == name for match in matches for imported in match.expansions["$$names"])
+
+    def _reason_to_keep_name(self, declaration: PythonCstNode, name: str) -> UnsafeReason | None:
+        """Return why name, which declaration declares, has to stay, or None if it can go."""
+        in_string = [statement for statement in self.body if statement is not declaration and _has_in_string(statement, name)]
+        if any(node.name == "__all__" for statement in in_string for node in traverse(statement)):
+            return UnsafeReason.EXPORTED_WITH_ALL
+        if in_string:
+            return UnsafeReason.MAYBE_USED_IN_STRING
+        if _shares_its_line(declaration):
+            return UnsafeReason.OTHER_CODE_ON_SAME_LINE
+        if self.project is None:
+            return UnsafeReason.NO_PROJECT_GIVEN
+        if self.project.uses_elsewhere(Path(self.filename), name):
+            return UnsafeReason.MAYBE_USED_IN_OTHER_FILE
+        return None
+
+
+def _has_in_string(statement: PythonCstNode, name: str) -> bool:
+    """Return whether a string in statement, other than a docstring, has name as a word."""
+    # A docstring is the only child of an expression statement.
+    parts = (child for node in traverse(statement) if node.parser_kind != "Expr" for child in node.children)
+    return any(part.parser_kind == "SimpleString" and re.search(rf"\b{re.escape(name)}\b", part.signature) for part in parts)
+
+
+def _argument_runs_code(declaration: PythonCstNode) -> bool:
+    """Return whether an argument in declaration, which is a call itself, calls something or binds a name."""
+    kinds = [node.parser_kind for node in traverse(declaration)]
+    return kinds.count("Call") > 1 or "NamedExpr" in kinds
 
 
 def _comment_after(declaration: PythonCstNode) -> list[PythonCstNode]:
