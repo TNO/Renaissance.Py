@@ -81,12 +81,13 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`
 
-## 6. Unused type parameter declarations
+## 6. Orphaned type parameters
 
-- **Feature:** [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
+- **Feature:** [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 - **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_remove_orphaned_type_parameters.py`
     - `test/project/test_python_project.py`
+    - `test/project/test_project_scanner.py`
 - **Code file(s):** `src/renaissance/recipes/remove_orphaned_type_parameters.py`, `src/renaissance/recipes/type_parameter_rules.py`,
-  `src/renaissance/recipes/outcome.py`, `src/renaissance/project/python_project.py`
+  `src/renaissance/recipes/outcome.py`, `src/renaissance/project/python_project.py`, `src/renaissance/project/project_scanner.py`

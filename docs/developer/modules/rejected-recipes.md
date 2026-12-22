@@ -41,4 +41,4 @@ Use `py311` or higher, and review any `Unpack[tuple[...]]` rewrite: unlike `Unpa
 
 ## Related features
 
-- [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
+- [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)

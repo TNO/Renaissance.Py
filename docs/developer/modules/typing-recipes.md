@@ -20,7 +20,7 @@ for gaps `ruff` does not fully or safely cover:
 - `PrivateTypeParameterCheck`: [Private type parameters](../../user/features/private-type-parameters.md)
 - `TypeCheckingToLazy`: [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - `SelfType`: [Self type](../../user/features/self-type.md)
-- `RemoveOrphanedTypeParameters`: [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
+- `RemoveOrphanedTypeParameters`: [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 
 The feature pages describe what they change and refuse; this page says where it is decided.
 
@@ -62,8 +62,8 @@ The feature pages describe what they change and refuse; this page says where it 
   Each converted method is a changed `Outcome`, named `Class.method`.
   It is run with `cli.py refactor`.
 
-- `RemoveOrphanedTypeParameters.run()` removes every unused declaration where that is safe and commits.
-  Each unused declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
+- `RemoveOrphanedTypeParameters.run()` removes every orphaned declaration where that is safe and commits.
+  Each orphaned declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
   The caller sets `project` to a `PythonProject` first; without it, every declaration stays.
 
 ## Internal structure
@@ -75,17 +75,22 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ### Refusals
 
-A recipe records an `UnsafeReason` in the `Outcome` of each type parameter it leaves unchanged.
+`PrivateTypeParameterCheck` and `RemoveOrphanedTypeParameters` record an `UnsafeReason` in the `Outcome` of each type parameter they leave
+unchanged.
 
-| Reason                          | Recorded by                    |
-| ------------------------------- | ------------------------------ |
-| `NEW_NAME_NOT_FREE`             | `PrivateTypeParameterCheck`    |
-| `USE_NOT_RENAMEABLE`            | `PrivateTypeParameterCheck`    |
-| `READ_BY_DECORATOR_OR_DEFAULT`  | `PrivateTypeParameterCheck`    |
-| `NAMED_IN_STRING`               | `RemoveOrphanedTypeParameters` |
-| `PROJECT_UNKNOWN`               | `RemoveOrphanedTypeParameters` |
-| `IMPORTED_ELSEWHERE_IN_PROJECT` | `RemoveOrphanedTypeParameters` |
-| `SHARES_ITS_LINE`               | `RemoveOrphanedTypeParameters` |
+| Reason                         | Recorded by                    |
+| ------------------------------ | ------------------------------ |
+| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`    |
+| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`    |
+| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`    |
+| `FILE_HAS_BYTE_ORDER_MARK`     | `RemoveOrphanedTypeParameters` |
+| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters` |
+| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters` |
+| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters` |
+| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters` |
+| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters` |
+| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters` |
+| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters` |
 
 ### Private type parameters
 
@@ -141,16 +146,20 @@ after its last statement, so that the comments in the block stay.
 `_convert` replaces the first parameter by its name, the `type_params` node with its brackets by the remaining type parameters,
 and each use of the name in the other annotations (`_annotation_uses`) by `Self`.
 
-### Unused declarations
+### Orphaned type parameters
 
 `RemoveOrphanedTypeParameters` uses the CST backend.
-Each kind in `KINDS` gives a pattern `$name = TypeVar($$args, **$$kws)`, which is matched against the module's statements without recursion.
-A declaration is unused when `$name` has no `referenced_by`.
-`_reason_to_keep` then decides whether it stays, and asks `PythonProject.uses_elsewhere` last.
+The pattern `$name = $constructor($$args, **$$kws)` is matched against the module's statements without recursion.
+A match is a declaration when `$constructor` is one of `KINDS`, and it is orphaned when `$name` has no `referenced_by`.
+`_reason_to_keep_call` then decides whether the call can go:
+every definition in the `references` of `$constructor` must be an import from `typing` or `typing_extensions`,
+and no argument may have an effect.
+`_reason_to_keep_name` decides whether the name can go, and asks `PythonProject.uses_elsewhere` last.
 
-`PythonProject` takes its files from `PythonScanner` once, but reads them again for each question, so it sees the changes a recipe made.
+`PythonProject` finds its files with `PythonScanner` and reads them again for each question, so it sees every change.
 It skips a file whose text has neither the name nor an `import *`.
-In the others it looks for the patterns `from $module import $$names` and `$object.<name>`.
+In the others it looks for the patterns `from $module import $$names`, `$object.<name>` and `getattr($object, "<name>", $$default)`,
+and for the attribute in strings.
 It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
 This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
 A file that libcst cannot parse counts as a use.
@@ -161,7 +170,7 @@ For the exceptions it raises then, `PythonProject` imports libcst; the recipe do
 - [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
-- [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
+- [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 
 ## Related concepts
 
@@ -172,8 +181,7 @@ For the exceptions it raises then, `PythonProject` imports libcst; the recipe do
 
 See *Verified by test modules* in [Private type parameters](../../user/features/private-type-parameters.md),
 [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md),
-[Self type](../../user/features/self-type.md)
-and [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md).
+[Self type](../../user/features/self-type.md) and [Orphaned type parameters](../../user/features/orphaned-type-parameters.md).
 
 ## Extension points
 
@@ -181,7 +189,8 @@ and [Unused type parameter declarations](../../user/features/unused-type-paramet
   `cli.py refactor` finds it by name.
   A CST recipe subclasses `PythonRefactoring[PythonCstNode]` and passes the same class to `super().__init__`.
 - A new refusal: add an `UnsafeReason` member, the check in the recipe, a row in the table of *Refusals* and a section on the feature page.
-- A new kind of declaration for `RemoveOrphanedTypeParameters`: add its constructor to `KINDS`.
+- A new kind of declaration for `RemoveOrphanedTypeParameters`: add its constructor to `KINDS`,
+  and the module it comes from to `CONSTRUCTOR_IMPORTS`.
 
 ## Non-goals
 

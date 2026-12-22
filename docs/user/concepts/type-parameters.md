@@ -66,7 +66,7 @@ Three kinds of type parameter exist:
 ## Related features
 
 - [Private type parameters](../features/private-type-parameters.md)
-- [Unused type parameter declarations](../features/unused-type-parameter-declarations.md)
+- [Orphaned type parameters](../features/orphaned-type-parameters.md)
 
 ## Notes
 
