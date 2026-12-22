@@ -26,7 +26,7 @@ The [documentation policies](../../documentation-system/policies/index.md) add r
 - Do not refer to issues or pull requests of Renaissance.Py.
   An issue is either a requirement that is not yet addressed, and then belongs in the issue tracker, or it is incorporated,
   and then the documentation describes the result itself, without the issue;
-  see the [general conventions](index.md#general) on keeping code and documentation in sync.
+  see the [general conventions](index.md#general) on keeping the repository self-contained and in sync.
 - Do refer to the issue of a third-party tool or package when Renaissance.Py depends on its bug,
   for example through a workaround or a disabled check.
   Link the issue and describe it briefly, so that the dependency is removed once the bug is fixed.

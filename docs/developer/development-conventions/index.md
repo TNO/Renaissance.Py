@@ -16,6 +16,9 @@ These conventions apply to every developer, human or AI agent, who contributes t
 - Keep a pull request to one feature or fix.
 - Keep code, tests, documentation and tools in sync: a pull request that changes one changes the others with it.
   Behaviour, names and command-line options that change are also changed in the tests and pages that cover them.
+- Keep the repository self-contained: its code, tests and documentation can be understood without the issue tracker or pull requests.
+  Therefore, do not refer to issues or pull requests of Renaissance.Py.
+  Refer to an external dependency, or to a bug in it, only when it is needed to understand the current code.
 - Put each change where it belongs in the repository.
   A general function belongs in a shared module, not next to the one change that needs it, even when that keeps the change smaller.
 - Fix the cause instead of adding a workaround or suppressing a check.
