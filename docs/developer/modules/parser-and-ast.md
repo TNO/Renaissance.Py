@@ -180,8 +180,7 @@ Several nested nodes can have only the placeholder as code: on the CST adapter, 
 The `$a` in `f($a)` is the value of the argument.
 A `$` placeholder that occurs in different kinds of nodes, such as a parameter and its use, is the name itself.
 
-The binding also decides what a `$` placeholder may stand for: the matcher asks the
-`accepts` method of the pattern node, if it has one.
+The binding also decides what a `$` placeholder may stand for: the matcher asks the `accepts` method of the pattern node, if it has one.
 
 ## Equality and display
 
