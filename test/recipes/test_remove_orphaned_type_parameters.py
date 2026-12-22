@@ -15,7 +15,7 @@ lazy from pathlib import Path
 
 import pyright
 import pytest
-from hamcrest import assert_that, calling, empty, equal_to, not_, raises
+from hamcrest import assert_that, calling, empty, ends_with, equal_to, not_, raises
 
 from renaissance.project.python_project import PythonProject
 from renaissance.recipes.outcome import Outcome
@@ -176,6 +176,12 @@ class TestRemoveOrphanedTypeParameters:
         recipe = _run(source, tmp_path)
         assert_that(recipe.apply_to_string(), equal_to(source))
         assert_that(recipe.outcomes, empty())
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="A byte order mark shifts each edit by its length, see #153.")
+    def test_removes_only_the_declaration_after_a_byte_order_mark(self, tmp_path: Path) -> None:
+        """The rest of a file that starts with a UTF-8 byte order mark stays as it is."""
+        recipe = _run(f"\ufeff{IMPORTS}{DECLARATION}x = 1\n", tmp_path)
+        assert_that(recipe.apply_to_string(), ends_with(f"{IMPORTS}x = 1\n"))
 
     def test_decides_about_each_declaration_apart(self, tmp_path: Path) -> None:
         """One unused declaration is removed, while a used one and one that is not safe to remove stay."""
