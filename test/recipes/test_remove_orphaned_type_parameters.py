@@ -185,8 +185,8 @@ class TestRemoveOrphanedTypeParameters:
             ),
             pytest.param(DECLARATION, IMPORT_BY_ANOTHER_FILE, UnsafeReason.MAYBE_USED_IN_OTHER_FILE, id="imported-by-another-file"),
             pytest.param('T = TypeVar("T", bound=register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-a-keyword-argument"),
-            pytest.param('T = TypeVar("T", *register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-unpacked-arguments"),
-            pytest.param('T = TypeVar("T", **register())\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="call-in-unpacked-keyword-arguments"),
+            pytest.param('T = TypeVar("T", *TYPES)\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="unpacked-arguments"),
+            pytest.param('T = TypeVar("T", **OPTIONS)\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="unpacked-keyword-arguments"),
             pytest.param('T = TypeVar("T", bound=(Bound := int))\n', "", UnsafeReason.ARGUMENT_RUNS_CODE, id="name-bound-in-an-argument"),
             pytest.param('T = TypeVar("T"); x = 1\n', "", UnsafeReason.OTHER_CODE_ON_SAME_LINE, id="before-another-statement"),
             pytest.param('x = 1; T = TypeVar("T")\n', "", UnsafeReason.OTHER_CODE_ON_SAME_LINE, id="after-another-statement"),
@@ -226,6 +226,11 @@ class TestRemoveOrphanedTypeParameters:
         recipe.run()
         assert_that(file.read_text(), equal_to(f"\ufeff{IMPORTS}{DECLARATION}"))
         assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
+
+    def test_keeps_an_exported_name_that_ends_in_a_combining_mark(self, tmp_path: Path) -> None:
+        """A name whose last character is not a letter is found in `__all__` too."""
+        source = 'x\u0301 = TypeVar("x\u0301")\n__all__ = ["x\u0301"]\n'
+        assert_that(_run(IMPORTS + source, tmp_path).apply_to_string(), equal_to(IMPORTS + source))
 
     def test_decides_about_each_declaration_apart(self, tmp_path: Path) -> None:
         """One unused declaration is removed, while a used one and one that is not safe to remove stay."""

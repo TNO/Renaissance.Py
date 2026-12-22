@@ -47,6 +47,7 @@ class TestUsesElsewhere:
             pytest.param("import pkg.types as m\nx = m.T\n", id="attribute-of-a-module-with-as"),
             pytest.param("from pkg import types\nx = getattr(types, 'T')\n", id="getattr"),
             pytest.param("from pkg import types\nx = getattr(types, 'T', None)\n", id="getattr-with-default"),
+            pytest.param("from pkg import types\nname = 'T'\nx = getattr(types, name)\n", id="getattr-with-variable"),
             pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
         ],
     )
@@ -75,6 +76,8 @@ class TestUsesElsewhere:
             pytest.param("x = 1\n", id="name-not-in-the-file"),
             pytest.param("print x\n", id="name-not-in-an-unreadable-file"),
             pytest.param(DECLARATION + "def f(x: T) -> T: ...\n", id="its-own-declaration"),
+            pytest.param(DECLARATION + "def f(x: T) -> T: ...\n\nx = getattr(f, 'name')\n", id="its-own-declaration-next-to-getattr"),
+            pytest.param("x = 'T'\n", id="string-without-getattr"),
             pytest.param("from pkg.other_types import T\n", id="import-from-another-module"),
             pytest.param("from pkg.other_types import *\n", id="star-import-from-another-module"),
             pytest.param("from pkg.types import S\n\nT = 1\n", id="import-of-another-name"),
@@ -96,12 +99,19 @@ class TestUsesElsewhere:
         """A file that cannot be parsed counts as a use when its text has the name."""
         assert_that(_uses_elsewhere(tmp_path, {"pkg/types.py": DECLARATION, "pkg/broken.py": source}, "pkg/types.py"))
 
-    def test_finds_a_name_outside_ascii(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            pytest.param("Δ", id="letter"),
+            pytest.param("x\u0301", id="combining-mark"),
+        ],
+    )
+    def test_finds_a_name_outside_ascii(self, tmp_path: Path, name: str) -> None:
         """A name with characters outside ASCII is found like any other name."""
         file = tmp_path / "types.py"
-        file.write_text('Δ = TypeVar("Δ")\n')
-        (tmp_path / "other.py").write_text("from types import Δ\n")
-        assert_that(PythonProject(tmp_path).uses_elsewhere(file, "Δ"))
+        file.write_text(f'{name} = TypeVar("{name}")\n')
+        (tmp_path / "other.py").write_text(f"from types import {name}\n")
+        assert_that(PythonProject(tmp_path).uses_elsewhere(file, name))
 
     def test_finds_a_use_in_a_file_that_is_newer_than_the_project(self, tmp_path: Path) -> None:
         """A file that did not exist when the project was made counts too."""
