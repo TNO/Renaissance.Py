@@ -533,6 +533,9 @@ class _RewriteActions:
             return transform(text) if transform else text
         # TODO(FrancescoPezzella): an empty `$$x` raises IndexError here, e.g. `f($$args)` -> `g($$args)` on `f()`.
         #  https://github.com/TNO/Renaissance.Py/issues/365
+        # TODO(FrancescoPezzella): this includes code between the nodes that `$$x` did not capture, e.g. `f($$args, **$$kws)` ->
+        #  `g($$args)` on `f(1, k=2, *a)` gives `g(1, k=2, *a)`.
+        #  https://github.com/TNO/Renaissance.Py/issues/510
         start = self.cor_offset(nodes[0].offset)
         end = self.cor_offset(nodes[-1].extended_end_offset)
         rewriter = Rewriter(self.content[start:end])
