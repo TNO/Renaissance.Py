@@ -18,8 +18,8 @@ Fixes the meaning of three terms that are easy to confuse: *type hint*, *type pa
 
 ## Scope
 
-The terms as used by [Type parameter modernization](../features/type-parameter-modernization.md).
-This page does not describe how the tool rewrites them.
+The terms as used by the pages listed under *Related features*.
+This page does not describe how the recipes rewrite them.
 
 ## Definition
 
@@ -65,7 +65,8 @@ Three kinds of type parameter exist:
 
 ## Related features
 
-- [Type parameter modernization](../features/type-parameter-modernization.md)
+- [Private type parameters](../features/private-type-parameters.md)
+- [Unused type parameter declarations](../features/unused-type-parameter-declarations.md)
 
 ## Notes
 

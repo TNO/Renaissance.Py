@@ -51,45 +51,19 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/utils/test_ast_utils.py`
 - **Code files:** `src/renaissance/common/rewriter.py`, `src/renaissance/syntax_tree/ast_rewriter.py`, `src/renaissance/utils/ast_utils.py`
 
-## 3. Type parameter modernization
-
-- **Feature:** [Type parameter modernization](../../user/features/type-parameter-modernization.md)
-- **Concepts:** [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
-- **Test file(s):**
-    - `test/recipes/test_type_parameter_check.py`
-    - `test/recipes/test_type_parameter_check_convert.py`
-    - `test/recipes/test_type_parameter_check_localize.py`
-    - `test/recipes/test_type_parameter_check_orphaned.py`
-    - `test/recipes/test_type_parameter_check_properties.py`
-    - `test/recipes/test_type_parameter_check_variance.py`
-    - `test/recipes/test_type_parameter_declarations.py`
-    - `test/recipes/test_type_parameter_localization.py`
-    - `test/recipes/test_type_parameter_rules.py`
-    - `test/recipes/test_step_runner.py`
-    - `test/recipes/test_python_refactoring.py`
-    - `test/utils/test_cst_utils.py`
-    - `test/utils/test_import_resolution.py`
-    - `test/utils/test_ruff_utils.py`
-    - `test/rejuvenation/test_migration_type_recipes.py`
-- **Code file(s):** `src/renaissance/recipes/type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
-  `src/renaissance/recipes/type_parameter_declarations.py`, `src/renaissance/recipes/type_parameter_localization.py`,
-  `src/renaissance/recipes/type_parameter_uses.py`, `src/renaissance/recipes/step_runner.py`,
-  `src/renaissance/recipes/python_refactoring.py`, `src/renaissance/utils/import_resolution.py`, `src/renaissance/utils/cst_utils.py`,
-  `src/renaissance/utils/ruff_utils.py`, `src/rejuvenation/migration_type_recipes.py`
-
-## 4. TYPE_CHECKING to lazy imports
+## 3. TYPE_CHECKING to lazy imports
 
 - **Feature:** [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_type_checking_to_lazy.py`
-- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`
+    - `test/recipes/test_python_refactoring.py`
+- **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`, `src/renaissance/recipes/python_refactoring.py`
 
-## 5. Self type
+## 4. Self type
 
 - **Feature:** [Self type](../../user/features/self-type.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_self_type.py`
     - `test/recipes/test_import_edits.py`
@@ -97,20 +71,20 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code file(s):** `src/renaissance/recipes/self_type.py`, `src/renaissance/recipes/import_edits.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/integrations/python/ast/util.py`
 
-## 6. Private type parameters
+## 5. Private type parameters
 
 - **Feature:** [Private type parameters](../../user/features/private-type-parameters.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_private_type_parameter_check.py`
     - `test/python/ast/test_python_ast_util.py`
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/util.py`
 
-## 7. Unused type parameter declarations
+## 6. Unused type parameter declarations
 
 - **Feature:** [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
-- **Code modules:** [Refactoring recipes](../../developer/modules/recipes.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_remove_orphaned_type_parameters.py`
     - `test/project/test_python_project.py`
