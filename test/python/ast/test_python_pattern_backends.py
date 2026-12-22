@@ -7,7 +7,7 @@
 """Tests that a pattern matches the same code, with the same captures, on both Python backends."""
 
 import pytest
-from hamcrest import assert_that, calling, empty, equal_to, has_length, raises
+from hamcrest import assert_that, calling, contains_string, empty, equal_to, has_length, raises
 
 from python.ast.backends import captured_code, find_matches, on_both_backends
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
@@ -26,12 +26,26 @@ DECORATORS_ARE_ONE_NODE = pytest.mark.xfail(
 PLACEHOLDER_OF_TWO_KINDS = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="On ast, `$f` is a statement in one place and an expression in the other, see #400."
 )
+CAPTURE_IS_ONE_RANGE = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="The rewriter takes all code from the first to the last node of a `$$` capture, see #510."
+)
+CALL_PATTERN = "f($$args, **$$kws)"
+CALL_WITH_KEYWORD_BETWEEN = "f(1, flag=True, *rest)\n"
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
 
 
 def _captures(node_type: PythonNodeType, pattern: str, code: str) -> list[dict[str, list[str]]]:
     """Return, for each match of pattern in code, the code that each placeholder captures."""
     return [captured_code(match) for match in find_matches(node_type, pattern, code)]
+
+
+def _with_capture_replaced(node_type: PythonNodeType, pattern: str, placeholder: str, code: str) -> str:
+    """Return code after replacing what placeholder captures in the first match of pattern with `new`."""
+    root = node_type.load_from_text(code)
+    patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
+    rewriter = ASTRewriter(root)
+    rewriter.replace("new", match_pattern(root.children, patterns)[0].expansions[placeholder], include_whitespace=False)
+    return rewriter.apply_to_string()
 
 
 @on_both_backends
@@ -163,11 +177,37 @@ def test_captured_part_of_a_node_can_be_replaced(
     node_type: PythonNodeType, pattern: str, placeholder: str, code: str, expected_code: str
 ) -> None:
     """A capture that is a part of a node, such as a parameter without its default, has the position of that part."""
+    assert_that(_with_capture_replaced(node_type, pattern, placeholder, code), equal_to(expected_code))
+
+
+@CAPTURE_IS_ONE_RANGE
+@on_both_backends
+@pytest.mark.parametrize(
+    ("pattern", "replacement", "code", "expected_code"),
+    [
+        pytest.param(
+            "def f($$p=$$d): pass", "def g($$p): pass", "def f(a=1, b=2): pass\n", "def g(a, b): pass\n", id="default-between-parameters"
+        ),
+        pytest.param(CALL_PATTERN, "g($$args)", CALL_WITH_KEYWORD_BETWEEN, "g(1, *rest)\n", id="keyword-between-arguments"),
+    ],
+)
+def test_replacement_text_has_only_the_captured_nodes(
+    node_type: PythonNodeType, pattern: str, replacement: str, code: str, expected_code: str
+) -> None:
+    """A `$$` placeholder in a replacement text gives the nodes it captured, without the code between them that it did not."""
     root = node_type.load_from_text(code)
     patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
     rewriter = ASTRewriter(root)
-    rewriter.replace("new", match_pattern(root.children, patterns)[0].expansions[placeholder], include_whitespace=False)
+    rewriter.replace(replacement, match_pattern(root.children, patterns)[0], include_whitespace=False)
     assert_that(rewriter.apply_to_string(), equal_to(expected_code))
+
+
+@CAPTURE_IS_ONE_RANGE
+@on_both_backends
+def test_replacing_a_capture_keeps_the_code_between_its_nodes(node_type: PythonNodeType) -> None:
+    """Replacing the positional arguments of a call keeps a keyword argument that is written between them."""
+    rewritten = _with_capture_replaced(node_type, CALL_PATTERN, "$$args", CALL_WITH_KEYWORD_BETWEEN)
+    assert_that(rewritten, contains_string("flag=True"))
 
 
 @pytest.mark.parametrize("node_type", [pytest.param(PythonRstNode, marks=PLACEHOLDER_OF_TWO_KINDS), PythonCstNode])
