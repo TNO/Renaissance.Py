@@ -41,19 +41,24 @@ class TestUsesElsewhere:
             pytest.param("lazy from pkg.types import T\n", id="lazy-import"),
             pytest.param("def f():\n    from pkg.types import T\n", id="import-in-a-function"),
             pytest.param("from pkg.types import *\n", id="star-import"),
+            pytest.param("from pkg . types import T\n", id="spaces-in-the-module"),
             pytest.param("from pkg import types\nx = types.T\n", id="attribute-of-the-module"),
             pytest.param("import pkg.types\nx = pkg.types.T\n", id="attribute-of-a-dotted-module"),
             pytest.param("import pkg.types as m\nx = m.T\n", id="attribute-of-a-module-with-as"),
+            pytest.param("from pkg import types\nx = getattr(types, 'T')\n", id="getattr"),
+            pytest.param("from pkg import types\nx = getattr(types, 'T', None)\n", id="getattr-with-default"),
+            pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:
-        """An import of the name counts as a use, and so does reading it as an attribute."""
+        """An import of the name counts as a use, and so does reading it as an attribute, also in a string or with getattr."""
         assert_that(_uses_elsewhere(tmp_path, {"pkg/types.py": DECLARATION, "pkg/other.py": source}, "pkg/types.py"))
 
     @pytest.mark.parametrize(
         ("file", "other_file", "source"),
         [
             pytest.param("src/pkg/types.py", "tests/test_types.py", IMPORT, id="src-layout"),
+            pytest.param("pkg/types.py", "pkg/other.pyi", IMPORT, id="stub-file"),
             pytest.param("pkg/types.py", "pkg/__init__.py", "from .types import *\n", id="re-export"),
             pytest.param("pkg/__init__.py", "main.py", "from pkg import T\n", id="package"),
             pytest.param("pkg/__init__.py", "pkg/other.py", "from . import T\n", id="package-of-the-importing-file"),
@@ -90,6 +95,21 @@ class TestUsesElsewhere:
     def test_takes_the_name_in_an_unreadable_file_for_a_use(self, tmp_path: Path, source: str) -> None:
         """A file that cannot be parsed counts as a use when its text has the name."""
         assert_that(_uses_elsewhere(tmp_path, {"pkg/types.py": DECLARATION, "pkg/broken.py": source}, "pkg/types.py"))
+
+    def test_finds_a_name_outside_ascii(self, tmp_path: Path) -> None:
+        """A name with characters outside ASCII is found like any other name."""
+        file = tmp_path / "types.py"
+        file.write_text('Δ = TypeVar("Δ")\n')
+        (tmp_path / "other.py").write_text("from types import Δ\n")
+        assert_that(PythonProject(tmp_path).uses_elsewhere(file, "Δ"))
+
+    def test_finds_a_use_in_a_file_that_is_newer_than_the_project(self, tmp_path: Path) -> None:
+        """A file that did not exist when the project was made counts too."""
+        file = tmp_path / "types.py"
+        file.write_text(DECLARATION)
+        project = PythonProject(tmp_path)
+        (tmp_path / "other.py").write_text("from types import T\n")
+        assert_that(project.uses_elsewhere(file, "T"))
 
     def test_does_not_count_the_file_itself(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A use in the given file is not a use elsewhere, also when the root is relative and the file is not."""
