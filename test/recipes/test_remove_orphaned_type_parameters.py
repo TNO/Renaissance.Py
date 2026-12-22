@@ -6,7 +6,7 @@
 
 """Tests for RemoveOrphanedTypeParameters.
 
-Pyright and the interpreter show that a declaration which only a string names cannot be removed.
+Pyright and the interpreter show that a declaration which only a string or another file names cannot be removed.
 """
 
 import json
@@ -16,6 +16,7 @@ lazy from pathlib import Path
 import pyright
 import pytest
 from hamcrest import assert_that, calling, empty, equal_to, not_, raises
+from renaissance.project.python_project import PythonProject
 
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.remove_orphaned_type_parameters import RemoveOrphanedTypeParameters
@@ -25,6 +26,7 @@ IMPORTS = "from typing import Generic, ParamSpec, TypeAlias, TypeVar, TypeVarTup
 DECLARATION = 'T = TypeVar("T")\n'
 STRING_TYPE_ALIAS = 'Items: TypeAlias = "list[T]"\n'
 EXPORT = '__all__ = ["T"]\n'
+IMPORT_BY_ANOTHER_FILE = "from x import T\n"
 READ_OUTSIDE_THE_DEFINITION = pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
@@ -33,12 +35,13 @@ READ_OUTSIDE_THE_DEFINITION = pytest.mark.xfail(
 REMOVED = Outcome("T", changed=True, kind="TypeVar")
 
 
-def _run(source: str, directory: Path, imported_names: frozenset[str] = frozenset()) -> RemoveOrphanedTypeParameters:
-    """Run the recipe in memory on source, of which other files import imported_names, and return the recipe."""
+def _run(source: str, directory: Path, other_source: str = "") -> RemoveOrphanedTypeParameters:
+    """Run the recipe in memory on `x.py` with source, in a project with one other file with other_source; return the recipe."""
     file = directory / "x.py"
     file.write_text(source)
+    (directory / "other.py").write_text(other_source)
     recipe = RemoveOrphanedTypeParameters(file)
-    recipe.project_wide_imported_names = imported_names
+    recipe.project = PythonProject(directory)
     recipe.in_memory = True
     recipe.run()
     return recipe
@@ -56,6 +59,14 @@ def _type_errors(source: str, directory: Path) -> list[str]:
     output = str(result.stdout)
     report = json.loads(output[output.index("{") :])
     return [item["message"] for item in report["generalDiagnostics"] if item["severity"] == "error"]
+
+
+def _import(names: str, module: str, source: str, directory: Path) -> None:
+    """Write source to a new module in directory, and run a file that imports names from it."""
+    (directory / f"{module}.py").write_text(source)
+    importer = directory / f"import_{module}.py"
+    importer.write_text(f"from {module} import {names}\n")
+    runpy.run_path(str(importer))
 
 
 class TestRemoveOrphanedTypeParameters:
@@ -131,23 +142,32 @@ class TestRemoveOrphanedTypeParameters:
         assert_that(recipe.outcomes, empty())
 
     @pytest.mark.parametrize(
-        ("source", "imported_names", "reason"),
+        ("source", "other_source", "reason"),
         [
-            pytest.param(DECLARATION + EXPORT, frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="exported"),
-            pytest.param(DECLARATION + '__all__.append("T")\n', frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="appended-to-exports"),
-            pytest.param(DECLARATION + STRING_TYPE_ALIAS, frozenset[str](), UnsafeReason.NAMED_IN_STRING, id="string-type-alias"),
-            pytest.param(DECLARATION, frozenset({"T"}), UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-by-another-file"),
-            pytest.param('T = TypeVar("T"); x = 1\n', frozenset[str](), UnsafeReason.SHARES_ITS_LINE, id="before-another-statement"),
-            pytest.param('x = 1; T = TypeVar("T")\n', frozenset[str](), UnsafeReason.SHARES_ITS_LINE, id="after-another-statement"),
+            pytest.param(DECLARATION + EXPORT, "", UnsafeReason.NAMED_IN_STRING, id="exported"),
+            pytest.param(DECLARATION + '__all__.append("T")\n', "", UnsafeReason.NAMED_IN_STRING, id="appended-to-exports"),
+            pytest.param(DECLARATION + STRING_TYPE_ALIAS, "", UnsafeReason.NAMED_IN_STRING, id="string-type-alias"),
+            pytest.param(DECLARATION, IMPORT_BY_ANOTHER_FILE, UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-by-another-file"),
+            pytest.param('T = TypeVar("T"); x = 1\n', "", UnsafeReason.SHARES_ITS_LINE, id="before-another-statement"),
+            pytest.param('x = 1; T = TypeVar("T")\n', "", UnsafeReason.SHARES_ITS_LINE, id="after-another-statement"),
         ],
     )
     def test_keeps_a_declaration_that_is_not_safe_to_remove(
-        self, tmp_path: Path, source: str, imported_names: frozenset[str], reason: UnsafeReason
+        self, tmp_path: Path, source: str, other_source: str, reason: UnsafeReason
     ) -> None:
         """A declaration that nothing seems to use stays when removing it can break code, and its outcome tells why."""
-        recipe = _run(IMPORTS + source, tmp_path, imported_names)
+        recipe = _run(IMPORTS + source, tmp_path, other_source)
         assert_that(recipe.apply_to_string(), equal_to(IMPORTS + source))
         assert_that(recipe.outcomes, equal_to([_kept(reason)]))
+
+    def test_keeps_an_unused_declaration_without_a_project(self, tmp_path: Path) -> None:
+        """A declaration stays when the recipe does not know the project, as another file can use it."""
+        file = tmp_path / "x.py"
+        file.write_text(IMPORTS + DECLARATION)
+        recipe = RemoveOrphanedTypeParameters(file)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(IMPORTS + DECLARATION))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.PROJECT_UNKNOWN)]))
 
     @pytest.mark.parametrize("target", ["config.T", 'types["T"]'])
     def test_ignores_a_type_parameter_that_has_no_name_of_its_own(self, tmp_path: Path, target: str) -> None:
@@ -179,9 +199,18 @@ class TestNameInAString:
     def test_an_exported_name_can_be_imported(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A star import of a file that exports the name works after the recipe, and fails when its declaration is removed."""
         monkeypatch.syspath_prepend(tmp_path)
-        (tmp_path / "after_recipe.py").write_text(_run(IMPORTS + DECLARATION + EXPORT, tmp_path).apply_to_string())
-        (tmp_path / "without_declaration.py").write_text(IMPORTS + EXPORT)
-        for module in ("after_recipe", "without_declaration"):
-            (tmp_path / f"import_{module}.py").write_text(f"from {module} import *\n")
-        runpy.run_path(str(tmp_path / "import_after_recipe.py"))
-        assert_that(calling(runpy.run_path).with_args(str(tmp_path / "import_without_declaration.py")), raises(AttributeError, "T"))
+        _import("*", "exported_after_recipe", _run(IMPORTS + DECLARATION + EXPORT, tmp_path).apply_to_string(), tmp_path)
+        without_declaration = calling(_import).with_args("*", "exported_without_declaration", IMPORTS + EXPORT, tmp_path)
+        assert_that(without_declaration, raises(AttributeError, "T"))
+
+
+class TestNameInAnotherFile:
+    """Tests that a file which imports a type parameter works after the recipe, but not without the declaration."""
+
+    def test_an_imported_name_can_be_imported(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """An import of the name by another file works after the recipe, and fails when its declaration is removed."""
+        monkeypatch.syspath_prepend(tmp_path)
+        after_recipe = _run(IMPORTS + DECLARATION, tmp_path, IMPORT_BY_ANOTHER_FILE).apply_to_string()
+        _import("T", "imported_after_recipe", after_recipe, tmp_path)
+        without_declaration = calling(_import).with_args("T", "imported_without_declaration", IMPORTS, tmp_path)
+        assert_that(without_declaration, raises(ImportError, "T"))
