@@ -18,8 +18,9 @@ Recipes are `PythonRefactoring` subclasses that rewrite one Python file at a tim
 This page covers `TypeParameterCheck`, the recipe behind
 [Type parameter modernization](../../user/features/type-parameter-modernization.md), `PrivateTypeParameterCheck`, the recipe behind
 [Private type parameters](../../user/features/private-type-parameters.md), `TypeCheckingToLazy`, the recipe behind
-[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), and `SelfType`, the recipe behind
-[Self type](../../user/features/self-type.md).
+[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), `SelfType`, the recipe behind
+[Self type](../../user/features/self-type.md), and `RemoveOrphanedTypeParameters`, the recipe behind
+[Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md).
 The feature pages describe what they change and refuse; this page says where it is decided.
 
 ## Location
@@ -35,6 +36,10 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`,
   which replaces module-level `if TYPE_CHECKING:` import blocks by lazy imports.
 - `src/renaissance/recipes/self_type.py`: `SelfType`, which replaces a `TypeVar` that annotates `self` or `cls` by `Self`.
+- `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`,
+  which removes the module-level declarations of type parameters that nothing in the project uses.
+- `src/renaissance/project/python_project.py`: `PythonProject`, the Python files under a root directory.
+  `uses_elsewhere` tells whether another file can use a name from a file.
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`,
   which add an import to the module of any recipe on the RST backend.
 - `src/renaissance/recipes/step_runner.py`: `Step`/`run_steps`, runs fix actions in order and commits only the ones that fixed something.
@@ -101,6 +106,10 @@ The feature pages describe what they change and refuse; this page says where it 
 
 <!-- rumdl-enable MD013 -->
 
+- `RemoveOrphanedTypeParameters.run()` removes every unused declaration where that is safe and commits.
+  Each unused declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
+  The caller sets `project` to a `PythonProject` first; without it, every declaration stays.
+
 ## Internal structure
 
 ### Common
@@ -118,19 +127,22 @@ The feature pages describe what they change and refuse; this page says where it 
 `is_safe_to_remove`, `is_safe_to_localize` and `conversion_refusal` return an `UnsafeReason` or `None`.
 Each reason has a message in `UNSAFE_RULES`, which the report prints; the report links `DOCS_BASE_URL` once.
 
-| Reason                                     | Decided by                                |
-| ------------------------------------------ | ----------------------------------------- |
-| `NO_PEP695_EQUIVALENT`                     | `CONVERSION_RULES`                        |
-| `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                        |
-| `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                           |
-| `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`                           |
-| `ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY` | `LOCALIZATION_RULES`                      |
-| `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `convert_declared_typevars`               |
-| `USED_IN_GENERIC_CLASS`                    | `convert_declared_typevars`               |
-| `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                      |
-| `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`               |
-| `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`               |
-| `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`               |
+| Reason                                     | Decided by                                      |
+| ------------------------------------------ | ----------------------------------------------- |
+| `NO_PEP695_EQUIVALENT`                     | `CONVERSION_RULES`                              |
+| `PEP696_VERSION_GATE`                      | `CONVERSION_RULES`                              |
+| `DECLARED_TYPEVAR_EXPORTED`                | `REMOVAL_RULES`                                 |
+| `IMPORTED_ELSEWHERE_IN_PROJECT`            | `REMOVAL_RULES`, `RemoveOrphanedTypeParameters` |
+| `ORIGIN_IMPORTS_CONSTRUCTOR_CONDITIONALLY` | `LOCALIZATION_RULES`                            |
+| `SHARES_FUNCTION_WITH_UNCONVERTIBLE`       | `convert_declared_typevars`                     |
+| `USED_IN_GENERIC_CLASS`                    | `convert_declared_typevars`                     |
+| `NAME_NOT_AT_MODULE_LEVEL`                 | `plan_localizations`                            |
+| `NEW_NAME_NOT_FREE`                        | `PrivateTypeParameterCheck`                     |
+| `USE_NOT_RENAMEABLE`                       | `PrivateTypeParameterCheck`                     |
+| `READ_BY_DECORATOR_OR_DEFAULT`             | `PrivateTypeParameterCheck`                     |
+| `NAMED_IN_STRING`                          | `RemoveOrphanedTypeParameters`                  |
+| `PROJECT_UNKNOWN`                          | `RemoveOrphanedTypeParameters`                  |
+| `SHARES_ITS_LINE`                          | `RemoveOrphanedTypeParameters`                  |
 
 In a rules tuple, the first rule that refuses decides the reason.
 Commenting out an entry switches its rule off, after which the recipe can write code that fails or breaks the files that import the name.
@@ -242,12 +254,28 @@ after its last statement, so that the comments in the block stay.
 `_convert` replaces the first parameter by its name, the `type_params` node with its brackets by the remaining type parameters,
 and each use of the name in the other annotations (`_annotation_uses`) by `Self`.
 
+### Unused declarations
+
+`RemoveOrphanedTypeParameters` uses the CST backend.
+Each kind in `KINDS` gives a pattern `$name = TypeVar($$args, **$$kws)`, which is matched against the module's statements without recursion.
+A declaration is unused when `$name` has no `referenced_by`.
+`_reason_to_keep` then decides whether it stays, and asks `PythonProject.uses_elsewhere` last.
+
+`PythonProject` takes its files from `PythonScanner` once, but reads them again for each question, so it sees the changes a recipe made.
+It skips a file whose text has neither the name nor an `import *`.
+In the others it looks for the patterns `from $module import $$names` and `$object.<name>`.
+It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
+This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
+A file that libcst cannot parse counts as a use.
+For the exceptions it raises then, `PythonProject` imports libcst; the recipe does not.
+
 ## Related features
 
 - [Type parameter modernization](../../user/features/type-parameter-modernization.md)
 - [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
+- [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md)
 
 ## Related concepts
 
@@ -259,7 +287,9 @@ and each use of the name in the other annotations (`_annotation_uses`) by `Self`
 
 See *Verified by test modules* in [Type parameter modernization](../../user/features/type-parameter-modernization.md),
 [Private type parameters](../../user/features/private-type-parameters.md),
-[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md) and [Self type](../../user/features/self-type.md).
+[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md),
+[Self type](../../user/features/self-type.md)
+and [Unused type parameter declarations](../../user/features/unused-type-parameter-declarations.md).
 
 ## Extension points
 
