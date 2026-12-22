@@ -9,7 +9,7 @@
 import pytest
 from hamcrest import assert_that, calling, contains_string, empty, equal_to, has_length, raises
 
-from python.ast.backends import captured_code, find_matches, on_both_backends
+from python.ast.backends import NODE_TYPES, captured_code, find_matches, on_both_backends
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
@@ -39,11 +39,18 @@ def _captures(node_type: PythonNodeType, pattern: str, code: str) -> list[dict[s
     return [captured_code(match) for match in find_matches(node_type, pattern, code)]
 
 
-def _with_capture_replaced(node_type: PythonNodeType, pattern: str, placeholder: str, code: str) -> str:
-    """Return code after replacing what placeholder captures in the first match of pattern with `new`."""
+def _with_capture_replaced(node_type: PythonNodeType, pattern: str, placeholder: str, code: str, changed_name: str | None = None) -> str:
+    """Return code after replacing what placeholder captures in the first match of pattern with `new`.
+
+    The first use of changed_name, if given, is replaced too.
+    """
     root = node_type.load_from_text(code)
-    patterns = PythonPatternFactory(PythonFactory(node_type)).create_statements(pattern)
+    pattern_factory = PythonPatternFactory(PythonFactory(node_type))
+    patterns = pattern_factory.create_statements(pattern)
     rewriter = ASTRewriter(root)
+    if changed_name:
+        changed = match_pattern(root.children, [pattern_factory.create_expression(changed_name)])[0]
+        rewriter.replace("changed", changed, include_whitespace=False)
     rewriter.replace("new", match_pattern(root.children, patterns)[0].expansions[placeholder], include_whitespace=False)
     return rewriter.apply_to_string()
 
@@ -178,6 +185,45 @@ def test_captured_part_of_a_node_can_be_replaced(
 ) -> None:
     """A capture that is a part of a node, such as a parameter without its default, has the position of that part."""
     assert_that(_with_capture_replaced(node_type, pattern, placeholder, code), equal_to(expected_code))
+
+
+@pytest.mark.parametrize(
+    ("node_type", "code", "pattern", "replacement", "expected_code"),
+    [
+        *(
+            pytest.param(
+                node_type,
+                "def f(a: old = 1): pass\n",
+                "def f($p=$d): pass",
+                "def g($p): pass",
+                "def g(a: new): pass\n",
+                id=f"annotation-{node_type.__name__}",
+            )
+            for node_type in NODE_TYPES
+        ),
+        # On ast, the module of an import has no nodes inside it.
+        pytest.param(PythonCstNode, "from a.old import b\n", "from $m import $n", "import $m", "import a.new\n", id="module"),
+        pytest.param(
+            PythonCstNode, "from ..old import b\n", "from $m import $n", "from $m import c", "from ..new import c\n", id="relative-module"
+        ),
+    ],
+)
+def test_change_inside_a_capture_is_in_the_replacement_text(
+    node_type: PythonNodeType, code: str, pattern: str, replacement: str, expected_code: str
+) -> None:
+    """A placeholder in a replacement text gives its captured code with the changes that were made inside it."""
+    root = node_type.load_from_text(code)
+    pattern_factory = PythonPatternFactory(PythonFactory(node_type))
+    rewriter = ASTRewriter(root)
+    rewriter.replace("new", match_pattern(root.children, [pattern_factory.create_expression("old")])[0], include_whitespace=False)
+    rewriter.replace(replacement, match_pattern(root.children, pattern_factory.create_statements(pattern))[0], include_whitespace=False)
+    assert_that(rewriter.apply_to_string(), equal_to(expected_code))
+
+
+def test_change_inside_a_replaced_capture_is_ignored() -> None:
+    """Replacing a captured module and a name inside it is no conflict: the replacement of the module hides the other."""
+    rewritten = _with_capture_replaced(PythonCstNode, "from $m import $n", "$m", "from a.old import b\n", changed_name="old")
+    assert_that(rewritten, equal_to("from new import b\n"))
 
 
 @CAPTURE_IS_ONE_RANGE
