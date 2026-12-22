@@ -12,10 +12,11 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## User-facing summary
 
-Removes orphaned type parameters: module-level declarations of a `TypeVar`, `ParamSpec` or `TypeVarTuple` that nothing
-in the project uses. Such a declaration stays behind when a function gets [PEP 695](https://peps.python.org/pep-0695/)
-type parameters of its own, for example with `ruff` rule UP047. `ruff` rule PYI018 finds only orphaned declarations with
-a private name, such as `_T`. The recipe finds the declarations with [pattern matching](pattern-matching.md).
+Removes orphaned type parameters: module-level declarations of a `TypeVar`, `ParamSpec` or `TypeVarTuple` that nothing in the project uses.
+Such a declaration stays behind when a function gets [PEP 695](https://peps.python.org/pep-0695/) type parameters of its own,
+for example with `ruff` rule UP047.
+`ruff` rule PYI018 finds only orphaned declarations with a private name, such as `_T`.
+The recipe finds the declarations with [pattern matching](pattern-matching.md).
 
 **Before:**
 
@@ -54,22 +55,25 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
 ## Inputs
 
 - A `.py` file.
-- The project of that file: a directory with every file that can use the declarations, such as the root of the
-  repository. Without it, nothing is removed. Stub files (`.pyi`) are searched too. Hidden directories, `venv` and
-  `__pycache__` are not.
+- The project of that file: a directory with every file that can use the declarations, such as the root of the repository.
+  Without it, nothing is removed.
+  Stub files (`.pyi`) are searched too.
+  Hidden directories, `venv` and `__pycache__` are not.
 
 ## Outputs / effects
 
-- Each orphaned declaration is removed, with the comment on its line. A comment above it stays, because it can be about
-  the next statement too.
-- The imports stay, also when nothing uses them any more. `ruff` rule F401 removes them.
-- The file is changed in place. The other files of the project are only read.
+- Each orphaned declaration is removed, with the comment on its line.
+  A comment above it stays, because it can be about the next statement too.
+- The imports stay, also when nothing uses them any more.
+    `ruff` rule F401 removes them.
+- The file is changed in place.
+    The other files of the project are only read.
 
 ### Known limitations
 
-- A decorator or parameter default of a function can read the module-level name while the function has a type parameter
-  with the same name. libcst's scope analysis takes it for the type parameter, so the declaration is removed and the file
-  raises a `NameError`:
+- A decorator or parameter default of a function can read the module-level name
+  while the function has a type parameter with the same name. libcst's scope analysis takes it for the type parameter,
+  so the declaration is removed and the file raises a `NameError`:
 
     ```python
     T = TypeVar("T")
@@ -78,15 +82,18 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
     def f[T](x=T): ...
     ```
 
-- Another file can build the name at run time, as in `getattr(shapes, prefix + "T")`. That is not seen as a use.
+- Another file can build the name at run time, as in `getattr(shapes, prefix + "T")`.
+    That is not seen as a use.
 
-- Another project can import the name. Only a declaration that is in `__all__` is kept for that.
+- Another project can import the name.
+    Only a declaration that is in `__all__` is kept for that.
 
 - `typing.TypeVar("T")`, `T: TypeVar = TypeVar("T")` and a declaration inside a block, such as an `if`, are left alone.
 
 ## Constraints
 
-An orphaned declaration stays when removing it can break code. The recipe records the reason for each of them.
+An orphaned declaration stays when removing it can break code.
+The recipe records the reason for each of them.
 
 ### Exported with `__all__` { #feature-orphaned-type-parameters-exported-with-all }
 
@@ -100,14 +107,15 @@ __all__ = ["T"]
 
 ### Maybe used in a string { #feature-orphaned-type-parameters-maybe-used-in-string }
 
-Another string in the file has the name as a word. It can be a type that is written as a string:
+Another string in the file has the name as a word.
+It can be a type that is written as a string:
 
 ```python
 Items: TypeAlias = "list[T]"
 ```
 
-Docstrings and comments do not count. A string annotation in a function with its own `T`, as in
-`def f[T](x: "list[T]")`, does count, although it does not use the declaration.
+Docstrings and comments do not count.
+A string annotation in a function with its own `T`, as in `def f[T](x: "list[T]")`, does count, although it does not use the declaration.
 
 **What to do:** check what the string means, and remove the declaration by hand if it is not a use.
 
@@ -119,8 +127,9 @@ The recipe has no project, so it cannot tell whether another file uses the decla
 
 ### Maybe used in another file { #feature-orphaned-type-parameters-maybe-used-in-other-file }
 
-Another file of the project can use the declaration. The recipe keeps it in doubt. For `T` in `shapes.py`, each of these
-counts:
+Another file of the project can use the declaration.
+The recipe keeps it in doubt.
+For `T` in `shapes.py`, each of these counts:
 
 - an import of `T` or `*` from any module whose last part is `shapes`, such as `from pkg.shapes import T`;
 - an attribute `T` of any object, such as `shapes.T`, also in a string such as `"shapes.T"`;
@@ -145,15 +154,15 @@ T = TypeVar("T"); x = 1
 
 ### Constructor not from `typing` { #feature-orphaned-type-parameters-constructor-not-from-typing }
 
-`TypeVar`, `ParamSpec` or `TypeVarTuple` is not certainly the one from `typing` or `typing_extensions`. It is a function
-of the file or of another module, for example, or it comes from `from typing import *` or a `lazy` import.
+`TypeVar`, `ParamSpec` or `TypeVarTuple` is not certainly the one from `typing` or `typing_extensions`.
+It is a function of the file or of another module, for example, or it comes from `from typing import *` or a `lazy` import.
 
 **What to do:** import the constructor by its name, or remove the declaration by hand.
 
 ### Argument runs code { #feature-orphaned-type-parameters-argument-runs-code }
 
-An argument calls something, unpacks something with `*` or `**`, or binds a name. Without the declaration, that no longer
-happens:
+An argument calls something, unpacks something with `*` or `**`, or binds a name.
+Without the declaration, that no longer happens:
 
 ```python
 T = TypeVar("T", bound=register(Shape))
@@ -201,8 +210,8 @@ recipe.project = PythonProject(Path("my_project"))
 recipe.run()
 ```
 
-`recipe.outcomes` then tells for each orphaned declaration whether it was removed, and why not. `cli.py refactor` gives
-the recipe no project, so it removes nothing.
+`recipe.outcomes` then tells for each orphaned declaration whether it was removed, and why not.
+`cli.py refactor` gives the recipe no project, so it removes nothing.
 
 ## Change considerations
 
