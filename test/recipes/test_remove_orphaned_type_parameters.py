@@ -15,7 +15,7 @@ lazy from pathlib import Path
 
 import pyright
 import pytest
-from hamcrest import assert_that, calling, empty, ends_with, equal_to, not_, raises
+from hamcrest import assert_that, calling, empty, equal_to, not_, raises
 
 from renaissance.project.python_project import PythonProject
 from renaissance.recipes.outcome import Outcome
@@ -96,6 +96,7 @@ class TestRemoveOrphanedTypeParameters:
         [
             pytest.param('T = TypeVar("T", int, str)\n', "T", "TypeVar", id="constraints"),
             pytest.param('T = TypeVar("T", bound=int, covariant=True)\n', "T", "TypeVar", id="keyword-arguments"),
+            pytest.param('T = TypeVar("T", bound=list[int])\n', "T", "TypeVar", id="subscript-in-an-argument"),
             pytest.param('T = TypeVar(\n    "T",\n    bound=int,\n)\n', "T", "TypeVar", id="multi-line"),
             pytest.param('P = ParamSpec("P")\n', "P", "ParamSpec", id="param-spec"),
             pytest.param('Ts = TypeVarTuple("Ts")\n', "Ts", "TypeVarTuple", id="type-var-tuple"),
@@ -123,6 +124,35 @@ class TestRemoveOrphanedTypeParameters:
         assert_that(_run(IMPORTS + source, tmp_path).apply_to_string(), equal_to(IMPORTS + expected))
 
     @pytest.mark.parametrize(
+        "imports",
+        [
+            pytest.param("from typing_extensions import TypeVar\n", id="typing-extensions"),
+            pytest.param(
+                "try:\n    from typing import TypeVar\nexcept ImportError:\n    from typing_extensions import TypeVar\n", id="fallback"
+            ),
+        ],
+    )
+    def test_removes_a_declaration_with_an_imported_constructor(self, tmp_path: Path, imports: str) -> None:
+        """The constructor can come from typing_extensions too, or from either module."""
+        assert_that(_run(imports + DECLARATION, tmp_path).apply_to_string(), equal_to(imports))
+
+    @pytest.mark.parametrize(
+        "imports",
+        [
+            pytest.param("def TypeVar(name): ...\n", id="function-of-the-file"),
+            pytest.param("from registry import TypeVar\n", id="another-module"),
+            pytest.param("from typing import NewType as TypeVar\n", id="another-name-of-typing"),
+            pytest.param("from typing import TypeVar\nTypeVar = print\n", id="assigned-again"),
+            pytest.param("from typing import *\n", id="star-import"),
+        ],
+    )
+    def test_keeps_a_declaration_with_an_unknown_constructor(self, tmp_path: Path, imports: str) -> None:
+        """A call of something else that is named TypeVar can do anything, so it stays."""
+        recipe = _run(imports + DECLARATION, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(imports + DECLARATION))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.UNKNOWN_CONSTRUCTOR)]))
+
+    @pytest.mark.parametrize(
         "rest",
         [
             pytest.param("def b(x: T) -> T:\n    return x\n", id="annotation"),
@@ -148,6 +178,12 @@ class TestRemoveOrphanedTypeParameters:
             pytest.param(DECLARATION + '__all__.append("T")\n', "", UnsafeReason.NAMED_IN_STRING, id="appended-to-exports"),
             pytest.param(DECLARATION + STRING_TYPE_ALIAS, "", UnsafeReason.NAMED_IN_STRING, id="string-type-alias"),
             pytest.param(DECLARATION, IMPORT_BY_ANOTHER_FILE, UnsafeReason.IMPORTED_ELSEWHERE_IN_PROJECT, id="imported-by-another-file"),
+            pytest.param('T = TypeVar("T", bound=register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-a-keyword-argument"),
+            pytest.param('T = TypeVar("T", *register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-unpacked-arguments"),
+            pytest.param(
+                'T = TypeVar("T", **register())\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="call-in-unpacked-keyword-arguments"
+            ),
+            pytest.param('T = TypeVar("T", bound=(Bound := int))\n', "", UnsafeReason.ARGUMENT_HAS_EFFECTS, id="name-bound-in-an-argument"),
             pytest.param('T = TypeVar("T"); x = 1\n', "", UnsafeReason.SHARES_ITS_LINE, id="before-another-statement"),
             pytest.param('x = 1; T = TypeVar("T")\n', "", UnsafeReason.SHARES_ITS_LINE, id="after-another-statement"),
         ],
@@ -177,11 +213,15 @@ class TestRemoveOrphanedTypeParameters:
         assert_that(recipe.apply_to_string(), equal_to(source))
         assert_that(recipe.outcomes, empty())
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="A byte order mark shifts each edit by its length, see #153.")
-    def test_removes_only_the_declaration_after_a_byte_order_mark(self, tmp_path: Path) -> None:
-        """The rest of a file that starts with a UTF-8 byte order mark stays as it is."""
-        recipe = _run(f"\ufeff{IMPORTS}{DECLARATION}x = 1\n", tmp_path)
-        assert_that(recipe.apply_to_string(), ends_with(f"{IMPORTS}x = 1\n"))
+    def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path) -> None:
+        """A declaration in a file that starts with a UTF-8 byte order mark stays."""
+        file = tmp_path / "x.py"
+        file.write_text(f"\ufeff{IMPORTS}{DECLARATION}")
+        recipe = RemoveOrphanedTypeParameters(file)
+        recipe.project = PythonProject(tmp_path)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(f"\ufeff{IMPORTS}{DECLARATION}"))
+        assert_that(recipe.outcomes, equal_to([_kept(UnsafeReason.BYTE_ORDER_MARK)]))
 
     def test_decides_about_each_declaration_apart(self, tmp_path: Path) -> None:
         """One unused declaration is removed, while a used one and one that is not safe to remove stay."""

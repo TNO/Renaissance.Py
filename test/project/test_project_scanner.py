@@ -169,6 +169,13 @@ class TestPythonScanner:
             ),
         )
 
+    def test_finds_the_files_with_the_given_suffixes(self, tmp_path: Path) -> None:
+        """Only files whose name ends with one of the suffixes are found."""
+        for name in ("module.py", "stub.pyi", "notes.txt"):
+            (tmp_path / name).write_text("")
+        scanner = PythonScanner(str(tmp_path), suffixes=(".py", ".pyi"))
+        assert_that(scanner.find_sources(), equal_to([str(tmp_path / "module.py"), str(tmp_path / "stub.pyi")]))
+
     def test_skips_nonexistent_package_dirs(self, tmp_path) -> None:
         """AI: Assert PythonScanner.find_sources skips package directories that don't exist."""
         scanner = PythonScanner(str(tmp_path), package_dirs=["nonexistent"])
