@@ -146,6 +146,7 @@ nav:
           - 13. Private type parameters: user/features/private-type-parameters.md
           - 14. TYPE_CHECKING to lazy imports: user/features/type-checking-to-lazy-imports.md
           - 15. Self type: user/features/self-type.md
+          - 16. Unused type parameter declarations: user/features/unused-type-parameter-declarations.md
 
       - Workflows:
           - Overview: user/workflows/index.md
