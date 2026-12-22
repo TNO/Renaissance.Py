@@ -123,7 +123,8 @@ Another file of the project can use the declaration. The recipe keeps it in doub
 counts:
 
 - an import of `T` or `*` from any module whose last part is `shapes`, such as `from pkg.shapes import T`;
-- an attribute `T` of any object, such as `shapes.T`, also in a string or as `getattr(shapes, "T")`;
+- an attribute `T` of any object, such as `shapes.T`, also in a string such as `"shapes.T"`;
+- the string `"T"` in a file that calls `getattr`, unless it is part of a declaration such as `T = TypeVar("T")`;
 - the word `T` or an `import *` in a file that cannot be parsed.
 
 **What to do:** remove unused imports first with `ruff` rule F401, since an import counts even when nothing uses it.
@@ -151,13 +152,16 @@ of the file or of another module, for example, or it comes from `from typing imp
 
 ### Argument runs code { #feature-orphaned-type-parameters-argument-runs-code }
 
-An argument calls something or binds a name. Without the declaration, that no longer happens:
+An argument calls something, unpacks something with `*` or `**`, or binds a name. Without the declaration, that no longer
+happens:
 
 ```python
 T = TypeVar("T", bound=register(Shape))
 ```
 
-**What to do:** remove the declaration by hand if the call is not needed.
+Square brackets, as in `bound=Box[int]`, do not count: they are taken for a type.
+
+**What to do:** remove the declaration by hand if nothing needs the effect of the argument.
 
 ### File has a byte order mark { #feature-orphaned-type-parameters-file-has-byte-order-mark }
 

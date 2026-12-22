@@ -158,8 +158,8 @@ and no argument may have an effect.
 
 `PythonProject` finds its files with `PythonScanner` and reads them again for each question, so it sees every change.
 It skips a file whose text has neither the name nor an `import *`.
-In the others it looks for the patterns `from $module import $$names`, `$object.<name>` and `getattr($object, "<name>", $$default)`,
-and for the attribute in strings.
+In the others it looks for the patterns `from $module import $$names` and `$object.<name>`, and for the attribute in strings.
+When the file calls `getattr`, the name as a string counts too, except in a declaration such as `T = TypeVar("T")`.
 It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
 This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
 A file that libcst cannot parse counts as a use.
