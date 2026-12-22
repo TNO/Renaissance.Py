@@ -41,13 +41,18 @@ class PythonProject:
     def _can_use(self, file: Path, origin: Path, name: str) -> bool:
         """Return whether file can use name from the file origin."""
         text = file.read_bytes().decode(errors="replace")
-        if not re.search(rf"\b{re.escape(name)}\b|\bimport[\s\\]*\*", text):
+        if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)|\bimport[\s\\]*\*", text):
             return False
         try:
             root = PythonCstNode.load(file)
         except ParserSyntaxError, CSTLogicError, UnicodeDecodeError:
             return True
-        return self._imports(root, origin, name) or self._reads_attribute(root, name) or _names_attribute_in_string(root, name)
+        return (
+            self._imports(root, origin, name)
+            or self._reads_attribute(root, name)
+            or self._can_get_attribute(root, name)
+            or _names_attribute_in_string(root, name)
+        )
 
     def _imports(self, root: PythonCstNode, origin: Path, name: str) -> bool:
         """Return whether an import in root takes name, or every name, from a module that is named like origin."""
@@ -59,8 +64,16 @@ class PythonProject:
 
     def _reads_attribute(self, root: PythonCstNode, name: str) -> bool:
         """Return whether root reads an attribute with name, on any object."""
-        reads = (f"$object.{name}", f'getattr($object, "{name}", $$default)')
-        return any(match_pattern(root.children, [self._pattern_factory.create_expression(read)]) for read in reads)
+        return bool(match_pattern(root.children, [self._pattern_factory.create_expression(f"$object.{name}")]))
+
+    def _can_get_attribute(self, root: PythonCstNode, name: str) -> bool:
+        """Return whether root calls getattr and has name as a string, other than in a declaration such as `T = TypeVar("T")`."""
+        if not match_pattern(root.children, [self._pattern_factory.create_expression("getattr($object, $$name)")]):
+            return False
+        is_name = re.compile(rf"""\w*(['"]+){re.escape(name)}\1""").fullmatch
+        strings = [node for node in traverse(root) if node.parser_kind == "SimpleString" and is_name(node.signature)]
+        declaration = self._pattern_factory.create_statements(f'{name} = $constructor("{name}", $$args, **$$kws)')
+        return len(strings) > len(match_pattern(root.children, declaration))
 
 
 def _is_named_like(module: PythonCstNode, origin: Path) -> bool:
@@ -80,4 +93,4 @@ def _includes(imported_names: Sequence[PythonCstNode], name: str) -> bool:
 
 def _names_attribute_in_string(root: PythonCstNode, name: str) -> bool:
     """Return whether a string in root has name as an attribute, as in `"types.T"`."""
-    return any(node.parser_kind == "SimpleString" and re.search(rf"\.{re.escape(name)}\b", node.signature) for node in traverse(root))
+    return any(node.parser_kind == "SimpleString" and re.search(rf"\.{re.escape(name)}(?!\w)", node.signature) for node in traverse(root))

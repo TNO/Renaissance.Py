@@ -97,13 +97,15 @@ def _has_in_string(statement: PythonCstNode, name: str) -> bool:
     """Return whether a string in statement, other than a docstring, has name as a word."""
     # A docstring is the only child of an expression statement.
     parts = (child for node in traverse(statement) if node.parser_kind != "Expr" for child in node.children)
-    return any(part.parser_kind == "SimpleString" and re.search(rf"\b{re.escape(name)}\b", part.signature) for part in parts)
+    return any(part.parser_kind == "SimpleString" and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", part.signature) for part in parts)
 
 
 def _argument_runs_code(declaration: PythonCstNode) -> bool:
-    """Return whether an argument in declaration, which is a call itself, calls something or binds a name."""
-    kinds = [node.parser_kind for node in traverse(declaration)]
-    return kinds.count("Call") > 1 or "NamedExpr" in kinds
+    """Return whether an argument in declaration, which is a call itself, calls something, unpacks something or binds a name."""
+    nodes = list(traverse(declaration))
+    calls = [node for node in nodes if node.parser_kind == "Call"]
+    unpacks = any(node.parser_kind == "Arg" and node.signature.startswith("*") for node in nodes)
+    return len(calls) > 1 or unpacks or any(node.parser_kind == "NamedExpr" for node in nodes)
 
 
 def _comment_after(declaration: PythonCstNode) -> list[PythonCstNode]:
