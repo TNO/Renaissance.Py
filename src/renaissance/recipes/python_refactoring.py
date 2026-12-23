@@ -11,6 +11,7 @@ import importlib
 from pathlib import Path
 from typing import cast
 lazy from collections.abc import Sequence
+lazy from enum import StrEnum
 
 from termcolor import colored
 
@@ -18,11 +19,11 @@ from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.integrations.python.ast.util import to_str
+from renaissance.recipes.outcome import Outcome
 from renaissance.syntax_tree import ASTProcessor
 from renaissance.syntax_tree.match_finder import match_pattern
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.text_utils import snake_case
-lazy from renaissance.recipes.outcome import Outcome
 
 
 class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](ASTProcessor):
@@ -134,6 +135,20 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         if isinstance(root, PythonCstNode):
             return cast("Sequence[NodeT]", [child for child in root.children if child.is_statement])
         return cast("Sequence[NodeT]", root.body)
+
+    @property
+    def has_byte_order_mark(self) -> bool:
+        """Return whether the file starts with a UTF-8 byte order mark.
+
+        An edit then changes the wrong text, because the offsets of the nodes count the mark. Only the CST backend can
+        parse such a file.
+        """
+        root = cast("NodeT", cast("object", self.root))
+        return isinstance(root, PythonCstNode) and root.translation_unit.content.startswith("\ufeff")
+
+    def record(self, subject: str, reason: StrEnum | None, kind: str | None = None) -> None:
+        """Add the Outcome of subject, of the given kind: unchanged for reason, or changed if reason is None."""
+        self.outcomes.append(Outcome(subject, changed=reason is None, reason=reason, kind=kind))
 
     def run(self) -> None:
         """AI: Run this refactoring recipe. Subclasses override this to perform the refactoring."""
