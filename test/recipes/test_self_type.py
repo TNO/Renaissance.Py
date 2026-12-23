@@ -333,6 +333,10 @@ class TestSelfType:
             pytest.param(
                 f"{SELF_IMPORTED}\n\nclass Meta(type): ...\n\n\nclass SubMeta(Meta):\n{COPY_GENERIC}", id="subclass-of-a-metaclass"
             ),
+            pytest.param(
+                f"{SELF_IMPORTED}\n\nclass Meta(type):\n{COPY_GENERIC}\n\nclass Outer:\n    class Meta: ...\n",
+                id="metaclass-with-the-name-of-another-class",
+            ),
             pytest.param(_module(f'    T = TypeVar("T", "Shape", int)\n\n{COPY}'), id="type-variable-in-the-class"),
             pytest.param(
                 f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\ndef make[T: (int, str)](value: T) -> None:\n'
