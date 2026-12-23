@@ -245,8 +245,8 @@ def _metaclasses(classes: Sequence[PatternMatch]) -> set[str]:
     found = set(METACLASSES)
     while found > names:
         names = found
-        bases = {owner["$c"]: {base.signature.rpartition(".")[2] for base in captured(owner, "$$bases")} for owner in classes}
-        found = names | {name for name, base_names in bases.items() if base_names & names}
+        bases = [(owner["$c"], base.signature.rpartition(".")[2]) for owner in classes for base in captured(owner, "$$bases")]
+        found = names | {name for name, base_name in bases if base_name in names}
     return names
 
 

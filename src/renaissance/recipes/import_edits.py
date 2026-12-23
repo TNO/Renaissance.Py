@@ -61,14 +61,17 @@ def _last_include(recipe: PythonRefactoring[PythonCstNode]) -> PythonCstNode | N
             for match in match_pattern([block], pattern, recursive=False):
                 includes = captured(match, "$$includes")
                 header = block.signature.encode()[: includes[0].offset - block.offset]
-                if b"\n" in header:
+                # A condition over several lines has line breaks too, so the import itself has to be first on its line.
+                if b"\n" in header and not header.rpartition(b"\n")[2].strip():
                     return includes[-1]
     return None
 
 
 def _first_statement(body: Sequence[PythonCstNode]) -> PythonCstNode:
     """Return the first statement of body that is not its docstring."""
-    has_docstring = body[0].parser_kind == "Expr" and body[0].children[0].parser_kind == "SimpleString"
+    expressions = body[0].children if body[0].parser_kind == "Expr" else []
+    # A bytes literal is a SimpleString too, but not a docstring.
+    has_docstring = any(node.parser_kind == "SimpleString" and isinstance(node.properties["value"], str) for node in expressions)
     return body[1] if has_docstring else body[0]
 
 
