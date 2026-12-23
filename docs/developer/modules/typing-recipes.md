@@ -44,8 +44,9 @@ The feature pages describe what they change and refuse; this page says where it 
   `outcomes` holds what the last `run()` decided about each subject, and `record` adds one.
   `has_byte_order_mark` tells whether the file starts with a UTF-8 byte order mark, which makes an edit unsafe on the CST backend.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
-- `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds,
-  shared by `PrivateTypeParameterCheck` and `SelfType`.
+- `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
+  and `expression_in_string`, the expression that a string such as an annotation holds.
+- `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, for `SelfType`.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
   (`ruff format`), for the files a recipe changed.
 
@@ -84,7 +85,7 @@ and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type 
 | `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`                          |
 | `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`                          |
 | `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`                          |
-| `FILE_HAS_BYTE_ORDER_MARK`     | `RemoveOrphanedTypeParameters`, `TypeCheckingToLazy` |
+| `FILE_HAS_BYTE_ORDER_MARK`     | All three                                            |
 | `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters`                       |
 | `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters`                       |
 | `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters`                       |
@@ -99,23 +100,21 @@ and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type 
 
 ### Private type parameters
 
-`PrivateTypeParameterCheck` uses the RST backend.
+`PrivateTypeParameterCheck` uses the CST backend.
 `DECLARATIONS` holds the patterns of a `def` with and without a return annotation and of a `class`, each with `[$$tps]`;
 they are matched with `contained=True`, so the definitions nested in a match are found too.
-The name of a type parameter is its first child, and its uses come from `referenced_by`,
-so a module-level `_T` of the same name is left alone.
-`_renames` refuses all private type parameters of a definition when a new name is not a valid identifier,
-would appear twice in its brackets, or is used
-(`_names_used`, which also parses strings and reads `global` and `nonlocal`) or bound (`bound_names`) in the definition.
+The uses of a type parameter come from `referenced_by`, so a module-level `_T` of the same name is left alone.
+`_reason_to_keep` refuses all private type parameters of a definition when a new name is not a valid identifier,
+would appear twice in its brackets, or is one of the `_names_used` in the definition: its variables and those in its strings.
 That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`.
-It also refuses them when a decorator or parameter default reads an old name (`_names_read_outside_the_type_parameters`),
+It also refuses them when a decorator or parameter default reads an old name, which it checks in the captures `EVALUATED_OUTSIDE`,
 when a use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name
 but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound, a base class or a `type` statement.
 The decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope,
 so `referenced_by` lists their reads of the old name as uses.
 `run` collects the renames by offset before it replaces anything,
 because one string can hold the type parameters of a method and of its class;
-`_renamed_string` renames the names inside such a string by their position.
+`_renamed_string` renames the variables in the expression of such a string.
 
 ### Lazy imports
 
