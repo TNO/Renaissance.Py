@@ -37,7 +37,7 @@ def variables(node: PythonCstNode) -> list[PythonCstNode]:
 
 
 def expression_in_string(node: PythonCstNode) -> PythonCstNode | None:
-    """Return a module with the expression that the value of a string holds, in brackets, or None if it holds none."""
+    """Return a module with the expression that the value of a string holds, in square brackets, or None if it holds none."""
     if not isinstance(node.node, (ConcatenatedString, SimpleString)):
         return None
     value = node.node.evaluated_value
@@ -45,10 +45,10 @@ def expression_in_string(node: PythonCstNode) -> PythonCstNode | None:
         return None
     try:
         libcst.parse_expression(value)
+        # Square brackets also allow an unpacked value, `*Ts`. The value can end with a comment, so the last one is on the next line.
+        return PythonCstNode.load_from_text(f"[{value}\n]")
     except ParserSyntaxError, CSTLogicError, UnicodeEncodeError:
         return None
-    # The value can end with a comment, so the closing bracket is on the next line.
-    return PythonCstNode.load_from_text(f"({value}\n)")
 
 
 def _label_in(node: CSTNode) -> CSTNode | None:

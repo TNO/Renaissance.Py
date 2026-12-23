@@ -151,8 +151,14 @@ def _can_rename_in(use: PythonCstNode, names: set[str]) -> bool:
     expression = expression_in_string(use) if PLAIN_STRING.fullmatch(use.signature) else None
     if expression is None:
         return False
-    is_bound_inside = any(variable.references for variable in variables(expression) if variable.name in names)
+    same_names = [variable for variable in variables(expression) if variable.name in names]
+    is_bound_inside = any(variable.references or _is_parameter(variable) for variable in same_names)
     return not is_bound_inside and not _has_unresolved_string(expression, names, [])
+
+
+def _is_parameter(variable: PythonCstNode) -> bool:
+    """Return whether variable is the name of a parameter, such as that of a lambda."""
+    return variable.parent is not None and variable.parent.parser_kind == "Param"
 
 
 def _has_unresolved_string(node: PythonCstNode, names: set[str], uses: Sequence[PythonCstNode]) -> bool:
@@ -172,4 +178,4 @@ def _renamed_string(string: PythonCstNode, renames: dict[str, str]) -> str:
         if variable.name in renames:
             rewriter.replace(renames[variable.name], [variable], include_whitespace=False, include_comments=False)
     quote = string.signature[0]
-    return f"{quote}{rewriter.apply_to_string().removeprefix('(').removesuffix('\n)')}{quote}"
+    return f"{quote}{rewriter.apply_to_string().removeprefix('[').removesuffix('\n]')}{quote}"
