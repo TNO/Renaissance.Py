@@ -9,7 +9,7 @@
 import pytest
 from hamcrest import assert_that, equal_to, none
 
-from renaissance.integrations.python.ast.cst_names import expression_in_string, variables
+from renaissance.integrations.python.ast.cst_names import expression_in_string, names_used, variables
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.utils.ast_utils import traverse
 
@@ -40,6 +40,23 @@ class TestVariables:
     def test_labels_are_no_variables(self, code: str, expected: list[str]) -> None:
         """An attribute, a keyword, and the module and original name of an import are left out."""
         assert_that([name.name for name in variables(PythonCstNode.load_from_text(code))], equal_to(expected))
+
+
+class TestNamesUsed:
+    """Tests for names_used."""
+
+    @pytest.mark.parametrize(
+        ("code", "expected"),
+        [
+            pytest.param("a.b", {"a"}, id="variable"),
+            pytest.param("a: 'b'", {"a", "b"}, id="string"),
+            pytest.param("a: \"list['b']\"", {"a", "list", "b"}, id="string-in-a-string"),
+            pytest.param("a = 'two words'", {"a"}, id="text"),
+        ],
+    )
+    def test_includes_the_names_in_strings(self, code: str, expected: set[str]) -> None:
+        """The names are those of the variables, and of those in a string that holds an expression."""
+        assert_that(names_used(PythonCstNode.load_from_text(code)), equal_to(expected))
 
 
 class TestExpressionInString:
