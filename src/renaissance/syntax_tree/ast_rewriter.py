@@ -375,7 +375,7 @@ class _RewriteActions:
         if self.correct_indent:
             if new_content.startswith("\n"):
                 # a blank first line would otherwise strand the original indent as trailing whitespace
-                start_offset -= indent
+                start_offset -= len(indent)
             new_content = TextUtils.shift_right(new_content, indent, start_line=1)
         self.__replace_bytes(rewriter, start_offset, end_offset, new_content)
 
@@ -407,7 +407,7 @@ class _RewriteActions:
         )
         indent = self.derive_indent(start_offset)
         # remove the indent in front of it
-        start_offset -= indent
+        start_offset -= len(indent)
         # remove the line if it is empty
         if (
             start_offset > 0
@@ -417,15 +417,10 @@ class _RewriteActions:
             start_offset -= 1
         self.__replace_bytes(rewriter, start_offset, end_offset, "")
 
-    def derive_indent(self, start_offset: int) -> int:
-        # TODO(FrancescoPezzella): tabs are not counted, e.g. `if X:\n    $$body` -> `$$body` on `if X:\n\ta\n\tb`
-        #  gives `a\n\tb`, which does not parse.
-        #  https://github.com/TNO/Renaissance.Py/issues/517
-        indent = 0  # len(nodes[0].indent)
-        if start_offset > 0:
-            while len(self.content) > (start_offset - indent - 1) and self.content[start_offset - indent - 1] == 32:
-                indent += 1
-        return indent
+    def derive_indent(self, start_offset: int) -> str:
+        """Return the spaces and tabs directly before start_offset."""
+        before = self.content[:start_offset]
+        return before[len(before.rstrip(b" \t")) :].decode(self.encoding)
 
     def __insert(
         self,
@@ -439,8 +434,7 @@ class _RewriteActions:
         if not nodes:
             return
         content = self.content
-        indent = TextUtils.get_spaces_before(content, nodes[0].offset)
-        spaces = " " * indent
+        indent = self.derive_indent(nodes[0].offset)
         # if flattened_nodes[-1] has a new line after white space then we need to add a new line:
         ext_start_offset, ext_end_offset = _RewriteActions.__correct_for_comments_and_whitespace(
             self.node.offset,
@@ -452,9 +446,9 @@ class _RewriteActions:
         white_space = (
             ""
             if not include_whitespace
-            else "\n" + spaces
+            else "\n" + indent
             if ext_end_offset < len(content) and content[ext_end_offset] in b"\n"
-            else spaces
+            else indent
         )
         # indent the new content except the first line
         # TODO(FrancescoPezzella): unlike __replace, this ignores correct_indent, so the re-indentation can't be turned off.
@@ -464,7 +458,7 @@ class _RewriteActions:
         if before:
             # restore the node's original indent, consumed as new_content's first-line indent
             if not white_space and new_content.endswith("\n"):
-                new_content += spaces
+                new_content += indent
             self.__replace_bytes(rewriter, ext_start_offset, ext_start_offset, new_content + white_space)
         else:
             self.__replace_bytes(rewriter, ext_end_offset, ext_end_offset, white_space + new_content)
@@ -566,7 +560,7 @@ class _RewriteActions:
                     text.encode(self.encoding),
                 )
         result = rewriter.apply().decode(self.encoding)
-        return TextUtils.shift_left(result, self.derive_indent(start), start_line=1)
+        return TextUtils.shift_left(result, len(self.derive_indent(start)), start_line=1)
 
     def __get_text(self, node: Rewritable) -> str:
         if node == self.node:
