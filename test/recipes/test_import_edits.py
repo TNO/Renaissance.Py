@@ -11,6 +11,7 @@ lazy from pathlib import Path
 import pytest
 from hamcrest import assert_that, equal_to
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.import_edits import add_future_annotations, add_type_checking_import
 from renaissance.recipes.python_refactoring import PythonRefactoring
 
@@ -18,11 +19,11 @@ SELF_IMPORT = "from typing import Self"
 NEW_BLOCK = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from typing import Self\n"
 
 
-def _recipe(source: str, directory: Path) -> PythonRefactoring:
+def _recipe(source: str, directory: Path) -> PythonRefactoring[PythonCstNode]:
     """Return a recipe that edits source in memory."""
     file = directory / "shapes.py"
     file.write_text(source)
-    recipe = PythonRefactoring(file)
+    recipe = PythonRefactoring(file, PythonCstNode)
     recipe.in_memory = True
     return recipe
 
