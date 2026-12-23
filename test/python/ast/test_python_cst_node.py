@@ -266,6 +266,8 @@ def test_the_code_of_a_list_item_ends_before_its_comma(code: str, parser_kind: s
         pytest.param("def f(é: 'é'): pass", "é: 'é'", id="non-ascii"),
         pytest.param("def f(a: int = (1, 2) , b=2): pass", "a: int = (1, 2)", id="default-in-brackets"),
         pytest.param("def f(\n    a: int = 1  # one\n): pass", "a: int = 1", id="comment-after-it"),
+        pytest.param("class C:\n    def f(a=(\n        1\n    ), b=2): pass", "a=(\n        1\n    )", id="indented-default"),
+        pytest.param("class C:\n    def f(a: (\n        int\n    )): pass", "a: (\n        int\n    )", id="indented-annotation"),
     ],
 )
 def test_a_parameter_ends_after_its_annotation_and_default(code: str, parameter: str) -> None:
