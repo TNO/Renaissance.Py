@@ -191,11 +191,12 @@ class TestTypeCheckingToLazy:
         [
             pytest.param("import os\n", id="no-block"),
             pytest.param("if TYPE_CHECKING:\n    X = int\n", id="block-without-imports"),
+            pytest.param("if TYPE_CHECKING:\n    if condition:\n        import os\n", id="import-nested-in-the-block"),
             pytest.param("def f():\n    if TYPE_CHECKING:\n        import os\n", id="in-function"),
         ],
     )
-    def test_records_nothing_without_an_import_in_a_module_level_block(self, mocker: MockerFixture, source: str) -> None:
-        """Other code, and an import in a block inside a function, has no outcome."""
+    def test_records_nothing_without_an_import_directly_in_a_module_level_block(self, mocker: MockerFixture, source: str) -> None:
+        """Other code, an import inside another statement of a block, and an import in a block inside a function have no outcome."""
         recipe = create_recipe(mocker, source)
         recipe.run()
         assert_that(recipe.outcomes, empty())
