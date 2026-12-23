@@ -56,7 +56,7 @@ The feature pages describe what they change and refuse; this page says where it 
   It is run with `cli.py refactor`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits.
-  Each import statement in a module-level block is an `Outcome`, and has an `UnsafeReason` when its block stays.
+  Each import statement directly in a module-level block is an `Outcome`, and has an `UnsafeReason` when its block stays.
   It is run with `cli.py refactor`.
 
 - `SelfType.run()` rewrites every eligible method and commits.

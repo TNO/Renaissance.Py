@@ -72,7 +72,8 @@ A block stays unchanged when:
 - it imports a name that a builtin or an earlier statement of the module already binds, also in an earlier `TYPE_CHECKING` block.
   `import a.b` binds `a`.
 
-The recipe records the reason for each import in a block at module level.
+The recipe records the reason for each import directly in a block at module level.
+An import inside another statement of the block, such as an `if`, is not recorded.
 
 The last rule keeps the value of the name.
 Here, a lazy import would replace `None`:
@@ -116,7 +117,7 @@ python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
 
-After `run()`, `recipe.outcomes` tells for each import in a module-level block whether it was made lazy, and why not.
+After `run()`, `recipe.outcomes` tells for each import directly in a module-level block whether it was made lazy, and why not.
 
 ## Change considerations
 
