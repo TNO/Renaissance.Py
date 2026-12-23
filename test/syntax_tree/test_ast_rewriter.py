@@ -1295,6 +1295,50 @@ class TestContainedOperations:
         assert_that(rewriter.apply_to_string(), equal_to("first()\nsecond()\n"))
 
 
+@pytest.mark.parametrize(
+    "indentation",
+    [
+        pytest.param("    ", id="spaces"),
+        pytest.param("\t", id="tab"),
+        pytest.param("\t\t", id="two-tabs"),
+        pytest.param("  \t", id="spaces-and-tab"),
+    ],
+)
+class TestIndentation:
+    """Tests that new code gets the indentation of the statement it is placed at, whether that has spaces or tabs."""
+
+    @staticmethod
+    def _rewriter(indentation: str) -> tuple[ASTRewriter, PatternMatch]:
+        """Return a rewriter for a block of the statements `a` and `b` with indentation, and the match of `a`."""
+        root = PythonCstNode.load_from_text(f"if X:\n{indentation}a\n{indentation}b\n")
+        pattern = PythonPatternFactory(PythonFactory(PythonCstNode)).create_statements("a")
+        return ASTRewriter(root), match_pattern(root.children, pattern)[0]
+
+    def test_replace(self, indentation: str) -> None:
+        """Each line of a replacement is indented, and keeps its own indentation after that."""
+        rewriter, statement = self._rewriter(indentation)
+        rewriter.replace("if Y:\n    c", statement)
+        assert_that(rewriter.apply_to_string(), equal_to(f"if X:\n{indentation}if Y:\n{indentation}    c\n{indentation}b\n"))
+
+    def test_insert_before(self, indentation: str) -> None:
+        """Each line inserted before a statement is indented, and the statement keeps its indentation."""
+        rewriter, statement = self._rewriter(indentation)
+        rewriter.insert_before("c\nd", statement)
+        assert_that(rewriter.apply_to_string(), equal_to("if X:\n" + "".join(f"{indentation}{name}\n" for name in "cdab")))
+
+    def test_insert_after(self, indentation: str) -> None:
+        """Each line inserted after a statement is indented."""
+        rewriter, statement = self._rewriter(indentation)
+        rewriter.insert_after("c\nd", statement)
+        assert_that(rewriter.apply_to_string(), equal_to("if X:\n" + "".join(f"{indentation}{name}\n" for name in "acdb")))
+
+    def test_remove(self, indentation: str) -> None:
+        """Removing a statement removes its line."""
+        rewriter, statement = self._rewriter(indentation)
+        rewriter.remove(statement)
+        assert_that(rewriter.apply_to_string(), equal_to(f"if X:\n{indentation}b\n"))
+
+
 class TestCommentBesideAReplacedStatement:
     """Tests that a comment beside a statement, its child in the CST, can be changed when the statement is replaced."""
 
