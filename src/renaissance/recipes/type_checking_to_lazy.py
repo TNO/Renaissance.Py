@@ -46,7 +46,7 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
     def run(self) -> None:
         """Rewrite every eligible block, then commit the result.
 
-        Each import statement in a module-level block becomes an Outcome, with an UnsafeReason if its block stays.
+        Each import statement directly in a module-level block becomes an Outcome, with an UnsafeReason if its block stays.
         """
         self.outcomes = []
         # `$$others` is empty for a block without `else`, and also holds an `elif`.
@@ -59,7 +59,7 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
     def _convert(self, block: PatternMatch, position: int) -> None:
         """Replace block, the statement of the module at position, by its imports made lazy, if that is safe.
 
-        Either way, add an Outcome for each import statement in it.
+        Either way, add an Outcome for each import statement directly in it.
         """
         statements = block.expansions["$$includes"]
         reason = self._reason_to_keep(statements, block.expansions["$$others"], position)
