@@ -35,13 +35,12 @@ from libcst import (
     ParamStar,
     SimpleStatementLine,
     SimpleString,
-    SimpleWhitespace,
     Slice,
     Subscript,
     TemplatedStringExpression,
     With,
 )
-from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
+from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider, WhitespaceInclusivePositionProvider
 
 from renaissance.integrations.python.ast.kinds import PYTHON_CST_KIND_MAP
 from renaissance.syntax_tree.ast_node import ASTReference
@@ -291,8 +290,9 @@ class PythonCstTranslationUnit:
         # TODO(FrancescoPezzella): remove this when libcst fixes it: the position of `b: int = 1` in `def f(b: int = 1)` is only `b`.
         #  https://github.com/Instagram/LibCST/issues/1529
         if isinstance(node, Param):
-            parameter = node.with_changes(comma=MaybeSentinel.DEFAULT, whitespace_after_param=SimpleWhitespace(""))
-            return self.start_of(node) + len(self.atu.code_for_node(parameter).encode(self.encoding))
+            last_part = node.default or node.annotation or node.name
+            # Only these positions include the brackets around a value, as in `b=(1, 2)`.
+            return self._byte_offset(self.wrapper.resolve(WhitespaceInclusivePositionProvider)[last_part].end)
         span = self.spans.get(node)
         return self._byte_offset(span.end) if span else 0
 
