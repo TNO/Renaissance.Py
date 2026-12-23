@@ -440,6 +440,16 @@ class TestPrivateTypeParameterCheck:
             pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_prefixed_string"),
             pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_string_with_an_escape"),
             pytest.param('def f[_T](x: """list[_T]""") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_triple_quoted_string"),
+            pytest.param(
+                'def f[_T](x: """\n    list[_T]\n""") -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_that_starts_with_space",
+            ),
+            pytest.param(
+                'def f[_T, U: """\n    list[_T]\n"""](x: _T, y: U) -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_bound_that_starts_with_space",
+            ),
             pytest.param(OUTER_NAME_IN_A_DEFAULT, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_parameter_default"),
             pytest.param(OUTER_NAME_IN_A_DECORATOR, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_decorator"),
         ],

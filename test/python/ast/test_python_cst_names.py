@@ -52,6 +52,7 @@ class TestExpressionInString:
             pytest.param("'list[' 'a]'", ["list", "a"], id="concatenated"),
             pytest.param("'a  # comment'", ["a"], id="comment"),
             pytest.param("'*a'", ["a"], id="unpacked"),
+            pytest.param("'''\n    a\n'''", ["a"], id="space-around-it"),
         ],
     )
     def test_returns_the_expression(self, code: str, expected: list[str]) -> None:
