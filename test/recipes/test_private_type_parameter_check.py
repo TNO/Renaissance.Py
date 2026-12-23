@@ -201,6 +201,15 @@ class TestPrivateTypeParameterCheck:
             ),
             pytest.param(
                 """\
+                def f[*_Ts](*args: "*_Ts") -> None: ...
+                """,
+                """\
+                def f[*Ts](*args: "*Ts") -> None: ...
+                """,
+                id="unpacked_in_string_annotation",
+            ),
+            pytest.param(
+                """\
                 def f[_T](x: "mod._T | _T") -> _T: ...
                 """,
                 """\
@@ -395,6 +404,17 @@ class TestPrivateTypeParameterCheck:
                 'def f[_T](x: "tuple[_T, (lambda _T: _T)(int)]") -> _T: ...\n',
                 [_kept("_T", NOT_REWRITABLE)],
                 id="use_in_a_string_that_binds_the_old_name",
+            ),
+            pytest.param(
+                'def f[_T](x: "tuple[_T, (lambda _T: int)(_T=1)]") -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_with_an_unread_parameter_of_the_old_name",
+            ),
+            pytest.param(
+                "def f[_K](x: _K) -> _K:\n    return \uff2b\n",
+                [_kept("_K", NOT_FREE)],
+                marks=NAMES_ARE_NOT_NORMALISED,
+                id="new_name_is_used_in_another_spelling",
             ),
             pytest.param(
                 "def f[_T, _U: 'list[_T]'](x: _T, y: _U) -> _T: ...\n",
