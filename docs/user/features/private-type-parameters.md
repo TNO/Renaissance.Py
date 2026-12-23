@@ -64,6 +64,10 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 ### Known limitations
 
 - Type parameters of a `type` statement (`type A[_T] = list[_T]`) are not renamed.
+- A use that spells the name differently is not renamed, although Python reads both as the same name.
+  An example is `_K` with a full-width `K`.
+  The code then no longer works, because libcst does not normalise names
+  ([Instagram/LibCST#1514](https://github.com/Instagram/LibCST/issues/1514)).
 
 ## Constraints
 
@@ -132,6 +136,12 @@ def f[_T](x: _T) -> _T: ...
 
 **What to do:** rename the type parameter by hand.
 
+### File has a byte order mark { #feature-private-type-parameters-file-has-byte-order-mark }
+
+An edit in a file that starts with a UTF-8 byte order mark would change the wrong text.
+
+**What to do:** save the file without the mark and run the recipe again.
+
 ## Related concepts
 
 - [Type parameters](../concepts/type-parameters.md)
@@ -140,14 +150,14 @@ def f[_T](x: _T) -> _T: ...
 ## Verified by test modules
 
 - `test/recipes/test_private_type_parameter_check.py`
-- `test/python/ast/test_python_ast_util.py`
+- `test/python/ast/test_python_cst_names.py`
 
 ## Implemented by code modules
 
 - [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/private_type_parameter_check.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
-- `src/renaissance/integrations/python/ast/util.py`
+- `src/renaissance/integrations/python/ast/cst_names.py`
 
 ## API entry points
 
