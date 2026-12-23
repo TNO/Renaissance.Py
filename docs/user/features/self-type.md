@@ -83,6 +83,7 @@ A `.py` file whose project targets Python 3.12 or later.
 ### Known limitations
 
 - A method with a decorator other than `@classmethod`, such as `@overload` or `@property`, is not converted.
+- A method with positional-only parameters (`def copy(self: T, /) -> T`) is not converted.
 - A `TypeVar` imported from another file is not converted.
 - `T = typing.TypeVar(...)` is not read as a declaration.
 - A method that returns `self` with the class as return type (`-> Shape`) is not converted.
@@ -102,7 +103,6 @@ A `.py` file whose project targets Python 3.12 or later.
 
 ## Constraints
 
-The recipe records the reason for each method that stays although a `TypeVar` is the type of its `self` or `cls` and its return type.
 A method stays unchanged when:
 
 - it is not directly in a class body, or is a static method;
@@ -115,6 +115,11 @@ A method stays unchanged when:
 - `T` is a value in an annotation, as in `Literal["T"]` or `Annotated[int, "T"]`;
 - the module binds a name `Self` that is not `typing`'s, also as a type parameter (`class Shape[Self]`);
 - the file starts with a UTF-8 byte order mark.
+
+The recipe records the reason only for a method that it recognises.
+Such a method is directly in a class body and has no decorator other than `@classmethod`.
+The type of its `self` or `cls` and its return type use the same `TypeVar`,
+which is a type parameter or is declared at module level in the same file.
 
 A constrained `TypeVar` gives a subclass the type of its constraint, and `Self` does not.
 Here `C().copy()` is an `A`; with `Self` it would be a `C`:

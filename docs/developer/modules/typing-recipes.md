@@ -80,7 +80,7 @@ The feature pages describe what they change and refuse; this page says where it 
 ### Refusals
 
 Each recipe records an `UnsafeReason` in the `Outcome` of each type parameter, method or import that it looks at but leaves unchanged.
-`SelfType` looks at the methods with a `TypeVar` as the type of `self` or `cls` and as return type.
+`SelfType` looks at the methods that match one of the patterns in `METHODS` and whose annotation refers to a `TypeVar` of the file.
 
 | Reason                         | Recorded by                                          |
 | ------------------------------ | ---------------------------------------------------- |
