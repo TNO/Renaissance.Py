@@ -10,11 +10,13 @@ import runpy
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that, equal_to, same_instance
+from hamcrest import assert_that, empty, equal_to, same_instance
 lazy from pytest_mock import MockerFixture
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
+from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.utils.ruff_utils import run_ruff_format
 
 CONVERTED = [
@@ -113,6 +115,16 @@ def create_recipe(mocker: MockerFixture, source: str) -> TypeCheckingToLazy:
     return recipe
 
 
+def _converted(statement: str) -> Outcome:
+    """Return the outcome of an import statement that became lazy."""
+    return Outcome(statement, changed=True)
+
+
+def _kept(statement: str, reason: UnsafeReason) -> Outcome:
+    """Return the outcome of an import statement that stays in its block for reason."""
+    return Outcome(statement, changed=False, reason=reason)
+
+
 def run_recipe(mocker: MockerFixture, source: str) -> str:
     """Run TypeCheckingToLazy in memory on source and return the resulting code."""
     recipe = create_recipe(mocker, source)
@@ -129,17 +141,64 @@ class TestTypeCheckingToLazy:
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
     @pytest.mark.parametrize(
-        ("source", "expected"),
+        ("source", "outcomes"),
         [
-            pytest.param("if TYPE_CHECKING:\n    import os\n    import sys\nif False:\n    from a import b, c\n", 3, id="two-blocks"),
-            pytest.param("if TYPE_CHECKING:\n    import os\n    X = int\n", 0, id="block-left-unchanged"),
+            pytest.param("if TYPE_CHECKING:\n    from a import b, c\n", [_converted("from a import b, c")], id="one-import"),
+            pytest.param("if TYPE_CHECKING:\n    lazy import os\n", [_converted("import os")], id="already-lazy"),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    import sys\nif False:\n    import re\n",
+                [_converted("import os"), _converted("import sys"), _converted("import re")],
+                id="two-blocks",
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\nelse:\n    os = None\n", [_kept("import os", UnsafeReason.BLOCK_HAS_ELSE)], id="else"
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\nelif DEBUG:\n    import sys\n",
+                [_kept("import os", UnsafeReason.BLOCK_HAS_ELSE)],
+                id="elif",
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    X = int\n",
+                [_kept("import os", UnsafeReason.OTHER_CODE_IN_BLOCK)],
+                id="other-statement",
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    import os\n    from a import *\n",
+                [_kept("import os", UnsafeReason.IMPORT_NEVER_LAZY), _kept("from a import *", UnsafeReason.IMPORT_NEVER_LAZY)],
+                id="star-import",
+            ),
+            pytest.param(
+                "if TYPE_CHECKING:\n    from __future__ import annotations\n",
+                [_kept("from __future__ import annotations", UnsafeReason.IMPORT_NEVER_LAZY)],
+                id="future-import",
+            ),
+            pytest.param(
+                "X = None\nif TYPE_CHECKING:\n    from a import X\n",
+                [_kept("from a import X", UnsafeReason.NAME_ALREADY_BOUND)],
+                id="name-bound-before",
+            ),
         ],
     )
-    def test_counts_the_imports_of_the_converted_blocks(self, mocker: MockerFixture, source: str, expected: int) -> None:
-        """Each import statement of a converted block counts once, however many names it imports."""
+    def test_records_each_import_of_a_block(self, mocker: MockerFixture, source: str, outcomes: list[Outcome]) -> None:
+        """Each import statement in a block has an outcome, with the reason that its block stays if it does."""
         recipe = create_recipe(mocker, source)
         recipe.run()
-        assert_that(recipe.lazy_imports, equal_to(expected))
+        assert_that(recipe.outcomes, equal_to(outcomes))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("import os\n", id="no-block"),
+            pytest.param("if TYPE_CHECKING:\n    X = int\n", id="block-without-imports"),
+            pytest.param("def f():\n    if TYPE_CHECKING:\n        import os\n", id="in-function"),
+        ],
+    )
+    def test_records_nothing_without_an_import_in_a_module_level_block(self, mocker: MockerFixture, source: str) -> None:
+        """Other code, and an import in a block inside a function, has no outcome."""
+        recipe = create_recipe(mocker, source)
+        recipe.run()
+        assert_that(recipe.outcomes, empty())
 
     @pytest.mark.parametrize("converted", [pytest.param(case.values[1], id=case.id) for case in CONVERTED])
     def test_converted_code_compiles_and_stays_unchanged(self, mocker: MockerFixture, converted: str) -> None:
@@ -201,11 +260,11 @@ class TestTypeCheckingToLazy:
 
     @pytest.mark.parametrize("before", [pytest.param("", id="block-first"), pytest.param("x = 1\n", id="block-after-a-statement")])
     def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path, before: str) -> None:
-        """A block in a file that starts with a UTF-8 byte order mark stays, and no import is counted."""
+        """A block in a file that starts with a UTF-8 byte order mark stays."""
         source = f"\ufeff{before}if TYPE_CHECKING:\n    import os\n"
         file = tmp_path / "x.py"
         file.write_text(source)
         recipe = TypeCheckingToLazy(file)
         recipe.run()
         assert_that(file.read_text(), equal_to(source))
-        assert_that(recipe.lazy_imports, equal_to(0))
+        assert_that(recipe.outcomes, equal_to([_kept("import os", UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
