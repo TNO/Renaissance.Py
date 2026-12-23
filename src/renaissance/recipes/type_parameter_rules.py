@@ -4,13 +4,13 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""The reasons a recipe leaves a type parameter unchanged."""
+"""The reasons a typing recipe leaves code unchanged."""
 
 from enum import StrEnum
 
 
 class UnsafeReason(StrEnum):
-    """Why a recipe leaves a type parameter or its declaration unchanged."""
+    """Why a recipe leaves a type parameter, its declaration or an import unchanged."""
 
     NEW_NAME_NOT_FREE = "new_name_not_free"
     """The new name is already used in the definition, or is not a valid name."""
@@ -44,3 +44,15 @@ class UnsafeReason(StrEnum):
 
     MAYBE_USED_IN_OTHER_FILE = "maybe_used_in_other_file"
     """Another file of the project can use the name, for example by importing it."""
+
+    BLOCK_HAS_ELSE = "block_has_else"
+    """The `if TYPE_CHECKING:` block has an `else` or `elif`, which runs instead of the import."""
+
+    OTHER_CODE_IN_BLOCK = "other_code_in_block"
+    """The `if TYPE_CHECKING:` block has a statement that is not an import."""
+
+    IMPORT_NEVER_LAZY = "import_never_lazy"
+    """The block has a star import or a `__future__` import, which cannot be lazy."""
+
+    NAME_ALREADY_BOUND = "name_already_bound"
+    """The block imports a name that a builtin or an earlier statement has, so a lazy import would replace its value."""
