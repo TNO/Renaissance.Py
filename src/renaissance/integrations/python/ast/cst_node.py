@@ -31,9 +31,11 @@ from libcst import (
     MetadataWrapper,
     Module,
     Name,
+    Param,
     ParamStar,
     SimpleStatementLine,
     SimpleString,
+    SimpleWhitespace,
     Slice,
     Subscript,
     TemplatedStringExpression,
@@ -286,6 +288,11 @@ class PythonCstTranslationUnit:
 
     def end_of(self, node: CSTNode) -> int:
         """Return the byte offset where node's code ends in the source text, or 0 if it has no position."""
+        # TODO(FrancescoPezzella): remove this when libcst fixes it: the position of `b: int = 1` in `def f(b: int = 1)` is only `b`.
+        #  https://github.com/Instagram/LibCST/issues/1529
+        if isinstance(node, Param):
+            parameter = node.with_changes(comma=MaybeSentinel.DEFAULT, whitespace_after_param=SimpleWhitespace(""))
+            return self.start_of(node) + len(self.atu.code_for_node(parameter).encode(self.encoding))
         span = self.spans.get(node)
         return self._byte_offset(span.end) if span else 0
 
