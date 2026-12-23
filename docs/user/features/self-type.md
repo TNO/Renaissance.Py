@@ -56,6 +56,38 @@ class Shape:
         return self
 ```
 
+### `self` and `cls`
+
+`Self` always means an instance of the class on which the method is called.
+In an instance method, `self` is that instance, so its type is `Self`.
+In a class method, `cls` is the class itself, so its type is `type[Self]`:
+
+```python
+from typing import Self
+
+
+class Factory:
+    @classmethod
+    def create(cls: type[Self]) -> Self:
+        return cls()
+
+
+class CarFactory(Factory): ...
+```
+
+Type checkers know both types without an annotation.
+Because of `@classmethod`, they relate `Self` in the return type to `cls` instead of `self`.
+Annotating the return type is therefore enough, and this is what the recipe writes:
+
+```python
+class Factory:
+    @classmethod
+    def create(cls) -> Self:
+        return cls()
+```
+
+In both forms, `CarFactory.create()` is a `CarFactory`.
+
 ## Inputs
 
 A `.py` file whose project targets Python 3.12 or later.
