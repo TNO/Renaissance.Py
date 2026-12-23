@@ -6,17 +6,14 @@
 
 """Recipe that turns module-level `if TYPE_CHECKING:` import blocks into PEP 810 lazy imports."""
 
-import ast
 import builtins
-import itertools
 import symtable
-from typing import NamedTuple
 lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring
-from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
-lazy from renaissance.integrations.python.ast.factory import PythonPattern
-lazy from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.syntax_tree.match_finder import match_pattern
 
 PEP_810_MINIMUM = (3, 15)
 
@@ -27,26 +24,18 @@ TYPE_CHECKING_BLOCKS = (
     "if False:\n    $$includes",
 )
 
-# PEP 810 allows every import to be lazy, except a star import and a `__future__` import.
-IMPORTS = ("import $$names", "lazy import $$names")
-FROM_IMPORTS = ("from $module import $$names", "lazy from $module import $$names")
-STAR_IMPORT = "from $module import *"
+# Matches every import statement, also one with `from` or `lazy`.
+IMPORT = "import $$names"
+# The imports that PEP 810 does not allow to be lazy.
+NEVER_LAZY_IMPORTS = ("from $module import *", "from __future__ import $$names")
 
 
-class _ImportPatterns(NamedTuple):
-    """The patterns of IMPORTS, FROM_IMPORTS and STAR_IMPORT."""
-
-    imports: Sequence[Sequence[PythonPattern]]
-    from_imports: Sequence[Sequence[PythonPattern]]
-    star_import: Sequence[PythonPattern]
-
-
-class TypeCheckingToLazy(PythonRefactoring):
+class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
     """Replace each module-level `if TYPE_CHECKING:` or `if False:` block that only holds imports by them, made lazy.
 
     A block stays unchanged when it has an `else` or `elif`, holds a statement that is not an import, a star import
     or a `__future__` import, imports a name that a builtin or an earlier statement already binds, or is not at module
-    level.
+    level. A file that starts with a UTF-8 byte order mark stays unchanged too.
 
     Attributes:
         lazy_imports: The number of import statements in the blocks that run() replaced.
@@ -55,65 +44,42 @@ class TypeCheckingToLazy(PythonRefactoring):
 
     lazy_imports: int = 0
 
+    def __init__(self, file: Path) -> None:
+        """Prepare the recipe for file."""
+        super().__init__(file, PythonCstNode)
+
     def run(self) -> None:
         """Rewrite every eligible block, then commit the result."""
         self.lazy_imports = 0
-        create = self.pattern_factory.create_statements
-        import_patterns = _ImportPatterns(
-            imports=[create(text) for text in IMPORTS],
-            from_imports=[create(text) for text in FROM_IMPORTS],
-            star_import=create(STAR_IMPORT),
-        )
-        for block in TYPE_CHECKING_BLOCKS:
-            for match in match_pattern(self.body, create(block), recursive=False):
-                import_count = _lazy_import_count(match.expansions["$$includes"], self.body, import_patterns)
-                if import_count:
+        # The rewriter would replace the wrong text, because the offsets of the nodes count the mark.
+        if self.body and self.body[0].translation_unit.content.startswith("\ufeff"):
+            return
+        blocks = [self.pattern_factory.create_statements(text) for text in TYPE_CHECKING_BLOCKS]
+        for position, statement in enumerate(self.body):
+            for match in (match for block in blocks for match in match_pattern([statement], block, recursive=False)):
+                imports = match.expansions["$$includes"]
+                if self._can_be_lazy(imports) and not _bound_names(imports) & self._names_bound_before(position):
                     self.replace("$$includes", match, include_comments=False, transforms={"$$includes": _make_lazy})
-                    self.lazy_imports += import_count
+                    self.lazy_imports += len(imports)
         self.commit()
 
+    def _can_be_lazy(self, statements: Sequence[PythonCstNode]) -> bool:
+        """Return whether every statement is an import that PEP 810 allows to be lazy."""
+        create = self.pattern_factory.create_statements
+        imports = match_pattern(statements, create(IMPORT), recursive=False)
+        never_lazy = (match_pattern(statements, create(text), recursive=False) for text in NEVER_LAZY_IMPORTS)
+        return len(imports) == len(statements) and not any(never_lazy)
 
-def _lazy_import_count(
-    statements: Sequence[PythonRstNode],
-    module_body: Sequence[PythonRstNode],
-    import_patterns: _ImportPatterns,
-) -> int:
-    """Return the number of statements, or 0 if one cannot be a lazy import or imports a name already bound.
-
-    The statements are the content of one of the blocks in module_body.
-    """
-    imports = [statement.node for statement in statements if _can_be_lazy(statement, import_patterns)]
-    if len(imports) != len(statements):
-        return 0
-    bound = _names_bound_before(imports[0], [statement.node for statement in module_body])
-    return 0 if bound & _imported_names(imports) else len(imports)
+    def _names_bound_before(self, position: int) -> set[str]:
+        """Return the builtins and the names bound by the statements of the module before the one at position."""
+        return _bound_names(self.body[:position]) | set(dir(builtins))
 
 
-def _imported_names(imports: Sequence[ast.AST]) -> set[str]:
-    """Return the names that import statements bind: for `import a.b` that is `a`."""
-    aliases = [alias for node in imports if isinstance(node, ast.Import | ast.ImportFrom) for alias in node.names]
-    return {alias.asname or alias.name.split(".")[0] for alias in aliases}
-
-
-def _names_bound_before(node: ast.AST, module_body: Sequence[ast.AST]) -> set[str]:
-    """Return the builtins and the names bound by the statements of module_body before the one that holds node."""
-    earlier = itertools.takewhile(lambda statement: node not in ast.walk(statement), module_body)
-    source = "\n".join(ast.unparse(statement) for statement in earlier)
+def _bound_names(statements: Sequence[PythonCstNode]) -> set[str]:
+    """Return the names that module-level statements bind: for `import a.b` that is `a`."""
+    source = "\n".join(statement.signature for statement in statements)
     symbols = symtable.symtable(source, "<module>", "exec").get_symbols()
-    return {symbol.get_name() for symbol in symbols if symbol.is_assigned() or symbol.is_imported()} | set(dir(builtins))
-
-
-def _can_be_lazy(statement: PythonRstNode, import_patterns: _ImportPatterns) -> bool:
-    """Return whether statement is an import that PEP 810 allows to be lazy: any import except star and `__future__`."""
-
-    def matches(pattern: Sequence[PythonPattern]) -> Sequence[PatternMatch]:
-        """Return the matches of pattern on statement alone."""
-        return match_pattern([statement], pattern, recursive=False)
-
-    if matches(import_patterns.star_import):
-        return False
-    modules = [match["$module"] for pattern in import_patterns.from_imports for match in matches(pattern)]
-    return any(matches(pattern) for pattern in import_patterns.imports) or any(module != "__future__" for module in modules)
+    return {symbol.get_name() for symbol in symbols if symbol.is_assigned() or symbol.is_imported()}
 
 
 def _make_lazy(statement: str) -> str:
