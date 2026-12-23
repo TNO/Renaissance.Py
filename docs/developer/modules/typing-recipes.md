@@ -26,8 +26,8 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ## Location
 
-- `src/renaissance/recipes/type_parameter_rules.py`: `UnsafeReason`, the reasons a recipe leaves a type parameter,
-  its declaration or an import unchanged.
+- `src/renaissance/recipes/type_parameter_rules.py`: `UnsafeReason`, the reasons a recipe leaves a type parameter, its declaration,
+  a method or an import unchanged.
 - `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`,
   which drops the leading underscore from the type parameters of functions and classes and from every use they bind.
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`,
@@ -38,15 +38,16 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/project/python_project.py`: `PythonProject`, the Python files under a root directory.
   `uses_elsewhere` tells whether another file can use a name from a file.
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`,
-  which add an import to the module of any recipe on the RST backend.
+  which add an import to the module of any recipe on the CST backend, and `imports_name`,
+  which tells whether a statement imports a name from a module.
 - `src/renaissance/recipes/python_refactoring.py`: the base class.
   `body` holds the top-level statements of the module.
   `outcomes` holds what the last `run()` decided about each subject, and `record` adds one.
   `has_byte_order_mark` tells whether the file starts with a UTF-8 byte order mark, which makes an edit unsafe on the CST backend.
+  `captured` returns the nodes that placeholders capture in a match.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
-  and `expression_in_string`, the expression that a string such as an annotation holds.
-- `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds, for `SelfType`.
+  `expression_in_string`, the expression that a string such as an annotation holds, and `names_used`, the names in both.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
   (`ruff format`), for the files a recipe changed.
 
@@ -61,7 +62,8 @@ The feature pages describe what they change and refuse; this page says where it 
   It is run with `cli.py refactor`.
 
 - `SelfType.run()` rewrites every eligible method and commits.
-  Each converted method is a changed `Outcome`, named `Class.method`.
+  Each method with a `TypeVar` as the type of `self` or `cls` and as return type is an `Outcome`, named `Class.method`,
+  and has an `UnsafeReason` when it stays.
   It is run with `cli.py refactor`.
 
 - `RemoveOrphanedTypeParameters.run()` removes every orphaned declaration where that is safe and commits.
@@ -77,15 +79,14 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ### Refusals
 
-`PrivateTypeParameterCheck`, `RemoveOrphanedTypeParameters`
-and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type parameter or import they leave unchanged.
+Each recipe records an `UnsafeReason` in the `Outcome` of each type parameter, method or import it leaves unchanged.
 
 | Reason                         | Recorded by                                          |
 | ------------------------------ | ---------------------------------------------------- |
 | `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`                          |
-| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`                          |
+| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`, `SelfType`              |
 | `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`                          |
-| `FILE_HAS_BYTE_ORDER_MARK`     | All three                                            |
+| `FILE_HAS_BYTE_ORDER_MARK`     | All                                                  |
 | `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters`                       |
 | `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters`                       |
 | `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters`                       |
@@ -97,6 +98,15 @@ and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type 
 | `OTHER_CODE_IN_BLOCK`          | `TypeCheckingToLazy`                                 |
 | `IMPORT_NEVER_LAZY`            | `TypeCheckingToLazy`                                 |
 | `NAME_ALREADY_BOUND`           | `TypeCheckingToLazy`                                 |
+| `SELF_ALREADY_BOUND`           | `SelfType`                                           |
+| `TYPE_VARIABLE_BOUND_TWICE`    | `SelfType`                                           |
+| `BELONGS_TO_OUTER_SCOPE`       | `SelfType`                                           |
+| `CLASS_IS_METACLASS`           | `SelfType`                                           |
+| `HAS_CONSTRAINTS_OR_DEFAULT`   | `SelfType`                                           |
+| `BOUND_NOT_THE_CLASS`          | `SelfType`                                           |
+| `USED_BY_OTHER_TYPE_PARAMETER` | `SelfType`                                           |
+| `USED_IN_BODY`                 | `SelfType`                                           |
+| `USED_AS_VALUE`                | `SelfType`                                           |
 
 ### Private type parameters
 
@@ -105,7 +115,7 @@ and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type 
 they are matched with `contained=True`, so the definitions nested in a match are found too.
 The uses of a type parameter come from `referenced_by`, so a module-level `_T` of the same name is left alone.
 `_reason_to_keep` refuses all private type parameters of a definition when a new name is not a valid identifier,
-would appear twice in its brackets, or is one of the `_names_used` in the definition: its variables and those in its strings.
+would appear twice in its brackets, or is one of the `names_used` in the definition: its variables and those in its strings.
 That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`.
 It also refuses them when a decorator or parameter default reads an old name, which it checks in the captures `EVALUATED_OUTSIDE`,
 when a use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name
@@ -132,22 +142,26 @@ and with `_make_lazy` as the transform of `$$includes`.
 
 ### Self type
 
-`SelfType` uses the RST backend.
-`METHODS` holds the patterns of a method, a class method and `__new__` whose first parameter's annotation `$t` is also the return type.
+`SelfType` uses the CST backend.
+`CLASS` matches every class, also a nested one.
+`METHODS` holds the patterns of a method, a class method and `__new__` whose first parameter's annotation `$t` is also the return type;
+they are matched against the statements directly in the class.
 `[$$type_parameters]` matches zero or more type parameters, so one pattern covers both syntaxes.
 A pattern without decorators does not match a decorated function, so a static method and a method with another decorator are not matched.
-`TYPE_VARIABLE` matches the module-level declarations.
-`_can_be_self` checks the bound against the bases of the class with `class_base_arguments`,
-and the type parameter or declaration and the uses of the name with `ast`.
-`_metaclasses` collects the metaclasses of the module,
-and `_is_bound_around` checks whether a class or function around the method binds the name (`bound_names`).
-`_value_arguments` finds the arguments of `Literal` and `Annotated` that are not types.
+`references` tells which `TypeVar` the annotation `$t` means: a type parameter, or a declaration that matches `TYPE_VARIABLE`.
+A method without one is skipped.
+`_reason_to_keep_module` refuses every method of a file where another statement binds `Self`,
+which `_binds_another_self` reads from `symtable`.
+`_reason_to_keep` checks the other rules for one method, mostly with `names_used` on the parts that the patterns capture.
+`_reason_to_keep_bound` accepts a declaration that matches `PLAIN_TYPE_VARIABLES`, and compares the bound with the class and its bases.
+`VALUES` holds the patterns of the arguments of `Literal` and `Annotated` that are not types.
+`_metaclasses` collects the metaclasses of the module.
 `_self_imports` and `_guarded_self_imports` find the imports of `Self` at module level and inside `TYPE_CHECKING_BLOCKS`,
-which the recipe shares with `TypeCheckingToLazy`, and `_binds_another_self` refuses the module when another statement binds `Self`.
+which the recipe shares with `TypeCheckingToLazy`.
 `import_edits` adds the missing imports: `add_type_checking_import` finds an existing block with a pattern and inserts
 after its last statement, so that the comments in the block stay.
-`_convert` replaces the first parameter by its name, the `type_params` node with its brackets by the remaining type parameters,
-and each use of the name in the other annotations (`_annotation_uses`) by `Self`.
+`_convert` replaces the first parameter by its name, the type parameters with their brackets by the remaining ones,
+and each use of the name in the other annotations (`_uses`) by `Self`.
 
 ### Orphaned type parameters
 
