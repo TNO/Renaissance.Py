@@ -21,7 +21,7 @@ from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.integrations.python.ast.util import to_str
 from renaissance.recipes.outcome import Outcome
 from renaissance.syntax_tree import ASTProcessor
-from renaissance.syntax_tree.match_finder import match_pattern
+from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.text_utils import snake_case
 
@@ -152,3 +152,8 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
 
     def run(self) -> None:
         """AI: Run this refactoring recipe. Subclasses override this to perform the refactoring."""
+
+
+def captured(match: PatternMatch, *placeholders: str) -> list[PythonCstNode]:
+    """Return the nodes that placeholders capture in match; a placeholder that its pattern does not have captures nothing."""
+    return [node for placeholder in placeholders for node in match.expansions.get(placeholder, [])]

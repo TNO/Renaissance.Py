@@ -10,7 +10,7 @@ from enum import StrEnum
 
 
 class UnsafeReason(StrEnum):
-    """Why a recipe leaves a type parameter, its declaration or an import unchanged."""
+    """Why a recipe leaves a type parameter, its declaration, a method or an import unchanged."""
 
     NEW_NAME_NOT_FREE = "new_name_not_free"
     """The new name is already used in the definition, or is not a valid name."""
@@ -53,6 +53,33 @@ class UnsafeReason(StrEnum):
 
     IMPORT_NEVER_LAZY = "import_never_lazy"
     """The block has a star import or a `__future__` import, which cannot be lazy."""
+
+    SELF_ALREADY_BOUND = "self_already_bound"
+    """The file uses the name `Self` for something else than the one from `typing`."""
+
+    TYPE_VARIABLE_BOUND_TWICE = "type_variable_bound_twice"
+    """The name of the `TypeVar` is assigned more than once, so it is not certain what it means."""
+
+    BELONGS_TO_OUTER_SCOPE = "belongs_to_outer_scope"
+    """The class or a function around it uses the `TypeVar` too, as in `class Box[T]` or `class Box(Generic[T])`."""
+
+    CLASS_IS_METACLASS = "class_is_metaclass"
+    """The method is in a metaclass, where `Self` is not allowed."""
+
+    HAS_CONSTRAINTS_OR_DEFAULT = "has_constraints_or_default"
+    """The `TypeVar` has constraints, a default or another option, which `Self` cannot have."""
+
+    BOUND_NOT_THE_CLASS = "bound_not_the_class"
+    """The bound of the `TypeVar` is not the class of the method or one of its bases."""
+
+    USED_BY_OTHER_TYPE_PARAMETER = "used_by_other_type_parameter"
+    """Another type parameter of the method uses the `TypeVar`, as in `[T, U: list[T]]`."""
+
+    USED_IN_BODY = "used_in_body"
+    """The body of the method uses the name of the `TypeVar`."""
+
+    USED_AS_VALUE = "used_as_value"
+    """An annotation uses the name as a value and not as a type, as in `Literal["T"]`."""
 
     NAME_ALREADY_BOUND = "name_already_bound"
     """The block imports a name that a builtin or an earlier statement has, so a lazy import would replace its value."""
