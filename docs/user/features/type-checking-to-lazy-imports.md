@@ -56,17 +56,15 @@ Before 3.15, `lazy` is a syntax error.
   A comment above the `if`, a comment after an import and a comment between two imports are kept.
 - A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep their indentation.
   The code stays valid, and `ruff format` dedents them.
-- A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
-  ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.
-- `if 0:` is converted like `if False:`, since the pattern compares values with `==`.
 
 ## Constraints
 
 A block stays unchanged when:
 
+- the file starts with a UTF-8 byte order mark;
 - it has an `else` or `elif`;
 - it holds a statement that is not an import;
 - it holds a star import or a `__future__` import, which PEP 810 does not allow to be lazy;

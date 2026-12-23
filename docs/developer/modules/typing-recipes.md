@@ -114,16 +114,15 @@ because one string can hold the type parameters of a method and of its class;
 
 ### Lazy imports
 
-`TypeCheckingToLazy` uses the RST backend.
+`TypeCheckingToLazy` uses the CST backend.
 `TYPE_CHECKING_BLOCKS` holds `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body,
 matched against the module's statements without recursion.
 A pattern without `else` does not match an `if` with one.
-A pattern cannot restrict the statements a `$$` placeholder captures,
-so `_can_be_lazy` matches each captured statement against `IMPORTS` and `FROM_IMPORTS`.
-It rejects a statement that matches `STAR_IMPORT`, or whose `$module` is `__future__`:
-a pattern `from __future__ import $$names` cannot be parsed, since Python checks the names of a `__future__` import.
-A block is rewritten when all its statements are accepted (`_lazy_import_count`) and none of them imports a name that is already bound.
-`_names_bound_before` takes those names from the `builtins` module and from a `symtable` of the module's statements before the block.
+A pattern cannot restrict the statements a `$$` placeholder captures, so `_can_be_lazy` matches the captured statements themselves:
+all of them against `IMPORT`, which matches every import statement, and none of them against `NEVER_LAZY_IMPORTS`.
+A block is rewritten when its statements pass that check and none of them imports a name that is already bound.
+`_names_bound_before` takes those names from the `builtins` module and from the module's statements before the block.
+`_bound_names` reads the names that statements bind from their `symtable`.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
 and with `_make_lazy` as the transform of `$$includes`.
 
