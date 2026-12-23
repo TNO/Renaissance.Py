@@ -1,0 +1,68 @@
+# Copyright (C) 2024-2026 TNO
+#
+# Licensed under the terms specified in the LICENSE file in the root directory
+# of this repository, also available at:
+# https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+
+"""The variables in a PythonCstNode, and the expression in a string."""
+
+import libcst
+from libcst import (
+    Arg,
+    Attribute,
+    ConcatenatedString,
+    CSTLogicError,
+    CSTNode,
+    ImportAlias,
+    ImportFrom,
+    LazyImportFrom,
+    MatchKeywordElement,
+    Name,
+    ParserSyntaxError,
+    SimpleString,
+)
+
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
+
+
+def variables(node: PythonCstNode) -> list[PythonCstNode]:
+    """Return each name in node that stands for a variable, whether the code reads, binds or declares it.
+
+    An attribute, a keyword, and the module and original name of an import are labels, not variables.
+    """
+    if isinstance(node.node, Name):
+        return [node]
+    label = _label_in(node.node)
+    return [variable for child in node.children if child.node is not label for variable in variables(child)]
+
+
+def expression_in_string(node: PythonCstNode) -> PythonCstNode | None:
+    """Return a module with the expression that the value of a string holds, in brackets, or None if it holds none."""
+    if not isinstance(node.node, (ConcatenatedString, SimpleString)):
+        return None
+    value = node.node.evaluated_value
+    if not isinstance(value, str):
+        return None
+    try:
+        libcst.parse_expression(value)
+    except ParserSyntaxError, CSTLogicError, UnicodeEncodeError:
+        return None
+    # The value can end with a comment, so the closing bracket is on the next line.
+    return PythonCstNode.load_from_text(f"({value}\n)")
+
+
+def _label_in(node: CSTNode) -> CSTNode | None:
+    """Return the child of node that is a name, but not one of a variable, or None if it has no such child."""
+    match node:
+        case Attribute():
+            return node.attr
+        case Arg():
+            return node.keyword
+        case MatchKeywordElement():
+            return node.key
+        case ImportFrom() | LazyImportFrom():
+            return node.module
+        case ImportAlias(asname=asname) if asname is not None:
+            return node.name
+        case _:
+            return None
