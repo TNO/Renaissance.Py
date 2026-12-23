@@ -66,7 +66,8 @@ A `.py` file with PEP 695 type parameters, which need Python 3.12 or later.
 - Type parameters of a `type` statement (`type A[_T] = list[_T]`) are not renamed.
 - A use that spells the name differently is not renamed, although Python reads both as the same name.
   An example is `_K` with a full-width `K`.
-  The code then no longer works, because libcst does not normalise names
+  Such a spelling of the new name is not seen either, so a name that is already in use can get a second meaning.
+  In both cases the code can stop working, because libcst does not normalise names
   ([Instagram/LibCST#1514](https://github.com/Instagram/LibCST/issues/1514)).
 
 ## Constraints
