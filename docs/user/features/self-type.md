@@ -93,15 +93,16 @@ A `.py` file whose project targets Python 3.12 or later.
   A metaclass that inherits from another imported metaclass is not recognised.
 - `from __future__ import annotations` applies to the whole file: code that reads annotations at runtime gets strings.
 - `typing.get_type_hints` raises `NameError` for a converted method when `Self` is only imported under `TYPE_CHECKING`.
-- An annotation that spells the name of the `TypeVar` differently, such as with a full-width `T`, is not converted,
+- A use that spells the name of the `TypeVar` differently, such as with a full-width `T`, is not seen,
   although Python reads both as the same name.
+  The same goes for another `Self` that is spelled differently.
   The code can then stop working, because libcst does not normalise names
   ([Instagram/LibCST#1514](https://github.com/Instagram/LibCST/issues/1514)).
 - When other type parameters stay, their brackets are written on one line, without the comments and line breaks inside them.
 
 ## Constraints
 
-The recipe records the reason for each method that stays.
+The recipe records the reason for each method that stays although a `TypeVar` is the type of its `self` or `cls` and its return type.
 A method stays unchanged when:
 
 - it is not directly in a class body, or is a static method;
