@@ -44,7 +44,8 @@ def expression_in_string(node: PythonCstNode) -> PythonCstNode | None:
     if not isinstance(value, str):
         return None
     try:
-        libcst.parse_expression(value)
+        # Only a string can have space before its expression, as one over several lines does.
+        libcst.parse_expression(value.lstrip())
         # Square brackets also allow an unpacked value, `*Ts`. The value can end with a comment, so the last one is on the next line.
         return PythonCstNode.load_from_text(f"[{value}\n]")
     except ParserSyntaxError, CSTLogicError, UnicodeEncodeError:
