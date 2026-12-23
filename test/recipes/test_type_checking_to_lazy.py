@@ -13,7 +13,7 @@ import pytest
 from hamcrest import assert_that, equal_to, same_instance
 lazy from pytest_mock import MockerFixture
 
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.utils.ruff_utils import run_ruff_format
 
@@ -106,7 +106,7 @@ def create_recipe(mocker: MockerFixture, source: str) -> TypeCheckingToLazy:
     """Return a TypeCheckingToLazy that runs in memory on source."""
     mocker.patch(
         "renaissance.integrations.python.ast.factory.PythonFactory.create",
-        return_value=PythonRstNode.load_from_text(source),
+        return_value=PythonCstNode.load_from_text(source),
     )
     recipe = TypeCheckingToLazy(Path("x.py"))
     recipe.in_memory = True
@@ -198,3 +198,14 @@ class TestTypeCheckingToLazy:
             file.write_text(code)
             values.append(runpy.run_path(str(file), init_globals={"TYPE_CHECKING": False})["result"])
         assert_that(values[1], same_instance(values[0]))
+
+    @pytest.mark.parametrize("before", [pytest.param("", id="block-first"), pytest.param("x = 1\n", id="block-after-a-statement")])
+    def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path, before: str) -> None:
+        """A block in a file that starts with a UTF-8 byte order mark stays, and no import is counted."""
+        source = f"\ufeff{before}if TYPE_CHECKING:\n    import os\n"
+        file = tmp_path / "x.py"
+        file.write_text(source)
+        recipe = TypeCheckingToLazy(file)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(source))
+        assert_that(recipe.lazy_imports, equal_to(0))
