@@ -51,6 +51,7 @@ class TestExpressionInString:
             pytest.param("'list[a]'", ["list", "a"], id="plain"),
             pytest.param("'list[' 'a]'", ["list", "a"], id="concatenated"),
             pytest.param("'a  # comment'", ["a"], id="comment"),
+            pytest.param("'*a'", ["a"], id="unpacked"),
         ],
     )
     def test_returns_the_expression(self, code: str, expected: list[str]) -> None:
@@ -58,7 +59,7 @@ class TestExpressionInString:
         expression = expression_in_string(_first_string(code))
         assert_that([name.name for name in variables(expression)] if expression else None, equal_to(expected))
 
-    @pytest.mark.parametrize("code", ["'two words'", "'a) + (b'", "''", "b'a'", "f'a'", "'\\ud800'"])
+    @pytest.mark.parametrize("code", ["'two words'", "'a) + (b'", "'a] + [b'", "''", "b'a'", "f'a'", "'\\ud800'", "'\\ufeffa'"])
     def test_returns_none_without_an_expression(self, code: str) -> None:
         """A string that holds something else, a bytes literal and an f-string have no expression."""
         assert_that(expression_in_string(_first_string(code)), none())
