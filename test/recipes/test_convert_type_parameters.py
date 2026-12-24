@@ -15,7 +15,9 @@ from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 
-IMPORTS = "from collections.abc import Callable\nfrom typing import Generic, ParamSpec, TypeVar, TypeVarTuple, Unpack\n\n"
+IMPORTS = (
+    "from collections.abc import Callable\nimport typing\nfrom typing import AnyStr, Generic, ParamSpec, TypeVar, TypeVarTuple, Unpack\n\n"
+)
 DECLARE_T = 'T = TypeVar("T")\n'
 DECLARE_U = 'U = TypeVar("U")\n'
 DECLARE_DEFAULT = 'D = TypeVar("D", default=int)\n'
@@ -238,3 +240,92 @@ class TestConvertTypeParameters:
         assert_that(recipe.apply_to_string(), equal_to(f"{declarations}def last[U](x: U) -> U: ...\n{mixed}"))
         kept = Outcome("pair", changed=False, reason=UnsafeReason.DEFAULT_NEEDS_NEWER_PYTHON)
         assert_that(recipe.outcomes, equal_to([Outcome("last", changed=True), kept]))
+
+    def test_uses_the_name_of_the_variable(self, tmp_path: Path) -> None:
+        """The type parameter gets the name that the code uses, not the one in the string."""
+        source = f'{IMPORTS}V = TypeVar("W")\n'
+        recipe = _run(f"{source}def first(x: V) -> V: ...\n", tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(f"{source}def first[V](x: V) -> V: ...\n"))
+
+    @pytest.mark.parametrize(
+        ("declaration", "reason"),
+        [
+            pytest.param('T = TypeVar("T", **options)', UnsafeReason.ARGUMENT_RUNS_CODE, id="unpacked-keywords"),
+            pytest.param('T = TypeVar("T", *types)', UnsafeReason.ARGUMENT_RUNS_CODE, id="unpacked-constraints"),
+            pytest.param('T = TypeVar("T", bound=make())', UnsafeReason.ARGUMENT_RUNS_CODE, id="call"),
+            pytest.param('T = TypeVar("T", color=int)', UnsafeReason.ARGUMENT_NOT_SUPPORTED, id="unknown-keyword"),
+            pytest.param('T = TypeVar("T", bound=None)', UnsafeReason.ARGUMENT_NOT_SUPPORTED, id="bound-none"),
+            pytest.param('T = ParamSpec("T", bound=int)', UnsafeReason.ARGUMENT_NOT_SUPPORTED, id="bound-of-a-param-spec"),
+            pytest.param('T = TypeVar("T")\nT = TypeVar("T")', UnsafeReason.TYPE_VARIABLE_BOUND_TWICE, id="declared-twice"),
+            pytest.param('T = TypeVar("T")\nif typing:\n    T = int', UnsafeReason.TYPE_VARIABLE_BOUND_TWICE, id="assigned-again"),
+            pytest.param('def TypeVar(name): ...\nT = TypeVar("T")', UnsafeReason.CONSTRUCTOR_NOT_FROM_TYPING, id="other-constructor"),
+        ],
+    )
+    def test_keeps_a_function_when_its_type_variable_is_not_plain(self, tmp_path: Path, declaration: str, reason: UnsafeReason) -> None:
+        """A function stays when a type parameter cannot say the same as the declaration of its type variable."""
+        source = f"{IMPORTS}{declaration}\ndef first(x: T) -> T: ...\n"
+        recipe = _run(source, tmp_path, min_python=(3, 13))
+        assert_that(recipe.apply_to_string(), equal_to(source))
+        assert_that(recipe.outcomes, equal_to([Outcome("first", changed=False, reason=reason)]))
+
+    @pytest.mark.parametrize(
+        ("source", "reason"),
+        [
+            pytest.param("@register(T)\ndef first(x: T) -> T: ...\n", UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT, id="decorator"),
+            pytest.param("def first(x: T, y=T) -> T: ...\n", UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT, id="default-value"),
+            pytest.param("def first(x: T, y: AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str"),
+            pytest.param("def first(x: T, y: typing.AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str-attribute"),
+            pytest.param(
+                'V = typing.TypeVar("V")\ndef first(x: T, y: V) -> T: ...\n',
+                UnsafeReason.USES_OTHER_TYPE_VARIABLE,
+                id="constructor-attribute",
+            ),
+            pytest.param(
+                'class Box:\n    V = TypeVar("V")\n    def first(self, x: T, y: V) -> T: ...\n',
+                UnsafeReason.USES_OTHER_TYPE_VARIABLE,
+                id="declared-in-a-class",
+            ),
+            pytest.param(
+                'V = TypeVar("V", default=T)\ndef first(x: V) -> V: ...\n',
+                UnsafeReason.USES_OTHER_TYPE_VARIABLE,
+                id="default-of-another-type-variable",
+            ),
+            pytest.param(
+                'B = TypeVar("B", bound=Shape)\nclass Box:\n    Shape = int\n    def first(self, x: B) -> B: ...\n',
+                UnsafeReason.NAME_HAS_OTHER_MEANING,
+                id="bound-with-the-name-of-an-attribute",
+            ),
+            pytest.param(
+                'B = TypeVar("B", bound="list[int]")\nclass Box:\n    def list(self) -> None: ...\n    def first(self, x: B) -> B: ...\n',
+                UnsafeReason.NAME_HAS_OTHER_MEANING,
+                id="bound-with-the-name-of-a-method",
+            ),
+            pytest.param(
+                'B = TypeVar("B", bound=Shape)\ndef first[Shape](x: B, y: Shape) -> B: ...\n',
+                UnsafeReason.NAME_HAS_OTHER_MEANING,
+                id="bound-with-the-name-of-a-type-parameter",
+            ),
+        ],
+    )
+    def test_keeps_a_function_when_a_type_parameter_can_change_its_meaning(self, tmp_path: Path, source: str, reason: UnsafeReason) -> None:
+        """A function stays when it uses the type variable at runtime, mixes it with others, or gives its bound another meaning."""
+        recipe = _run(DECLARATION + source, tmp_path, min_python=(3, 13))
+        assert_that(recipe.apply_to_string(), equal_to(DECLARATION + source))
+        kept = [outcome for outcome in recipe.outcomes if outcome.subject == "first"]
+        assert_that(kept, equal_to([Outcome("first", changed=False, reason=reason)]))
+
+    def test_uses_another_type_parameter_as_default(self, tmp_path: Path) -> None:
+        """A default can name another type variable when the function gets that one too."""
+        source = f'{DECLARATION}V = TypeVar("V", default=T)\n'
+        recipe = _run(f"{source}def first(x: V, y: T) -> V: ...\n", tmp_path, min_python=(3, 13))
+        assert_that(recipe.apply_to_string(), equal_to(f"{source}def first[T, V = T](x: V, y: T) -> V: ...\n"))
+
+    def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path) -> None:
+        """A function in a file that starts with a UTF-8 byte order mark stays as it is."""
+        source = f"\ufeff{DECLARATION}def first(x: T) -> T: ...\n"
+        file = tmp_path / "shapes.py"
+        file.write_text(source)
+        recipe = ConvertTypeParameters(file)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(source))
+        assert_that(recipe.outcomes, equal_to([Outcome("first", changed=False, reason=UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
