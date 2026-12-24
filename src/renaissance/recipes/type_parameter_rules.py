@@ -91,7 +91,7 @@ class UnsafeReason(StrEnum):
     """The bound, constraints or default have a name that means something else at the function."""
 
     USED_IN_BODY = "used_in_body"
-    """The body of the method uses the name of the `TypeVar`."""
+    """The body of the method or function uses the `TypeVar` itself, and not only as a type."""
 
     USED_AS_VALUE = "used_as_value"
     """An annotation uses the name as a value and not as a type, as in `Literal["T"]`."""
