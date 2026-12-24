@@ -54,6 +54,9 @@ class UnsafeReason(StrEnum):
     IMPORT_NEVER_LAZY = "import_never_lazy"
     """The block has a star import or a `__future__` import, which cannot be lazy."""
 
+    DEFAULT_NEEDS_NEWER_PYTHON = "default_needs_newer_python"
+    """The declaration has a `default`, and a type parameter can only have one from Python 3.13."""
+
     SELF_ALREADY_BOUND = "self_already_bound"
     """The file uses the name `Self` for something else than the one from `typing`."""
 
