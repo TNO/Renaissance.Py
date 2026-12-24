@@ -146,6 +146,7 @@ nav:
           - 13. TYPE_CHECKING to lazy imports: user/features/type-checking-to-lazy-imports.md
           - 14. Self type: user/features/self-type.md
           - 15. Orphaned type parameters: user/features/orphaned-type-parameters.md
+          - 16. Convert type parameters: user/features/convert-type-parameters.md
 
       - Workflows:
           - Overview: user/workflows/index.md

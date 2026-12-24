@@ -91,4 +91,15 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/project/test_python_project.py`
     - `test/project/test_project_scanner.py`
 - **Code file(s):** `src/renaissance/recipes/remove_orphaned_type_parameters.py`, `src/renaissance/recipes/type_parameter_rules.py`,
-  `src/renaissance/recipes/outcome.py`, `src/renaissance/project/python_project.py`, `src/renaissance/project/project_scanner.py`
+  `src/renaissance/recipes/type_variable_declarations.py`, `src/renaissance/recipes/outcome.py`,
+  `src/renaissance/project/python_project.py`, `src/renaissance/project/project_scanner.py`
+
+## 7. Convert type parameters
+
+- **Feature:** [Convert type parameters](../../user/features/convert-type-parameters.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
+- **Test file(s):**
+    - `test/recipes/test_convert_type_parameters.py`
+- **Code file(s):** `src/renaissance/recipes/convert_type_parameters.py`, `src/renaissance/recipes/type_variable_declarations.py`,
+  `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
+  `src/renaissance/integrations/python/ast/cst_names.py`
