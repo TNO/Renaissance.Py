@@ -172,9 +172,9 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
         inside = list(itertools.takewhile(lambda node: node is not function, around))
         if any(node.parser_kind in {"Annotation", "TypeParameters"} for node in inside):
             return False
-        calls = [node for node in inside if node.parser_kind == "Call"]
+        closest_call = [node for node in inside if node.parser_kind == "Call"][:1]
         pattern = [self.pattern_factory.create_expression("$function($type, $value)")]
-        matches = [match for call in calls for match in match_pattern([call], pattern, recursive=False)]
+        matches = match_pattern(closest_call, pattern, recursive=False)
         types = [node for match in matches if self._is_typing_cast(captured(match, "$function")[0]) for node in captured(match, "$type")]
         return not any(node is use or _has_ancestor_in(use, [node]) for node in types)
 
