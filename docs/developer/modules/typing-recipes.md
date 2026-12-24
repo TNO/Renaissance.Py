@@ -103,6 +103,7 @@ Each recipe records an `UnsafeReason` in the `Outcome` of each type parameter, m
 | `TYPE_VARIABLE_BOUND_TWICE`    | `SelfType`                                           |
 | `BELONGS_TO_OUTER_SCOPE`       | `SelfType`                                           |
 | `CLASS_IS_METACLASS`           | `SelfType`                                           |
+| `CLASS_IS_GENERIC`             | `SelfType`                                           |
 | `HAS_CONSTRAINTS_OR_DEFAULT`   | `SelfType`                                           |
 | `BOUND_NOT_THE_CLASS`          | `SelfType`                                           |
 | `USED_BY_OTHER_TYPE_PARAMETER` | `SelfType`                                           |
