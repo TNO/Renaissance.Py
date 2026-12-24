@@ -432,7 +432,17 @@ class TestSelfType:
             pytest.param(
                 f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\nclass Shape(type):\n{COPY}', UnsafeReason.CLASS_IS_METACLASS, id="metaclass"
             ),
-            pytest.param(f"{SELF_IMPORTED}\n\nclass Shape[T]:\n{COPY}", UnsafeReason.BELONGS_TO_OUTER_SCOPE, id="generic-class"),
+            pytest.param(f"{SELF_IMPORTED}\n\nclass Shape[T]:\n{COPY}", UnsafeReason.CLASS_IS_GENERIC, id="generic-class"),
+            pytest.param(
+                f'from typing import Generic, Self, TypeVar\n\nT = TypeVar("T")\n\n\nclass Shape(Generic[T]):\n{COPY}',
+                UnsafeReason.CLASS_IS_GENERIC,
+                id="generic-base",
+            ),
+            pytest.param(
+                "def make[T]() -> None:\n    class Shape:\n        def copy(self: T) -> T: ...\n",
+                UnsafeReason.BELONGS_TO_OUTER_SCOPE,
+                id="type-parameter-of-a-function-around-it",
+            ),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", int, str)'), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="constraints"),
             pytest.param(
                 _generic_module("    def copy[T = Shape](self: T) -> T: ...\n"), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="default"
