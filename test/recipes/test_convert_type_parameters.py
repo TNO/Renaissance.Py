@@ -16,7 +16,10 @@ from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 
 IMPORTS = "from collections.abc import Callable\nfrom typing import Generic, ParamSpec, TypeVar, TypeVarTuple, Unpack\n\n"
-DECLARATION = f'{IMPORTS}T = TypeVar("T")\n\n\n'
+DECLARE_T = 'T = TypeVar("T")\n'
+DECLARE_U = 'U = TypeVar("U")\n'
+DECLARE_DEFAULT = 'D = TypeVar("D", default=int)\n'
+DECLARATION = f"{IMPORTS}{DECLARE_T}\n\n"
 
 
 def _run(source: str, directory: Path, min_python: tuple[int, int] = (3, 12)) -> ConvertTypeParameters:
@@ -165,3 +168,73 @@ class TestConvertTypeParameters:
         recipe = _run(source, tmp_path, min_python=(3, 12))
         assert_that(recipe.apply_to_string(), equal_to(source))
         assert_that(recipe.outcomes, equal_to([Outcome("first", changed=False, reason=UnsafeReason.DEFAULT_NEEDS_NEWER_PYTHON)]))
+
+    @pytest.mark.parametrize(
+        ("declarations", "source", "expected"),
+        [
+            pytest.param(
+                DECLARE_T + DECLARE_U,
+                "def pair(x: T, y: U) -> tuple[T, U]: ...\n",
+                "def pair[T, U](x: T, y: U) -> tuple[T, U]: ...\n",
+                id="two-type-variables",
+            ),
+            pytest.param(
+                DECLARE_U + DECLARE_T,
+                "def pair(x: T, y: U) -> tuple[T, U]: ...\n",
+                "def pair[U, T](x: T, y: U) -> tuple[T, U]: ...\n",
+                id="order-of-the-declarations",
+            ),
+            pytest.param(
+                DECLARE_T,
+                "def pair[U](x: U, y: T) -> T: ...\n",
+                "def pair[U, T](x: U, y: T) -> T: ...\n",
+                id="existing-type-parameter",
+            ),
+            pytest.param(
+                DECLARE_DEFAULT + DECLARE_U,
+                "def pair(x: D, y: U) -> D: ...\n",
+                "def pair[U, D = int](x: D, y: U) -> D: ...\n",
+                id="default-last",
+            ),
+            pytest.param(
+                DECLARE_T,
+                "def pair[D = int](x: D, y: T) -> D: ...\n",
+                "def pair[T, D = int](x: D, y: T) -> D: ...\n",
+                id="existing-default-last",
+            ),
+        ],
+    )
+    def test_puts_all_type_parameters_in_one_bracket(self, tmp_path: Path, declarations: str, source: str, expected: str) -> None:
+        """The new type parameters follow the existing ones, and those with a default come last, as Python requires."""
+        recipe = _run(IMPORTS + declarations + source, tmp_path, min_python=(3, 13))
+        assert_that(recipe.apply_to_string(), equal_to(IMPORTS + declarations + expected))
+        assert_that(recipe.outcomes, equal_to([Outcome("pair", changed=True)]))
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            pytest.param(
+                "class Box(Generic[T]):\n    def pair(self, x: T, y: U) -> tuple[T, U]: ...\n",
+                "class Box(Generic[T]):\n    def pair[U](self, x: T, y: U) -> tuple[T, U]: ...\n",
+                id="generic-class",
+            ),
+            pytest.param(
+                "def outer(x: T) -> T:\n    def inner(y: T, z: U) -> U: ...\n",
+                "def outer[T](x: T) -> T:\n    def inner[U](y: T, z: U) -> U: ...\n",
+                id="function",
+            ),
+        ],
+    )
+    def test_adds_only_what_the_code_around_a_function_does_not_have(self, tmp_path: Path, source: str, expected: str) -> None:
+        """A function does not get a type parameter that the class or function around it has already."""
+        declarations = IMPORTS + DECLARE_T + DECLARE_U
+        assert_that(_run(declarations + source, tmp_path).apply_to_string(), equal_to(declarations + expected))
+
+    def test_keeps_a_function_when_one_of_its_type_variables_has_to_stay(self, tmp_path: Path) -> None:
+        """A function cannot mix old and new type variables; another function with the same type variable is converted."""
+        declarations = IMPORTS + DECLARE_DEFAULT + DECLARE_U
+        mixed = "def pair(x: D, y: U) -> D: ...\n"
+        recipe = _run(f"{declarations}def last(x: U) -> U: ...\n{mixed}", tmp_path, min_python=(3, 12))
+        assert_that(recipe.apply_to_string(), equal_to(f"{declarations}def last[U](x: U) -> U: ...\n{mixed}"))
+        kept = Outcome("pair", changed=False, reason=UnsafeReason.DEFAULT_NEEDS_NEWER_PYTHON)
+        assert_that(recipe.outcomes, equal_to([Outcome("last", changed=True), kept]))
