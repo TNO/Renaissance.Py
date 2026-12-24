@@ -335,6 +335,14 @@ class TestConvertTypeParameters:
             pytest.param("def first(x: T) -> bool:\n    return T is original\n", UnsafeReason.USED_IN_BODY, id="body"),
             pytest.param("def first(x: T) -> object:\n    return registry[T]\n", UnsafeReason.USED_IN_BODY, id="subscript-in-body"),
             pytest.param("def first(x: T) -> T:\n    def inner(y=T): ...\n", UnsafeReason.USED_IN_BODY, id="default-value-in-body"),
+            pytest.param(
+                "def cast(kind, value): ...\ndef first(x: T) -> T:\n    return cast(T, x)\n", UnsafeReason.USED_IN_BODY, id="own-cast"
+            ),
+            pytest.param(
+                "import casts as typing\ndef first(x: T) -> T:\n    return typing.cast(T, x)\n",
+                UnsafeReason.USED_IN_BODY,
+                id="cast-of-another-module",
+            ),
             pytest.param("def first(x: T, y: AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str"),
             pytest.param("def first(x: T, y: typing.AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str-attribute"),
             pytest.param(
@@ -390,8 +398,9 @@ class TestConvertTypeParameters:
         "body",
         [
             pytest.param("    y: list[T] = [x]\n", id="annotation"),
-            pytest.param("    return cast(T, x)\n", id="cast"),
+            pytest.param("    from typing import cast\n    return cast(T, x)\n", id="cast"),
             pytest.param("    return typing.cast(list[T], x)\n", id="cast-attribute"),
+            pytest.param("    import typing as t\n    return t.cast(T, x)\n", id="cast-attribute-of-renamed-module"),
             pytest.param('    return cast("T", x)\n', id="cast-with-string"),
         ],
     )
