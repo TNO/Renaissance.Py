@@ -17,7 +17,7 @@ from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.type_checking_to_lazy import TypeCheckingToLazy
 from renaissance.recipes.type_parameter_rules import UnsafeReason
-from renaissance.utils.ruff_utils import run_ruff_format
+from renaissance.utils.ruff_utils import RuffCleanup
 
 CONVERTED = [
     pytest.param(
@@ -227,8 +227,10 @@ class TestTypeCheckingToLazy:
         converted = run_recipe(mocker, source)
         compile(converted, "x.py", "exec")
         file = tmp_path / "x.py"
+        file.touch()
+        cleanup = RuffCleanup(tmp_path, [file], (3, 15))
         file.write_text(converted)
-        run_ruff_format([file])
+        cleanup.format([file])
         assert_that(file.read_text(), equal_to(expected))
 
     @pytest.mark.parametrize(
