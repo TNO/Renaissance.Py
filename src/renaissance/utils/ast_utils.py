@@ -9,6 +9,7 @@
 from collections import deque
 from contextlib import contextmanager
 from contextvars import ContextVar
+lazy from collections.abc import Iterator
 
 from renaissance.integrations import MATCH_ALL, MATCH_ONE
 lazy from renaissance.syntax_tree.ast_rewriter import Rewritable
@@ -63,14 +64,14 @@ def detect_placeholder(signature: str, original_node_type: str) -> tuple[bool, s
 
 
 # duplicate of ast node process
-def traverse(node):
-    """AI: Yield node and all its descendants in breadth-first order."""
+def traverse[NodeT: NodeProtocol](node: NodeT) -> Iterator[NodeT]:
+    """Yield node and all its descendants in breadth-first order."""
     todo = deque([node])
     while todo:
-        node = todo.popleft()
-        if hasattr(node, "children"):
-            todo.extend(node.children)
-        yield node
+        current = todo.popleft()
+        if hasattr(current, "children"):
+            todo.extend(current.children)
+        yield current
 
 
 def process_node(node, action) -> None:
