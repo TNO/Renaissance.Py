@@ -246,9 +246,14 @@ def _metaclasses(classes: Sequence[PatternMatch]) -> set[str]:
     found = set(METACLASSES)
     while found > names:
         names = found
-        bases = [(owner["$c"], base.signature.rpartition(".")[2]) for owner in classes for base in captured(owner, "$$bases")]
+        bases = [(owner["$c"], _base_name(base)) for owner in classes for base in captured(owner, "$$bases")]
         found = names | {name for name, base_name in bases if base_name in names}
     return names
+
+
+def _base_name(base: PythonCstNode) -> str:
+    """Return the last part of the name of base, a base class such as `abc.ABCMeta`, without the parentheses around it."""
+    return base.signature.strip("() \n").rpartition(".")[2]
 
 
 def _tables(table: symtable.SymbolTable) -> Iterator[symtable.SymbolTable]:
