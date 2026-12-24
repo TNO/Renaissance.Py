@@ -140,12 +140,27 @@ class Shapes:
     def first(self, items: T) -> T: ...
 ```
 
-**What to do:** rename the attribute, or convert the function by hand.
+The same holds when the file binds the name again after the declaration:
+
+```python
+T = TypeVar("T", bound=Size)
+Size = str
+```
+
+**What to do:** give the two meanings different names, or convert the function by hand.
 
 ### Read by a decorator or parameter default { #feature-convert-type-parameters-read-by-decorator-or-default }
 
 A decorator or parameter default of the function uses the type variable, as in `@register(T)`.
 It would keep the declared one, while the annotations get another.
+
+**What to do:** convert the function by hand if the two do not have to be the same object.
+
+### Used in the body { #feature-convert-type-parameters-used-in-body }
+
+The body of the function uses the declared object itself, as in `registry[T]`.
+With a type parameter, it would get another object.
+An annotation and the type of a `cast` do not count.
 
 **What to do:** convert the function by hand if the two do not have to be the same object.
 
