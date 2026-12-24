@@ -16,7 +16,7 @@ from renaissance.integrations.python.ast.cst_names import names_bound, names_use
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring, captured
 from renaissance.recipes.type_parameter_rules import UnsafeReason
-from renaissance.recipes.type_variable_declarations import reason_to_keep_declaration
+from renaissance.recipes.type_variable_declarations import imports_from_typing, reason_to_keep_declaration
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import traverse
@@ -33,8 +33,6 @@ KEYWORDS = {
     "TypeVarTuple": frozenset({"default"}),
 }
 DEFAULT_MINIMUM = (3, 13)
-# The calls that ignore the type they get.
-CASTS = ("cast($type, $value)", "$module.cast($type, $value)")
 
 
 class _TypeParameter(NamedTuple):
@@ -167,7 +165,7 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
         return UnsafeReason.NAME_HAS_OTHER_MEANING if names and names & names_bound(later) else None
 
     def _is_read_inside(self, use: PythonCstNode, function: PythonCstNode) -> bool:
-        """Return whether the code in function reads the object of use: not in an annotation, a string or the type of a cast."""
+        """Return whether the code in function reads the object of use: not in an annotation, a string or the type of a `typing.cast`."""
         around = list(_ancestors(use))
         if use.parser_kind != "Name" or not any(node is function for node in around):
             return False
@@ -175,10 +173,20 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
         if any(node.parser_kind in {"Annotation", "TypeParameters"} for node in inside):
             return False
         calls = [node for node in inside if node.parser_kind == "Call"]
-        patterns = [[self.pattern_factory.create_expression(cast)] for cast in CASTS]
-        matches = [match for call in calls for pattern in patterns for match in match_pattern([call], pattern, recursive=False)]
-        types = [node for match in matches for node in captured(match, "$type")]
+        pattern = [self.pattern_factory.create_expression("$function($type, $value)")]
+        matches = [match for call in calls for match in match_pattern([call], pattern, recursive=False)]
+        types = [node for match in matches if self._is_typing_cast(captured(match, "$function")[0]) for node in captured(match, "$type")]
         return not any(node is use or _has_ancestor_in(use, [node]) for node in types)
+
+    def _is_typing_cast(self, function: PythonCstNode) -> bool:
+        """Return whether function is `cast` from typing, as in `cast` or `typing.cast`, which ignores the type it gets."""
+        module, _, name = function.signature.rpartition(".")
+        if name != "cast":
+            return False
+        definitions = [reference.node for reference in variables(function)[0].references]
+        if module:
+            return bool(definitions) and all(_imports_typing_as(node, module) for node in definitions)
+        return bool(definitions) and all(imports_from_typing(self, node, name) for node in definitions)
 
     def _convert(self, function: PythonCstNode, added: Sequence[_TypeParameter]) -> None:
         """Add the type parameters in added to function, after the ones it has, but with those that have a default last."""
@@ -297,6 +305,12 @@ def _generic_classes(use: PythonCstNode) -> list[PythonCstNode]:
     """Return the class that has use in one of its bases, as in `class Box(Generic[T])`, if there is one."""
     arguments = [node for node in _ancestors(use) if node.parser_kind == "Arg" and not _is_keyword(node)]
     return [node.parent for node in arguments if node.parent is not None and node.parent.parser_kind == "ClassDef"][:1]
+
+
+def _imports_typing_as(definition: PythonCstNode, name: str) -> bool:
+    """Return whether definition imports the module typing under name, as in `import typing` or `import typing as t`."""
+    text = "typing" if name == "typing" else f"typing as {name}"
+    return definition.parser_kind == "Import" and any(alias.signature == text for alias in definition.children)
 
 
 def _is_keyword(argument: PythonCstNode) -> bool:
