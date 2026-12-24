@@ -22,12 +22,12 @@ def reason_to_keep_declaration(
     if recipe.has_byte_order_mark:
         return UnsafeReason.FILE_HAS_BYTE_ORDER_MARK
     definitions = constructor.references
-    if not definitions or not all(_imports_from_typing(recipe, definition.node, constructor.name) for definition in definitions):
+    if not definitions or not all(imports_from_typing(recipe, definition.node, constructor.name) for definition in definitions):
         return UnsafeReason.CONSTRUCTOR_NOT_FROM_TYPING
     return UnsafeReason.ARGUMENT_RUNS_CODE if _argument_runs_code(declaration) else None
 
 
-def _imports_from_typing(recipe: PythonRefactoring[PythonCstNode], definition: PythonCstNode, name: str) -> bool:
+def imports_from_typing(recipe: PythonRefactoring[PythonCstNode], definition: PythonCstNode, name: str) -> bool:
     """Return whether definition imports name from typing or typing_extensions, without `as`."""
     patterns = (recipe.pattern_factory.create_statements(text) for text in CONSTRUCTOR_IMPORTS)
     matches = (match for pattern in patterns for match in match_pattern([definition], pattern, recursive=False))
