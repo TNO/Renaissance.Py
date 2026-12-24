@@ -55,8 +55,8 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
   `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
   the names that module-level statements bind.
-- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
-  (`ruff format`), for the files a recipe changed.
+- `src/renaissance/utils/ruff_utils.py`: `RuffCleanup`, which removes the unused imports of the files a recipe changed (`F401`),
+  sorts their imports (`I001`) and formats them, but only where `ruff` had nothing to report before the change.
 
 ## Public entry points
 
