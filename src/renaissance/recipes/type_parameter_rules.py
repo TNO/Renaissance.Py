@@ -61,10 +61,13 @@ class UnsafeReason(StrEnum):
     """The name of the `TypeVar` is assigned more than once, so it is not certain what it means."""
 
     BELONGS_TO_OUTER_SCOPE = "belongs_to_outer_scope"
-    """The class or a function around it uses the `TypeVar` too, as in `class Box[T]` or `class Box(Generic[T])`."""
+    """The `TypeVar` is a type parameter of a function or class around the class, as in `def make[T]()`."""
 
     CLASS_IS_METACLASS = "class_is_metaclass"
     """The method is in a metaclass, where `Self` is not allowed."""
+
+    CLASS_IS_GENERIC = "class_is_generic"
+    """The class of the method is generic over the `TypeVar`, as in `class Box[T]` or `class Box(Generic[T])`."""
 
     HAS_CONSTRAINTS_OR_DEFAULT = "has_constraints_or_default"
     """The `TypeVar` has constraints, a default or another option, which `Self` cannot have."""

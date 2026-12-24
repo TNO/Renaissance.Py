@@ -136,9 +136,10 @@ class SelfType(PythonRefactoring[PythonCstNode]):
         definition, name = definitions[0], _type_name(captured(method, "$t")[0])
         type_parameters = captured(method, "$$type_parameters")
         is_own = any(definition is node.children[0] for node in type_parameters)
-        header = captured(owner, "$$bases", "$$keywords")
-        if (definition.parser_kind == "TypeVar" and not is_own) or _is_used(name, header):
-            return UnsafeReason.BELONGS_TO_OUTER_SCOPE
+        is_of_class = any(definition is node.children[0] for node in captured(owner, "$$type_parameters"))
+        is_class_generic = is_of_class or _is_used(name, captured(owner, "$$bases", "$$keywords"))
+        if is_class_generic or (definition.parser_kind == "TypeVar" and not is_own):
+            return UnsafeReason.CLASS_IS_GENERIC if is_class_generic else UnsafeReason.BELONGS_TO_OUTER_SCOPE
         reason = self._reason_to_keep_bound(definition, {owner["$c"], *(base.signature for base in captured(owner, "$$bases"))})
         if reason is not None:
             return reason
