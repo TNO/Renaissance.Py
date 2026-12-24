@@ -59,7 +59,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_type_checking_to_lazy.py`
     - `test/recipes/test_python_refactoring.py`
 - **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`, `src/renaissance/recipes/type_parameter_rules.py`,
-  `src/renaissance/recipes/outcome.py`, `src/renaissance/recipes/python_refactoring.py`
+  `src/renaissance/recipes/outcome.py`, `src/renaissance/recipes/python_refactoring.py`,
+  `src/renaissance/integrations/python/ast/cst_names.py`
 
 ## 4. Self type
 

@@ -52,7 +52,8 @@ The feature pages describe what they change and refuse; this page says where it 
   `captured` returns the nodes that placeholders capture in a match.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
-  `expression_in_string`, the expression that a string such as an annotation holds, and `names_used`, the names in both.
+  `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
+  the names that module-level statements bind.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
   (`ruff format`), for the files a recipe changed.
 
@@ -121,7 +122,7 @@ method or import that it looks at but leaves unchanged.
 | `USED_BY_OTHER_TYPE_PARAMETER` | `SelfType`                                              |
 | `USES_OTHER_TYPE_VARIABLE`     | `ConvertTypeParameters`                                 |
 | `NAME_HAS_OTHER_MEANING`       | `ConvertTypeParameters`                                 |
-| `USED_IN_BODY`                 | `SelfType`                                              |
+| `USED_IN_BODY`                 | `SelfType`, `ConvertTypeParameters`                     |
 | `USED_AS_VALUE`                | `SelfType`                                              |
 
 ### Private type parameters
@@ -152,7 +153,7 @@ A pattern cannot restrict the statements a `$$` placeholder captures, so `_reaso
 it has to match `IMPORT`, which matches every import statement, and none of `NEVER_LAZY_IMPORTS`.
 A block also stays when it imports a name that is already bound.
 `_names_bound_before` takes those names from the `builtins` module and from the module's statements before the block.
-`_bound_names` reads the names that statements bind from their `symtable`.
+`names_bound` reads the names that statements bind from their `symtable`.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
 and with `_make_lazy` as the transform of `$$includes`.
 
@@ -188,7 +189,9 @@ and each use of the name in the other annotations (`_uses`) by `Self`.
 except when a function around them has one too.
 A use in a base of a class makes that class generic, so its methods do not get the type parameter.
 `_keyword` reads one argument with a pattern, such as `bound=$value`.
-`_reason_to_keep_declaration` checks what holds for every function, and `_reason_to_keep` what depends on the function.
+`_reason_to_keep_declaration` and `_reason_to_keep_values` check what holds for every function,
+and `_reason_to_keep` what depends on the function.
+`_is_read_inside` finds the uses in the body that need the declared object; `CASTS` holds the patterns of the calls that do not.
 For `NAME_HAS_OTHER_MEANING`, `_names_bound_around` reads the names that the code around a function binds from `symtable`.
 It counts every scope in the module-level statement around the function, so it can refuse too much.
 
