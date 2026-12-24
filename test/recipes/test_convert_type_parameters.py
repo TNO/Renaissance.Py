@@ -339,6 +339,9 @@ class TestConvertTypeParameters:
                 "def cast(kind, value): ...\ndef first(x: T) -> T:\n    return cast(T, x)\n", UnsafeReason.USED_IN_BODY, id="own-cast"
             ),
             pytest.param(
+                "def first(x: T) -> T:\n    return typing.cast(check(T), x)\n", UnsafeReason.USED_IN_BODY, id="call-in-the-type-of-a-cast"
+            ),
+            pytest.param(
                 "import casts as typing\ndef first(x: T) -> T:\n    return typing.cast(T, x)\n",
                 UnsafeReason.USED_IN_BODY,
                 id="cast-of-another-module",
