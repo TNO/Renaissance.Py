@@ -12,7 +12,7 @@ from typing import NamedTuple
 lazy from collections.abc import Iterator, Sequence
 lazy from pathlib import Path
 
-from renaissance.integrations.python.ast.cst_names import names_used
+from renaissance.integrations.python.ast.cst_names import names_bound, names_used, variables
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring, captured
 from renaissance.recipes.type_parameter_rules import UnsafeReason
@@ -33,6 +33,8 @@ KEYWORDS = {
     "TypeVarTuple": frozenset({"default"}),
 }
 DEFAULT_MINIMUM = (3, 13)
+# The calls that ignore the type they get.
+CASTS = ("cast($type, $value)", "$module.cast($type, $value)")
 
 
 class _TypeParameter(NamedTuple):
@@ -116,19 +118,22 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
             _text(declaration, arguments["bound"], arguments["default"]),
             arguments["default"] is not None,
             frozenset[str]().union(*(names_used(value) for value in values)),
-            self._reason_to_keep_declaration(declaration, arguments),
+            self._reason_to_keep_declaration(declaration, arguments) or self._reason_to_keep_values(declaration, values),
         )
         uses = [reference.node for reference in name.referenced_by]
         classes = [owner for use in uses for owner in _generic_classes(use)]
         users = {function.offset: function for use in uses for function in _signature_functions(use)}
-        for function in users.values():
-            if _has_ancestor_in(function, list(users.values())):
+        functions = list(users.values())
+        for function in functions:
+            if _has_ancestor_in(function, functions):
                 continue
             reason = type_parameter.reason
             if _has_ancestor_in(function, classes):
                 reason = UnsafeReason.CLASS_IS_GENERIC
             elif reason is None and any(_is_evaluated_outside(use, function) for use in uses):
                 reason = UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
+            elif reason is None and any(self._is_read_inside(use, function) for use in uses):
+                reason = UnsafeReason.USED_IN_BODY
             yield function, type_parameter._replace(reason=reason)
 
     def _keyword(self, declaration: PatternMatch, keyword: str) -> PythonCstNode | None:
@@ -154,6 +159,26 @@ class ConvertTypeParameters(PythonRefactoring[PythonCstNode]):
             return UnsafeReason.ARGUMENT_NOT_SUPPORTED
         needs_newer_python = arguments["default"] is not None and self.min_python < DEFAULT_MINIMUM
         return UnsafeReason.DEFAULT_NEEDS_NEWER_PYTHON if needs_newer_python else None
+
+    def _reason_to_keep_values(self, declaration: PatternMatch, values: Sequence[PythonCstNode]) -> UnsafeReason | None:
+        """Return why values, the bound, constraints and default of declaration, can mean something else later in the file, or None."""
+        names = {name.name for value in values for name in variables(value)}
+        later = [statement for statement in self.body if statement.offset > _statement(declaration).offset]
+        return UnsafeReason.NAME_HAS_OTHER_MEANING if names and names & names_bound(later) else None
+
+    def _is_read_inside(self, use: PythonCstNode, function: PythonCstNode) -> bool:
+        """Return whether the code in function reads the object of use: not in an annotation, a string or the type of a cast."""
+        around = list(_ancestors(use))
+        if use.parser_kind != "Name" or not any(node is function for node in around):
+            return False
+        inside = list(itertools.takewhile(lambda node: node is not function, around))
+        if any(node.parser_kind in {"Annotation", "TypeParameters"} for node in inside):
+            return False
+        calls = [node for node in inside if node.parser_kind == "Call"]
+        patterns = [[self.pattern_factory.create_expression(cast)] for cast in CASTS]
+        matches = [match for call in calls for pattern in patterns for match in match_pattern([call], pattern, recursive=False)]
+        types = [node for match in matches for node in captured(match, "$type")]
+        return not any(node is use or _has_ancestor_in(use, [node]) for node in types)
 
     def _convert(self, function: PythonCstNode, added: Sequence[_TypeParameter]) -> None:
         """Add the type parameters in added to function, after the ones it has, but with those that have a default last."""
@@ -270,8 +295,13 @@ def _signature_functions(use: PythonCstNode) -> list[PythonCstNode]:
 
 def _generic_classes(use: PythonCstNode) -> list[PythonCstNode]:
     """Return the class that has use in one of its bases, as in `class Box(Generic[T])`, if there is one."""
-    arguments = [node for node in _ancestors(use) if node.parser_kind == "Arg"]
+    arguments = [node for node in _ancestors(use) if node.parser_kind == "Arg" and not _is_keyword(node)]
     return [node.parent for node in arguments if node.parent is not None and node.parent.parser_kind == "ClassDef"][:1]
+
+
+def _is_keyword(argument: PythonCstNode) -> bool:
+    """Return whether argument has a keyword, as in `class Box(metaclass=Meta)`."""
+    return any(child.parser_kind == "AssignEqual" for child in argument.children)
 
 
 def _has_ancestor_in(node: PythonCstNode, nodes: Sequence[PythonCstNode]) -> bool:

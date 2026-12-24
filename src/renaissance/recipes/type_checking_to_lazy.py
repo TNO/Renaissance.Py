@@ -7,10 +7,10 @@
 """Recipe that turns module-level `if TYPE_CHECKING:` import blocks into PEP 810 lazy imports."""
 
 import builtins
-import symtable
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
+from renaissance.integrations.python.ast.cst_names import names_bound
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.type_parameter_rules import UnsafeReason
@@ -82,7 +82,7 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
             return UnsafeReason.OTHER_CODE_IN_BLOCK
         if any(self._matches(statement, never_lazy) for statement in statements for never_lazy in NEVER_LAZY_IMPORTS):
             return UnsafeReason.IMPORT_NEVER_LAZY
-        if _bound_names(statements) & self._names_bound_before(position):
+        if names_bound(statements) & self._names_bound_before(position):
             return UnsafeReason.NAME_ALREADY_BOUND
         return None
 
@@ -92,14 +92,7 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
 
     def _names_bound_before(self, position: int) -> set[str]:
         """Return the builtins and the names bound by the statements of the module before the one at position."""
-        return _bound_names(self.body[:position]) | set(dir(builtins))
-
-
-def _bound_names(statements: Sequence[PythonCstNode]) -> set[str]:
-    """Return the names that module-level statements bind: for `import a.b` that is `a`."""
-    source = "\n".join(statement.signature for statement in statements)
-    symbols = symtable.symtable(source, "<module>", "exec").get_symbols()
-    return {symbol.get_name() for symbol in symbols if symbol.is_assigned() or symbol.is_imported()}
+        return names_bound(self.body[:position]) | set(dir(builtins))
 
 
 def _without_lazy(statement: PythonCstNode) -> str:
