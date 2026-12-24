@@ -4,12 +4,17 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests for ConvertTypeParameters."""
+"""Tests for ConvertTypeParameters.
 
+Pyright shows that a conversion keeps the types, and that a function cannot mix old and new type variables.
+"""
+
+import json
 lazy from pathlib import Path
 
+import pyright
 import pytest
-from hamcrest import assert_that, empty, equal_to
+from hamcrest import assert_that, contains_string, empty, equal_to, has_item, not_
 
 from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
 from renaissance.recipes.outcome import Outcome
@@ -22,6 +27,47 @@ DECLARE_T = 'T = TypeVar("T")\n'
 DECLARE_U = 'U = TypeVar("U")\n'
 DECLARE_DEFAULT = 'D = TypeVar("D", default=int)\n'
 DECLARATION = f"{IMPORTS}{DECLARE_T}\n\n"
+# Each kind of conversion, with a call whose type depends on it.
+TYPED_SOURCE = """from collections.abc import Callable
+from typing import Generic, ParamSpec, TypeVar, TypeVarTuple, reveal_type
+
+T = TypeVar("T")
+U = TypeVar("U")
+N = TypeVar("N", bound=int)
+C = TypeVar("C", int, str)
+D = TypeVar("D", default=int)
+P = ParamSpec("P")
+Ts = TypeVarTuple("Ts")
+
+
+class Box(Generic[T]):
+    def __init__(self, item: T) -> None: ...
+    def pair(self, x: T, y: U) -> tuple[T, U]: ...
+
+
+def outer(x: T) -> T:
+    def inner(y: T, z: U) -> tuple[T, U]: ...
+
+    return inner(x, "a")[0]
+
+
+def bounded(x: N) -> N: ...
+def constrained(x: C) -> C: ...
+def defaulted(x: list[D] | None = None) -> D: ...
+def called(f: Callable[P, T]) -> Callable[P, list[T]]: ...
+def packed(*args: *Ts) -> tuple[*Ts]: ...
+
+
+reveal_type(Box(1).pair(2, "a"))
+reveal_type(outer(1))
+reveal_type(bounded(True))
+reveal_type(constrained("a"))
+reveal_type(defaulted())
+reveal_type(called(bounded))
+reveal_type(packed(1, "a"))
+bounded("a")
+constrained(1.5)
+"""
 
 
 def _run(source: str, directory: Path, min_python: tuple[int, int] = (3, 12)) -> ConvertTypeParameters:
@@ -33,6 +79,14 @@ def _run(source: str, directory: Path, min_python: tuple[int, int] = (3, 12)) ->
     recipe.min_python = min_python
     recipe.run()
     return recipe
+
+
+def _type_check(source: str, directory: Path) -> list[str]:
+    """Return the message of each type and error that pyright reports for source."""
+    (directory / "module.py").write_text(source)
+    result = pyright.run("--outputjson", "--pythonversion", "3.13", "module.py", capture_output=True, text=True, cwd=directory)
+    output = str(result.stdout)
+    return [item["message"] for item in json.loads(output[output.index("{") :])["generalDiagnostics"]]
 
 
 class TestConvertTypeParameters:
@@ -329,3 +383,22 @@ class TestConvertTypeParameters:
         recipe.run()
         assert_that(file.read_text(), equal_to(source))
         assert_that(recipe.outcomes, equal_to([Outcome("first", changed=False, reason=UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
+
+    def test_converted_code_keeps_its_types(self, tmp_path: Path) -> None:
+        """Pyright reports the same types and errors for the code before and after the recipe."""
+        converted = _run(TYPED_SOURCE, tmp_path, min_python=(3, 13)).apply_to_string()
+        before = _type_check(TYPED_SOURCE, tmp_path)
+        assert_that(converted, not_(equal_to(TYPED_SOURCE)))
+        assert_that(before, has_item(contains_string("not assignable")))
+        assert_that(_type_check(converted, tmp_path), equal_to(before))
+
+    def test_a_function_cannot_mix_old_and_new_type_variables(self, tmp_path: Path) -> None:
+        """Pyright rejects a function with a type parameter of its own that also uses a declared TypeVar."""
+        messages = _type_check(f"{DECLARATION}def first[U](x: T, y: U) -> U: ...\n", tmp_path)
+        assert_that(messages, has_item(contains_string('"T" is not included in the type parameter list')))
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="The recipe does not read the file that declares an imported name.")
+    def test_keeps_a_function_that_also_uses_an_imported_type_variable(self, tmp_path: Path) -> None:
+        """A function that would mix a new type parameter with an imported TypeVar stays."""
+        source = f"from shapes import V\n{DECLARATION}def first(x: T, y: V) -> V: ...\n"
+        assert_that(_run(source, tmp_path).apply_to_string(), equal_to(source))
