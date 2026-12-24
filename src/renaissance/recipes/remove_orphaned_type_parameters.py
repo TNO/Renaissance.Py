@@ -12,12 +12,12 @@ from pathlib import Path
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.type_parameter_rules import UnsafeReason
+from renaissance.recipes.type_variable_declarations import reason_to_keep_declaration
 from renaissance.syntax_tree.match_finder import match_pattern
 from renaissance.utils.ast_utils import traverse
 lazy from renaissance.project.python_project import PythonProject
 
 KINDS = ("TypeVar", "ParamSpec", "TypeVarTuple")
-CONSTRUCTOR_IMPORTS = ("from typing import $$names", "from typing_extensions import $$names")
 
 
 class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
@@ -53,27 +53,10 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
         # The target can also be an attribute, as in `config.T = TypeVar("T")`.
         if constructor.name not in KINDS or name.parser_kind != "Name" or name.referenced_by:
             return
-        reason = self._reason_to_keep_call(declaration, constructor) or self._reason_to_keep_name(declaration, name.name)
+        reason = reason_to_keep_declaration(self, declaration, constructor) or self._reason_to_keep_name(declaration, name.name)
         self.record(name.name, reason, kind=constructor.name)
         if reason is None:
             self.remove([declaration, *_comment_after(declaration)], include_comments=False)
-
-    def _reason_to_keep_call(self, declaration: PythonCstNode, constructor: PythonCstNode) -> UnsafeReason | None:
-        """Return why the call of constructor in declaration cannot be removed, or None if it can."""
-        if self.has_byte_order_mark:
-            return UnsafeReason.FILE_HAS_BYTE_ORDER_MARK
-        definitions = constructor.references
-        if not definitions or not all(self._imports_from_typing(definition.node, constructor.name) for definition in definitions):
-            return UnsafeReason.CONSTRUCTOR_NOT_FROM_TYPING
-        if _argument_runs_code(declaration):
-            return UnsafeReason.ARGUMENT_RUNS_CODE
-        return None
-
-    def _imports_from_typing(self, definition: PythonCstNode, name: str) -> bool:
-        """Return whether definition imports name from typing or typing_extensions, without `as`."""
-        patterns = (self.pattern_factory.create_statements(text) for text in CONSTRUCTOR_IMPORTS)
-        matches = (match for pattern in patterns for match in match_pattern([definition], pattern, recursive=False))
-        return any(imported.signature == name for match in matches for imported in match.expansions["$$names"])
 
     def _reason_to_keep_name(self, declaration: PythonCstNode, name: str) -> UnsafeReason | None:
         """Return why name, which declaration declares, has to stay, or None if it can go."""
@@ -96,14 +79,6 @@ def _has_in_string(statement: PythonCstNode, name: str) -> bool:
     # A docstring is the only child of an expression statement.
     parts = (child for node in traverse(statement) if node.parser_kind != "Expr" for child in node.children)
     return any(part.parser_kind == "SimpleString" and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", part.signature) for part in parts)
-
-
-def _argument_runs_code(declaration: PythonCstNode) -> bool:
-    """Return whether an argument in declaration, which is a call itself, calls something, unpacks something or binds a name."""
-    nodes = list(traverse(declaration))
-    calls = [node for node in nodes if node.parser_kind == "Call"]
-    unpacks = any(node.parser_kind == "Arg" and node.signature.startswith("*") for node in nodes)
-    return len(calls) > 1 or unpacks or any(node.parser_kind == "NamedExpr" for node in nodes)
 
 
 def _comment_after(declaration: PythonCstNode) -> list[PythonCstNode]:
