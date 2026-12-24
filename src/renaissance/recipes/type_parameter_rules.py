@@ -30,6 +30,9 @@ class UnsafeReason(StrEnum):
     ARGUMENT_RUNS_CODE = "argument_runs_code"
     """An argument has an effect, as in `TypeVar("T", bound=register())`."""
 
+    ARGUMENT_NOT_SUPPORTED = "argument_not_supported"
+    """A type parameter cannot have an argument of the declaration, as in `ParamSpec("P", bound=int)`."""
+
     EXPORTED_WITH_ALL = "exported_with_all"
     """`__all__` exports the name, so another project can import it."""
 
@@ -80,6 +83,12 @@ class UnsafeReason(StrEnum):
 
     USED_BY_OTHER_TYPE_PARAMETER = "used_by_other_type_parameter"
     """Another type parameter of the method uses the `TypeVar`, as in `[T, U: list[T]]`."""
+
+    USES_OTHER_TYPE_VARIABLE = "uses_other_type_variable"
+    """The function also needs a type variable that cannot be converted, such as `AnyStr`, and it cannot mix both kinds."""
+
+    NAME_HAS_OTHER_MEANING = "name_has_other_meaning"
+    """The bound, constraints or default have a name that means something else at the function."""
 
     USED_IN_BODY = "used_in_body"
     """The body of the method uses the name of the `TypeVar`."""
