@@ -330,6 +330,10 @@ class TestSelfType:
             ),
             pytest.param(f'{SELF_IMPORTED}\nT = TypeVar("T", bound="Meta")\n\n\nclass Meta(type):\n{COPY}', id="metaclass"),
             pytest.param(f"{SELF_IMPORTED}from abc import ABCMeta\n\n\nclass Meta(ABCMeta):\n{COPY_GENERIC}", id="metaclass-from-abc"),
+            pytest.param(f"{SELF_IMPORTED}\n\nclass Meta((type)):\n{COPY_GENERIC}", id="metaclass-in-parentheses"),
+            pytest.param(
+                f"{SELF_IMPORTED}import abc\n\n\nclass Meta((abc.ABCMeta)):\n{COPY_GENERIC}", id="metaclass-attribute-in-parentheses"
+            ),
             pytest.param(
                 f"{SELF_IMPORTED}\n\nclass Meta(type): ...\n\n\nclass SubMeta(Meta):\n{COPY_GENERIC}", id="subclass-of-a-metaclass"
             ),
