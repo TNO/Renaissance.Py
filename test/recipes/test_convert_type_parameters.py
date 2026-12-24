@@ -279,6 +279,11 @@ class TestConvertTypeParameters:
                 "def outer[T](x: T) -> T:\n    def inner[U](y: T, z: U) -> U: ...\n",
                 id="function",
             ),
+            pytest.param(
+                "class Box(Base, marker=T):\n    def pair(self, x: T, y: U) -> U: ...\n",
+                "class Box(Base, marker=T):\n    def pair[T, U](self, x: T, y: U) -> U: ...\n",
+                id="class-keyword",
+            ),
         ],
     )
     def test_adds_only_what_the_code_around_a_function_does_not_have(self, tmp_path: Path, source: str, expected: str) -> None:
@@ -327,6 +332,9 @@ class TestConvertTypeParameters:
         [
             pytest.param("@register(T)\ndef first(x: T) -> T: ...\n", UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT, id="decorator"),
             pytest.param("def first(x: T, y=T) -> T: ...\n", UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT, id="default-value"),
+            pytest.param("def first(x: T) -> bool:\n    return T is original\n", UnsafeReason.USED_IN_BODY, id="body"),
+            pytest.param("def first(x: T) -> object:\n    return registry[T]\n", UnsafeReason.USED_IN_BODY, id="subscript-in-body"),
+            pytest.param("def first(x: T) -> T:\n    def inner(y=T): ...\n", UnsafeReason.USED_IN_BODY, id="default-value-in-body"),
             pytest.param("def first(x: T, y: AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str"),
             pytest.param("def first(x: T, y: typing.AnyStr) -> T: ...\n", UnsafeReason.USES_OTHER_TYPE_VARIABLE, id="any-str-attribute"),
             pytest.param(
@@ -359,6 +367,16 @@ class TestConvertTypeParameters:
                 UnsafeReason.NAME_HAS_OTHER_MEANING,
                 id="bound-with-the-name-of-a-type-parameter",
             ),
+            pytest.param(
+                'Bound = int\nB = TypeVar("B", bound=Bound)\nBound = str\ndef first(x: B) -> B: ...\n',
+                UnsafeReason.NAME_HAS_OTHER_MEANING,
+                id="bound-assigned-again",
+            ),
+            pytest.param(
+                'B = TypeVar("B", bound=list)\ndef list() -> None: ...\ndef first(x: B) -> B: ...\n',
+                UnsafeReason.NAME_HAS_OTHER_MEANING,
+                id="bound-with-the-name-of-a-later-function",
+            ),
         ],
     )
     def test_keeps_a_function_when_a_type_parameter_can_change_its_meaning(self, tmp_path: Path, source: str, reason: UnsafeReason) -> None:
@@ -367,6 +385,26 @@ class TestConvertTypeParameters:
         assert_that(recipe.apply_to_string(), equal_to(DECLARATION + source))
         kept = [outcome for outcome in recipe.outcomes if outcome.subject == "first"]
         assert_that(kept, equal_to([Outcome("first", changed=False, reason=reason)]))
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param("    y: list[T] = [x]\n", id="annotation"),
+            pytest.param("    return cast(T, x)\n", id="cast"),
+            pytest.param("    return typing.cast(list[T], x)\n", id="cast-attribute"),
+            pytest.param('    return cast("T", x)\n', id="cast-with-string"),
+        ],
+    )
+    def test_converts_a_function_with_the_name_as_a_type_in_its_body(self, tmp_path: Path, body: str) -> None:
+        """An annotation or the type of a cast in the body does not need the declared TypeVar."""
+        actual = _run(f"{DECLARATION}def first(x: T) -> T:\n{body}", tmp_path).apply_to_string()
+        assert_that(actual, equal_to(f"{DECLARATION}def first[T](x: T) -> T:\n{body}"))
+
+    def test_converts_a_function_when_the_class_in_the_bound_comes_later(self, tmp_path: Path) -> None:
+        """A bound in a string can name a class that the file defines after the declaration."""
+        source = f'{IMPORTS}B = TypeVar("B", bound="Shape")\nclass Shape: ...\n'
+        actual = _run(f"{source}def first(x: B) -> B: ...\n", tmp_path).apply_to_string()
+        assert_that(actual, equal_to(f'{source}def first[B: "Shape"](x: B) -> B: ...\n'))
 
     def test_uses_another_type_parameter_as_default(self, tmp_path: Path) -> None:
         """A default can name another type variable when the function gets that one too."""
