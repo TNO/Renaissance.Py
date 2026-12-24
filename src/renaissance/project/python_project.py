@@ -7,7 +7,10 @@
 """The Python files of a project, and what they use from each other."""
 
 import re
+from collections import Counter
 from pathlib import Path
+from string import ascii_letters
+from typing import NamedTuple
 lazy from collections.abc import Sequence
 
 from libcst import CSTLogicError, ParserSyntaxError
@@ -15,7 +18,7 @@ from libcst import CSTLogicError, ParserSyntaxError
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.project.project_scanner import PythonScanner
-from renaissance.syntax_tree.match_finder import match_pattern
+from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 from renaissance.utils.ast_utils import traverse
 
 
@@ -26,13 +29,15 @@ class PythonProject:
         """Prepare to search the Python files under root, stubs included."""
         self._scanner = PythonScanner(str(root), suffixes=(".py", ".pyi"))
         self._pattern_factory = PythonPatternFactory(PythonFactory(PythonCstNode))
+        # The content of each file that was parsed, and its uses.
+        self._uses: dict[Path, tuple[bytes, _Uses | None]] = {}
 
     def uses_elsewhere(self, file: Path, name: str) -> bool:
         """Return whether a file of the project other than file can use name from file.
 
         In doubt the answer is True: modules are compared by the last part of their name only, an attribute with that name
-        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. The files are
-        read again for each question.
+        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A file that
+        changed since the previous question is read again.
         """
         origin = file.resolve()
         files = (Path(source).resolve() for source in self._scanner.find_sources())
@@ -40,57 +45,77 @@ class PythonProject:
 
     def _can_use(self, file: Path, origin: Path, name: str) -> bool:
         """Return whether file can use name from the file origin."""
-        text = file.read_bytes().decode(errors="replace")
-        if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)|\bimport[\s\\]*\*", text):
+        content = file.read_bytes()
+        if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)|\bimport[\s\\]*\*", content.decode(errors="replace")):
             return False
+        if file not in self._uses or self._uses[file][0] != content:
+            self._uses[file] = (content, self._read_uses(file))
+        uses = self._uses[file][1]
+        return uses is None or uses.can_include(origin, name)
+
+    def _read_uses(self, file: Path) -> _Uses | None:
+        """Return what file can use from other files, or None if it cannot be parsed."""
         try:
             root = PythonCstNode.load(file)
         except ParserSyntaxError, CSTLogicError, UnicodeDecodeError:
-            return True
-        return (
-            self._imports(root, origin, name)
-            or self._reads_attribute(root, name)
-            or self._can_get_attribute(root, name)
-            or _names_attribute_in_string(root, name)
-        )
-
-    def _imports(self, root: PythonCstNode, origin: Path, name: str) -> bool:
-        """Return whether an import in root takes name, or every name, from a module that is named like origin."""
+            return None
+        nodes = list(traverse(root))
         from_imports = match_pattern(root.children, self._pattern_factory.create_statements("from $module import $$names"))
-        return any(
-            _is_named_like(match.expansions["$module"][0], origin) and _includes(match.expansions["$$names"], name)
-            for match in from_imports
+        strings = [node.signature for node in nodes if node.parser_kind == "SimpleString"]
+        return _Uses(
+            imports=[_from_import(match) for match in from_imports],
+            attributes={node.children[-1].name for node in nodes if node.parser_kind == "Attribute"},
+            getattr_names=self._getattr_names(root, strings),
+            dotted_strings=[string for string in strings if "." in string],
         )
 
-    def _reads_attribute(self, root: PythonCstNode, name: str) -> bool:
-        """Return whether root reads an attribute with name, on any object."""
-        return bool(match_pattern(root.children, [self._pattern_factory.create_expression(f"$object.{name}")]))
+    def _getattr_names(self, root: PythonCstNode, strings: Sequence[str]) -> set[str]:
+        """Return the values of strings, all strings in root, that root can give to getattr; none if it does not call it.
 
-    def _can_get_attribute(self, root: PythonCstNode, name: str) -> bool:
-        """Return whether root calls getattr and has name as a string, other than in a declaration such as `T = TypeVar("T")`."""
+        The name in a declaration, such as `T = TypeVar("T")`, is not one of them.
+        """
         if not match_pattern(root.children, [self._pattern_factory.create_expression("getattr($object, $$name)")]):
-            return False
-        is_name = re.compile(rf"""\w*(['"]+){re.escape(name)}\1""").fullmatch
-        strings = [node for node in traverse(root) if node.parser_kind == "SimpleString" and is_name(node.signature)]
-        declaration = self._pattern_factory.create_statements(f'{name} = $constructor("{name}", $$args, **$$kws)')
-        return len(strings) > len(match_pattern(root.children, declaration))
+            return set()
+        declaration = self._pattern_factory.create_statements("$name = $constructor($text, $$args, **$$kws)")
+        declared = (match for match in match_pattern(root.children, declaration) if match["$name"] == _string_value(match["$text"]))
+        return set(Counter(map(_string_value, strings)) - Counter(match["$name"] for match in declared))
 
 
-def _is_named_like(module: PythonCstNode, origin: Path) -> bool:
-    """Return whether module, the module of a from-import, can be the file origin."""
-    # Spaces and a line break can follow a dot, as in `pkg . types`.
-    last_part = re.split(r"[.\s\\]+", module.signature)[-1]
-    if origin.name == "__init__.py":
+class _Uses(NamedTuple):
+    """What a file can use from other files.
+
+    Attributes:
+        imports: The last part of the module of each from-import, and the names it imports, with `*` for a star import.
+        attributes: The names of the attributes it reads.
+        getattr_names: The names it can read with getattr.
+        dotted_strings: The strings with a dot, which can hold an attribute as in `"types.T"`.
+
+    """
+
+    imports: Sequence[tuple[str, set[str]]]
+    attributes: set[str]
+    getattr_names: set[str]
+    dotted_strings: Sequence[str]
+
+    def can_include(self, origin: Path, name: str) -> bool:
+        """Return whether one of the uses can be name from the file origin."""
         # `from . import T` and `from .. import T` name no module: they import from a package.
-        return last_part in {"", origin.parent.name}
-    return last_part == origin.stem
+        modules = {"", origin.parent.name} if origin.name == "__init__.py" else {origin.stem}
+        return (
+            any(module in modules and not names.isdisjoint({name, "*"}) for module, names in self.imports)
+            or name in self.attributes | self.getattr_names
+            or any(re.search(rf"\.{re.escape(name)}(?!\w)", string) for string in self.dotted_strings)
+        )
 
 
-def _includes(imported_names: Sequence[PythonCstNode], name: str) -> bool:
-    """Return whether imported_names, the names of a from-import, has name or is a star."""
-    return any(imported.name == name or imported.parser_kind == "ImportStar" for imported in imported_names)
+def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
+    """Return the last part of the module in match, a from-import, and the names it imports, with `*` for a star import."""
+    # Spaces and a line break can follow a dot, as in `pkg . types`.
+    module = re.split(r"[.\s\\]+", match["$module"])[-1]
+    # Each name is on a line of its own, and can have `as` after it.
+    return module, set(re.findall(r"^[^\s\\]+", match["$$names"], re.MULTILINE))
 
 
-def _names_attribute_in_string(root: PythonCstNode, name: str) -> bool:
-    """Return whether a string in root has name as an attribute, as in `"types.T"`."""
-    return any(node.parser_kind == "SimpleString" and re.search(rf"\.{re.escape(name)}(?!\w)", node.signature) for node in traverse(root))
+def _string_value(string: str) -> str:
+    """Return the text between the quotes of string, without its prefix."""
+    return string.lstrip(ascii_letters).strip("'\"")
