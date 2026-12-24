@@ -160,7 +160,7 @@ It would keep the declared one, while the annotations get another.
 
 The body of the function uses the declared object itself, as in `registry[T]`.
 With a type parameter, it would get another object.
-An annotation and the type of a `cast` do not count.
+An annotation and the type of a `cast` from `typing` do not count.
 
 **What to do:** convert the function by hand if the two do not have to be the same object.
 

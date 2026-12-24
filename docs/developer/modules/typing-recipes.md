@@ -37,7 +37,8 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`,
   which gives the functions that use a module-level type variable type parameters of their own.
 - `src/renaissance/recipes/type_variable_declarations.py`: `reason_to_keep_declaration`,
-  the check of a declaration that `ConvertTypeParameters` and `RemoveOrphanedTypeParameters` share.
+  the check of a declaration that `ConvertTypeParameters` and `RemoveOrphanedTypeParameters` share, and `imports_from_typing`,
+  which tells whether a definition imports a name from `typing`.
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`,
   which removes the module-level declarations of type parameters that nothing in the project uses.
 - `src/renaissance/project/python_project.py`: `PythonProject`, the Python files under a root directory.
@@ -191,7 +192,7 @@ A use in a base of a class makes that class generic, so its methods do not get t
 `_keyword` reads one argument with a pattern, such as `bound=$value`.
 `_reason_to_keep_declaration` and `_reason_to_keep_values` check what holds for every function,
 and `_reason_to_keep` what depends on the function.
-`_is_read_inside` finds the uses in the body that need the declared object; `CASTS` holds the patterns of the calls that do not.
+`_is_read_inside` finds the uses in the body that need the declared object; `_is_typing_cast` recognises the calls that do not.
 For `NAME_HAS_OTHER_MEANING`, `_names_bound_around` reads the names that the code around a function binds from `symtable`.
 It counts every scope in the module-level statement around the function, so it can refuse too much.
 
