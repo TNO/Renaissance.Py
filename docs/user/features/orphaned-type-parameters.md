@@ -64,6 +64,7 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
 
 - Each orphaned declaration is removed, with the comment on its line.
   A comment above it stays, because it can be about the next statement too.
+- A declaration that only removed declarations of the same file use is removed too, such as `T` when `U = TypeVar("U", default=T)` goes.
 - The imports stay, also when nothing uses them any more.
     `ruff` rule F401 removes them.
 - The file is changed in place.
