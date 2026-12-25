@@ -51,8 +51,8 @@ and keeps parser-only concepts behind parser-local predicates.
 it does not make language-specific recipes or replacement text portable.
 Generic mechanisms must not depend on parser classes or a shared nominal AST hierarchy.
 
-The shared `ASTRewriter` accepts nodes with its separate `Rewritable` shape: `parent`, `offset`, `end_offset`, `extended_end_offset`,
-`filename`, and `text`.
+The shared `ASTRewriter` accepts nodes with its separate `Rewritable` shape: `parent`, `children`, `offset`, `end_offset`,
+`extended_end_offset`, `filename`, and `text`.
 This allows one rewrite implementation to work with compatible adapters.
 `NodeProtocol` supplies generic traversal and matching; it does not by itself make a node rewriteable.
 Adapters may provide root and sibling navigation helpers for their own recipes.

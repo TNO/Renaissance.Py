@@ -13,6 +13,7 @@ import pytest
 from hamcrest import assert_that, empty, equal_to, greater_than, has_length, not_, not_none
 
 from node_matchers import matches_pattern
+from python.ast.backends import on_both_backends
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree import MatchFinder
@@ -23,17 +24,20 @@ from renaissance.syntax_tree.match_finder import (
     variant_in_match_stmt,
 )
 from renaissance.syntax_tree.pattern_kind import PatternKind
+lazy from python.ast.backends import PythonNodeType
 
 REPEATED_ARGUMENT_PATTERN = "g($x, $x)"
 
 
+@on_both_backends
 class TestPythonMatcher:
     """AI: Tests for matching Python AST patterns via MatchFinder."""
 
     @pytest.fixture(autouse=True)
-    def setup(self) -> None:
+    def setup(self, node_type: PythonNodeType) -> None:
         """AI: Build the shared Python factory and pattern factory used by the matcher tests."""
-        self.factory = PythonFactory(PythonRstNode)
+        self.node_type = node_type
+        self.factory = PythonFactory(node_type)
         self.pattern_factory = PythonPatternFactory(self.factory)
 
     def test_if_statements(self) -> None:
@@ -70,16 +74,6 @@ class TestPythonMatcher:
         assert_that(is_match(if_then_else_if_statement, if_then_else_statement), equal_to(False))
         assert_that(is_match(if_then_else_if_statement, if_then_elif_statement), equal_to(True))
         assert_that(is_match(if_then_else_if_statement, if_then_else_if_statement), equal_to(True))
-
-    def test_is_match_if_statements(self) -> None:
-        """AI: Verify variant_in_match_stmt finds no variants matching a bare if against an if/else-if statement's else branch."""
-        code_if_then_statement = "if c1:\n    pass"
-        code_if_then_else_if_statement = "if c1:\n    pass\nelse:\n    if c2:\n        pass"
-
-        if_then_statement = self.pattern_factory.create_statement(code_if_then_statement)
-        if_then_else_if_statement = self.pattern_factory.create_statement(code_if_then_else_if_statement)
-
-        assert_that(variant_in_match_stmt(if_then_else_if_statement.children[2], if_then_statement.children[2], {}), equal_to([]))
 
     @pytest.mark.parametrize(
         ("stmt_txt", "pattern_txt", "expected"),
@@ -308,16 +302,6 @@ class TestPythonMatcher:
         results = match_pattern(atu.children, simple)
         assert_that(results, has_length(3))
 
-    def test_ast_name(self) -> None:
-        """AI: Verify a call statement pattern's name reflects the full call signature."""
-        simple = self.pattern_factory.create_statement("pa(55)")
-        assert_that(simple.name, equal_to("pa(55)"))
-
-    def test_python_ast_name(self) -> None:
-        """AI: Verify the raw Python ast module exposes the called function's id via value.func.id."""
-        simple = ast.parse("pa(55)").body[0]
-        assert_that(simple.value.func.id, equal_to("pa"))
-
     def test_exact_pattern_matches_the_same_statement(self) -> None:
         """A statement pattern without placeholders matches a statement with the same code."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
@@ -479,28 +463,12 @@ class TestPythonMatcher:
         # assert_that(trimmed_variants[1], has_length(3)) # [] 0 [1] [] 2 missing 1
         # assert_that(trimmed_variants[2], has_length(5))
 
-    def test_match_variant_in_args(self) -> None:
-        """AI: Verify find_variants finds multiple variants when matching a sandwich pattern against call arguments."""
-        example_code = textwrap.dedent("fc(1,2,3,4,5)")
-        atu = self.factory.create_from_text(example_code)
-        pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
-        variants = find_variants(atu.body[0].expression.children[1].children, pattern.children[1].children, {})
-        assert_that(variants, has_length(greater_than(1)))
-
-    def test_variant_in_args(self) -> None:
-        """AI: Verify variant_in_match_stmt finds multiple variants when matching a sandwich pattern against a call node."""
-        example_code = textwrap.dedent("fc(1,2,3,4,5)")
-        atu = self.factory.create_from_text(example_code)
-        pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
-        variants = variant_in_match_stmt(atu.body[0].expression.children[1], pattern.children[1], {})
-        assert_that(variants, has_length(greater_than(1)))
-
     def test_variant_in_children_function(self) -> None:
         """AI: Verify variant_in_match_stmt finds all 5 variants of a call's placeholder pattern with correctly bound placeholders."""
         example_code = textwrap.dedent("fc(1,2,3,4,5)")
         atu = self.factory.create_from_text(example_code)
         pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)")
-        variants = variant_in_match_stmt(atu.body[0], pattern[0], {})
+        variants = variant_in_match_stmt(atu.children[0], pattern[0], {})
         assert_that(variants, has_length(5))
         assert_that(variants[2].exp["$$before"], has_length(2))
         assert_that(variants[2].exp["$a"][0].signature, equal_to("3"))
@@ -510,29 +478,21 @@ class TestPythonMatcher:
         """AI: Verify a previously bound placeholder ($a) can be reused as context to bind a new placeholder ($b) on a second call."""
         atu = self.factory.create_from_text("fc(1,2,3,4,5)")
         pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)")
-        variants = variant_in_match_stmt(atu.body[0], pattern[0], {})
+        variants = variant_in_match_stmt(atu.children[0], pattern[0], {})
 
         atu = self.factory.create_from_text("fc(1,2,6,4,5)")
         pattern = self.pattern_factory.create_statements("$f($$before, $b, $$after)")
-        variants = variant_in_match_stmt(atu.body[0], pattern[0], variants[2].exp)
+        variants = variant_in_match_stmt(atu.children[0], pattern[0], variants[2].exp)
 
         assert_that(variants, has_length(1))
-        assert_that(variants[0].exp["$b"][0].name, equal_to("6"))
-
-    def test_find_variant_in_children_function(self) -> None:
-        """AI: Verify find_variants finds more than one variant for a placeholder call pattern among the module's top-level children."""
-        example_code = textwrap.dedent("fc(1,2,3,4,5)")
-        atu = self.factory.create_from_text(example_code)
-        pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)")
-        variants = find_variants(atu.body, pattern, {})
-        assert_that(variants, has_length(greater_than(1)))
+        assert_that(variants[0].exp["$b"][0].signature, equal_to("6"))
 
     def test_only_one_variant_in_children_functions(self) -> None:
         """AI: Verify a two-statement pattern with shared and distinct placeholders finds exactly one variant across two calls."""
         example_code = textwrap.dedent("fc(1,2,3,4,5)\nfc(1,2,6,4,5)")
         atu = self.factory.create_from_text(example_code)
         pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)\n$f($$before, $b, $$after)")
-        variants = find_variants(atu.body, pattern, {})
+        variants = find_variants(atu.children, pattern, {})
         # should be 1
         assert_that(variants, has_length(1))
 
@@ -562,7 +522,7 @@ class TestPythonMatcher:
 
     def test_repeated_placeholder_matches_equal_code(self) -> None:
         """A placeholder that occurs twice matches when both places hold the same code."""
-        atu = PythonRstNode.load_from_text("g(f(1), f(1))")
+        atu = self.node_type.load_from_text("g(f(1), f(1))")
         pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
         assert_that(match_pattern(atu.children, pattern), has_length(1))
 
@@ -575,7 +535,7 @@ class TestPythonMatcher:
     )
     def test_repeated_placeholder_bound_to_a_value_matches_no_node(self, pattern: str, code: str) -> None:
         """A placeholder bound to a plain value, such as a number or an absent name, does not match a node."""
-        atu = PythonRstNode.load_from_text(code)
+        atu = self.node_type.load_from_text(code)
         assert_that(match_pattern(atu.children, self.pattern_factory.create_statements(pattern)), empty())
 
     @pytest.mark.parametrize(
@@ -588,6 +548,60 @@ class TestPythonMatcher:
     )
     def test_repeated_placeholder_rejects_other_code(self, code: str) -> None:
         """A placeholder that occurs twice does not match when the two places hold different code."""
-        atu = PythonRstNode.load_from_text(code)
+        atu = self.node_type.load_from_text(code)
         pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
         assert_that(match_pattern(atu.children, pattern), empty())
+
+
+class TestPythonMatcherOnAst:
+    """Tests for matching that look up nodes by their place or name in the ast tree."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self) -> None:
+        """Build the shared Python factory and pattern factory used by the matcher tests."""
+        self.factory = PythonFactory(PythonRstNode)
+        self.pattern_factory = PythonPatternFactory(self.factory)
+
+    def test_is_match_if_statements(self) -> None:
+        """AI: Verify variant_in_match_stmt finds no variants matching a bare if against an if/else-if statement's else branch."""
+        code_if_then_statement = "if c1:\n    pass"
+        code_if_then_else_if_statement = "if c1:\n    pass\nelse:\n    if c2:\n        pass"
+
+        if_then_statement = self.pattern_factory.create_statement(code_if_then_statement)
+        if_then_else_if_statement = self.pattern_factory.create_statement(code_if_then_else_if_statement)
+
+        assert_that(variant_in_match_stmt(if_then_else_if_statement.children[2], if_then_statement.children[2], {}), equal_to([]))
+
+    def test_ast_name(self) -> None:
+        """AI: Verify a call statement pattern's name reflects the full call signature."""
+        simple = self.pattern_factory.create_statement("pa(55)")
+        assert_that(simple.name, equal_to("pa(55)"))
+
+    def test_python_ast_name(self) -> None:
+        """AI: Verify the raw Python ast module exposes the called function's id via value.func.id."""
+        simple = ast.parse("pa(55)").body[0]
+        assert_that(simple.value.func.id, equal_to("pa"))
+
+    def test_match_variant_in_args(self) -> None:
+        """AI: Verify find_variants finds multiple variants when matching a sandwich pattern against call arguments."""
+        example_code = textwrap.dedent("fc(1,2,3,4,5)")
+        atu = self.factory.create_from_text(example_code)
+        pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
+        variants = find_variants(atu.body[0].expression.children[1].children, pattern.children[1].children, {})
+        assert_that(variants, has_length(greater_than(1)))
+
+    def test_variant_in_args(self) -> None:
+        """AI: Verify variant_in_match_stmt finds multiple variants when matching a sandwich pattern against a call node."""
+        example_code = textwrap.dedent("fc(1,2,3,4,5)")
+        atu = self.factory.create_from_text(example_code)
+        pattern = self.pattern_factory.create_expression("$f($$before, $a, $$after)")
+        variants = variant_in_match_stmt(atu.body[0].expression.children[1], pattern.children[1], {})
+        assert_that(variants, has_length(greater_than(1)))
+
+    def test_find_variant_in_children_function(self) -> None:
+        """AI: Verify find_variants finds more than one variant for a placeholder call pattern among the module's top-level children."""
+        example_code = textwrap.dedent("fc(1,2,3,4,5)")
+        atu = self.factory.create_from_text(example_code)
+        pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)")
+        variants = find_variants(atu.body, pattern, {})
+        assert_that(variants, has_length(greater_than(1)))

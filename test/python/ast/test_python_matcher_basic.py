@@ -11,6 +11,7 @@ lazy from collections.abc import Sequence
 
 import pytest
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from utils.util_equivalence_classes import assert_pair_equivalence, make_parametersets_of_equivalence_classes
@@ -48,12 +49,14 @@ class TestPythonMatcherBasic:
 
     # generate test cases from equivalence classes
     PATTERN_FACTORY: ClassVar[PythonPatternFactory] = PythonPatternFactory(PythonFactory(PythonRstNode))
+    CST_PATTERN_FACTORY: ClassVar[PythonPatternFactory] = PythonPatternFactory(PythonFactory(PythonCstNode))
 
     # a and b have the same type as the return type of PATTERN_FACTORY.create_statements,
     # which is Sequence[NodeProtocol]
     @pytest.mark.parametrize(
         ("a", "b", "expected"),
-        make_parametersets_of_equivalence_classes("trivia", PATTERN_FACTORY.create_statements, TRIVIA_CLASSES),
+        make_parametersets_of_equivalence_classes("trivia", PATTERN_FACTORY.create_statements, TRIVIA_CLASSES)
+        + make_parametersets_of_equivalence_classes("cst trivia", CST_PATTERN_FACTORY.create_statements, TRIVIA_CLASSES),
     )
     def test_pairs_of_equivalence_classes(self, a: Sequence[NodeProtocol], b: Sequence[NodeProtocol], *, expected: bool) -> None:
         """AI: Verify code snippet pairs differing only in comments/whitespace match as expected."""

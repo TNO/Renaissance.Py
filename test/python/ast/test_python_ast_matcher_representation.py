@@ -8,6 +8,7 @@
 
 import pytest
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from utils.util_equivalence_classes import assert_pair_equivalence, make_parametersets_of_equivalence_classes
@@ -17,10 +18,9 @@ lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 class TestPythonAstMatcherRepresentation:
     """Test Class for elementary match functionality.
 
-    This test class documents how the AST parser of Python matches "symbols with symbols".
+    This test class documents how both Python backends match "symbols with symbols".
 
-    The test class high-lights the representations of data-bearing, leave AST nodes
-    as used by the AST parser.
+    The test class high-lights the representations of data-bearing, leaf nodes.
     """
 
     WHOLE_NUMBER_REPRESENTATIONS: list[list[str]] = [
@@ -188,6 +188,7 @@ class TestPythonAstMatcherRepresentation:
 
     # generate test cases from equivalence classes
     PATTERN_FACTORY = PythonPatternFactory(PythonFactory(PythonRstNode))
+    CST_PATTERN_FACTORY = PythonPatternFactory(PythonFactory(PythonCstNode))
 
     # a and b have the same type as the union of return types of
     # PATTERN_FACTORY.create_expression and PATTERN_FACTORY.create_statement,
@@ -199,7 +200,13 @@ class TestPythonAstMatcherRepresentation:
         + make_parametersets_of_equivalence_classes("character", PATTERN_FACTORY.create_expression, CHARACTER_REPRESENTATIONS)
         + make_parametersets_of_equivalence_classes("string", PATTERN_FACTORY.create_expression, STRING_REPRESENTATIONS)
         + make_parametersets_of_equivalence_classes("tuple", PATTERN_FACTORY.create_statement, TUPLE_REPRESENTATIONS)
-        + make_parametersets_of_equivalence_classes("equal", PATTERN_FACTORY.create_expression, EQUAL_REPRESENTATIONS),
+        + make_parametersets_of_equivalence_classes("equal", PATTERN_FACTORY.create_expression, EQUAL_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst whole number", CST_PATTERN_FACTORY.create_expression, WHOLE_NUMBER_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst real number", CST_PATTERN_FACTORY.create_expression, REAL_NUMBER_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst character", CST_PATTERN_FACTORY.create_expression, CHARACTER_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst string", CST_PATTERN_FACTORY.create_expression, STRING_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst tuple", CST_PATTERN_FACTORY.create_statement, TUPLE_REPRESENTATIONS)
+        + make_parametersets_of_equivalence_classes("cst equal", CST_PATTERN_FACTORY.create_expression, EQUAL_REPRESENTATIONS),
     )
     def test_pairs_of_equivalence_classes(self, a: NodeProtocol, b: NodeProtocol, expected: bool) -> None:
         """AI: Verify literal pairs from the same or different numeric/string equivalence classes match as expected."""
