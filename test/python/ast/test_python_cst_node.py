@@ -23,7 +23,6 @@ from hamcrest import (
 from libcst import ParserSyntaxError
 
 import targets
-from python.ast.factories import CST_PATTERNS_UNSUPPORTED
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.syntax_tree import ASTShower
@@ -42,7 +41,6 @@ class TestPythonCstNode:
         # create a pattern factory atu is passed to the pattern factory for use of all # includes, #defines and declarations
         self.pattern_factory = PythonPatternFactory(self.factory)
 
-    @CST_PATTERNS_UNSUPPORTED
     def test_slice(self) -> None:
         """AI: Verify a subscript slice expression's children expose the expected CST parser kinds in order."""
         it = self.pattern_factory.create_expression("items[1:2:3]")
@@ -53,7 +51,6 @@ class TestPythonCstNode:
         assert_that(it.children[3].parser_kind, equal_to("SubscriptElement"))
         assert_that(it.children[4].parser_kind, equal_to("RightSquareBracket"))
 
-    @CST_PATTERNS_UNSUPPORTED
     def test_attribute_signature_has_at(self) -> None:
         """AI: Verify a decorated function's decorator node signature includes the leading @ syntax."""
         src = self.pattern_factory.create_statement("@TUAT\ndef ba(): pass")
@@ -202,7 +199,7 @@ class TestPythonCstNodeDescription:
             pytest.param("'a'", "SimpleString", {"value": "a"}, id="single-quoted-string"),
             pytest.param('"a"', "SimpleString", {"value": "a"}, id="double-quoted-string"),
             pytest.param("b'a'", "SimpleString", {"value": b"a"}, id="bytes"),
-            pytest.param("'a' 'b'", "ConcatenatedString", {"value": "ab"}, id="concatenated-string"),
+            pytest.param("'a' 'b'", "SimpleString", {"value": "ab"}, id="concatenated-string"),
             pytest.param("'a' f'b'", "ConcatenatedString", {}, id="concatenated-f-string"),
             pytest.param("f'a'", "FormattedString", {"prefix": "f"}, id="f-string"),
             pytest.param("rf'a'", "FormattedString", {"prefix": "rf"}, id="raw-f-string"),
@@ -242,6 +239,20 @@ class TestPythonCstNodeDescription:
     def test_name_is_the_identifier_of_the_node(self, code: str, parser_kind: str, name: str) -> None:
         """The name is the identifier a node consists of or declares, or an empty string."""
         assert_that(_first_of_kind(code, parser_kind).name, equal_to(name))
+
+
+@pytest.mark.parametrize(
+    ("code", "parser_kind", "signature"),
+    [
+        pytest.param("f(a, b)", "Arg", "a", id="argument"),
+        pytest.param("def f(a, b): pass", "Param", "a", id="parameter"),
+        pytest.param("def f(*, a): pass", "ParamStar", "*", id="keyword-only-marker"),
+        pytest.param("def f(a, /, b): pass", "ParamSlash", "/", id="positional-only-marker"),
+    ],
+)
+def test_the_code_of_a_list_item_ends_before_its_comma(code: str, parser_kind: str, signature: str) -> None:
+    """The signature of an item in a list is its own code, without the comma after it."""
+    assert_that(_first_of_kind(code, parser_kind).signature, equal_to(signature))
 
 
 def test_comments_around_a_statement_are_in_the_tree() -> None:

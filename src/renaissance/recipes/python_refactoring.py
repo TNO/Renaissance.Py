@@ -48,13 +48,11 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
         self.white_list_pattern = ""
         self.outcomes: list[Outcome] = []
 
-    def replace_stmt(self, find, repl) -> None:
-        """Replace all statements matching the find pattern with the repl template, expanding captures.
-
-        Raises:
-            NotImplementedError: The recipe parses with PythonCstNode, which does not support patterns.
-
-        """
+    def replace_stmt(self, find: str, repl: str) -> None:
+        """Replace all statements matching the find pattern with the repl template, expanding captures."""
+        # TODO(FrancescoPezzella): captures are inserted as plain text, so `$a` is also replaced inside `$ab`, the statements
+        #  of `$$b` in `if x: $$b` are joined with commas, and `f('p ,)')` loses the comma in its string.
+        #  https://github.com/TNO/Renaissance.Py/issues/504
         pattern = self.pattern_factory.create_statements(find)
         for match in match_pattern(self.root.children, pattern):
             replacement = repl

@@ -154,6 +154,9 @@ class ASTProcessor:
         if in_memory:
             atu = factory.create_from_text(rewriter.apply_to_string(), rewriter.get_filename())
             return atu, ASTRewriter(atu)
+        # TODO(FrancescoPezzella): parse the new code before writing it; replacing `x = 1` with `x = (` raises a SyntaxError,
+        #  but the file already holds the invalid code.
+        #  https://github.com/TNO/Renaissance.Py/issues/505
         # save file first then reload it
         with Path(rewriter.get_filename()).open("wb") as f:
             f.write(rewriter.apply())

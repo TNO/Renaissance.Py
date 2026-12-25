@@ -109,8 +109,7 @@ The native Python `ast.AST` adapter is a lightweight structural adapter and does
 as the lossless Python RST/CST adapters.
 Use the lossless adapter when source-preserving rewriting is needed.
 `PythonRefactoring` parses with the RST adapter by default; pass `node_class=PythonCstNode` to use the CST adapter instead.
-Patterns need the RST adapter: on the CST adapter,
-the `create*` methods of `PythonPatternFactory` and `replace_stmt` raise `NotImplementedError`.
+Patterns work on both.
 
 The RST adapter adds nodes that `ast` does not have: an `ImplicitNode` for a list field such as `body`,
 and an `ImportFromModule` for the module of a `from` import, leading dots included
@@ -124,6 +123,8 @@ The text in an f-string or t-string is not evaluated; the `prefix` of the string
 Layout, such as whitespace and quotes, is not a property, except where the string keeps it:
 the expression in `f"{x = }"` and in any t-string has its source as `text`.
 The `name` of a node is the identifier it consists of or declares.
+The `signature` of an argument, or another item of a list, ends before its comma, except in `x[a,]`, where the comma makes a tuple.
+That of a statement is its source text, so it keeps its indentation.
 
 The CST adapter has the statements of a module or body as its children, as `ast` has: libcst's `SimpleStatementLine` is not a node.
 A statement holds the comment lines and blank lines above it as its first children, and the end of its line, its comment included,
@@ -131,6 +132,7 @@ as its last children.
 The first and last statement of a module or body also hold the layout at its start and end.
 The `signature` of a statement ends before its semicolon.
 A body on one line and an indented body both have the parser kind `BaseSuite`, their base class in libcst.
+A concatenated string without expressions, as in `'a' 'b'`, has the parser kind `SimpleString`, so it equals `'ab'`.
 
 An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
 (`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
@@ -172,6 +174,14 @@ def is_parser_type_reference(node: NodeProtocol) -> bool:
 Patterns are not node classifications.
 Represent one-node and all-node placeholders with `PatternKind.MATCH_ONE` and `PatternKind.MATCH_ALL`.
 
+The binding recognises the placeholders once, when it creates the pattern.
+Several nested nodes can have only the placeholder as code: on the CST adapter, `$$a` in `f($$a)` is an `Arg` with a `Name` in it.
+`placeholders_in` then chooses the outermost node that fits, here the `Arg`, so `$$a` captures whole arguments.
+The `$a` in `f($a)` is the value of the argument.
+A `$` placeholder that occurs in different kinds of nodes, such as a parameter and its use, is the name itself.
+
+The binding also decides what a `$` placeholder may stand for: the matcher asks the `accepts` method of the pattern node, if it has one.
+
 ## Equality and display
 
 A node keeps Python's identity `==`, so `in`, `list.index` and dictionary keys find the node itself.
@@ -188,7 +198,7 @@ RST_NODE_COMPARER = NodeComparer(
 
 The comparer uses the exact parser kind, because different constructs can share a semantic kind:
 `yield x` and `yield from x` are both `SemanticKind.EXPRESSION`.
-The names of a `global` or `nonlocal` statement must be compared too ([issue 326](https://github.com/TNO/Renaissance.Py/issues/326)).
+The names of a `global` or `nonlocal` statement must be compared too.
 
 `CST_NODE_COMPARER` skips the children that only lay out the code: whitespace, comments, line ends, commas, semicolons and brackets.
 Code that differs only in layout is then equal, as on `ast`.
@@ -211,7 +221,7 @@ LST_NODE_COMPARER = NodeComparer(
 A rewrite keeps the irrelevant nodes inside the code that a placeholder binds.
 A `$$x` placeholder binds the code from its first to its last relevant node.
 
-Tree-sitter and Clang nodes must use identity `==` too ([issue 406](https://github.com/TNO/Renaissance.Py/issues/406)).
+Tree-sitter and Clang nodes must use identity `==` too.
 
 Normal AST display is semantic-first.
 Developer diagnostics can request exact parser labels with:
