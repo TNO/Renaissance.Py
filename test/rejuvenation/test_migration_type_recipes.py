@@ -13,6 +13,7 @@ from hamcrest import all_of, assert_that, contains_string, equal_to, not_
 
 from rejuvenation.migration_type_recipes import main
 from renaissance.recipes.private_type_parameter_check import PrivateTypeParameterCheck
+from renaissance.utils.ruff_utils import RuffCleanup
 
 OLD_FUNCTION = 'from typing import TypeVar\n\n_T = TypeVar("_T")\n\n\ndef first(items: list[_T]) -> _T:\n    return items[0]\n'
 NEW_FUNCTION = "def first[T](items: list[T]) -> T:\n    return items[0]\n"
@@ -37,6 +38,7 @@ ADJACENT_T_STRINGS = pytest.mark.xfail(
     raises=AssertionError,
     reason='libcst cannot parse `t"a" t"b"`, see https://github.com/Instagram/LibCST/issues/1485.',
 )
+COMMENTED_GUARD = "if (\n    # Only for type checkers.\n    False\n):\n    import os\n\nprint(os)\n"
 INVALID = "from typing import ParamSpec\n\nprint 'x'\n"
 SHAPES = """from typing import Generic, TypeVar, overload
 
@@ -123,8 +125,10 @@ class TestMain:
             pytest.param(
                 "3.14", f'{OLD_FUNCTION}\n\nx = t"a" t"b"\n', f'{NEW_FUNCTION}\n\nx = t"ab"\n', marks=ADJACENT_T_STRINGS, id="t-strings"
             ),
+            pytest.param("3.12", "def f\u0301[_T](x: _T): ...\n", "def f\u0301[T](x: T): ...\n", id="combining-mark-in-a-name"),
             pytest.param("3.14", GUARDED_IMPORT, GUARDED_IMPORT, id="guarded-import-before-3.15"),
             pytest.param("3.15", GUARDED_IMPORT, LAZY_IMPORT, id="guarded-import-from-3.15"),
+            pytest.param("3.15", COMMENTED_GUARD, "lazy import os\n\nprint(os)\n", id="comment-before-the-condition"),
         ],
     )
     def test_modernises_for_the_oldest_supported_version(self, tmp_path: Path, version: str, source: str, expected: str) -> None:
@@ -177,6 +181,47 @@ class TestMain:
         file = _write(tmp_path, "module.py", OLD_FUNCTION)
         assert_that(main([str(tmp_path), "--py", "3.12"]), equal_to(3))
         assert_that(file.read_text(), equal_to(NEW_FUNCTION.replace("T", "_T")))
+
+    def test_continues_after_a_file_that_it_cannot_write(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """A read-only file is reported as failed, and the other files are modernised."""
+        read_only = _write(tmp_path, "a.py", OLD_FUNCTION)
+        read_only.chmod(0o444)
+        valid = _write(tmp_path, "b.py", OLD_FUNCTION)
+        assert_that(main([str(tmp_path), "--py", "3.12"]), equal_to(3))
+        assert_that(read_only.read_text(), equal_to(OLD_FUNCTION))
+        assert_that(valid.read_text(), equal_to(NEW_FUNCTION))
+        assert_that(capsys.readouterr().out, contains_string("a.py failed: PermissionError"))
+
+    def test_reports_that_ruff_failed(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        """When ruff fails after the recipes ran, the report still tells what they changed."""
+
+        def fail(_cleanup: RuffCleanup, _files: list[Path]) -> None:
+            """Fail like ruff on a full disk."""
+            message = "ruff failed: no space left"
+            raise RuntimeError(message)
+
+        monkeypatch.setattr(RuffCleanup, "format", fail)
+        _write(tmp_path, "module.py", OLD_FUNCTION)
+        report = tmp_path / "report.md"
+        assert_that(main([str(tmp_path), "--py", "3.12", "--report", str(report)]), equal_to(3))
+        assert_that(report.read_text(), contains_string("- `module.py`: `first`\n"))
+        assert_that(report.read_text(), contains_string("## Failed\n\n- RuntimeError: ruff failed: no space left\n"))
+        assert_that(capsys.readouterr().out, contains_string("ruff failed: no space left"))
+
+    def test_leaves_the_target_of_a_link_outside_the_path_unchanged(self, tmp_path: Path) -> None:
+        """A link to a file outside the given directory is skipped, and one to a file inside it adds nothing."""
+        outside = _write(tmp_path, "outside.py", OLD_FUNCTION)
+        inside = _write(tmp_path, "project/module.py", OLD_FUNCTION)
+        try:
+            (tmp_path / "project/link.py").symlink_to(outside)
+            (tmp_path / "project/another_link.py").symlink_to(inside)
+        except OSError:
+            pytest.skip("this user cannot make symbolic links")
+        report = tmp_path / "report.md"
+        assert_that(main([str(tmp_path / "project"), "--py", "3.12", "--report", str(report)]), equal_to(0))
+        assert_that(outside.read_text(), equal_to(OLD_FUNCTION))
+        assert_that(inside.read_text(), equal_to(NEW_FUNCTION))
+        assert_that(report.read_text(), contains_string("Files checked: 1, changed: 1, failed: 0."))
 
     @pytest.mark.parametrize(
         ("options", "source", "expected"),
@@ -282,7 +327,7 @@ class TestMain:
             pytest.param("ruff.toml", "3.12", "not a directory or a Python file", id="other-file"),
             pytest.param(".", "3.11", "expected 3.12 or higher", id="old-version"),
             pytest.param(".", "3", "expected 3.12 or higher", id="no-minor-version"),
-            pytest.param(".", "3.12", "ruff cannot run", id="invalid-ruff-settings"),
+            pytest.param(".", "3.12", "ruff failed", id="invalid-ruff-settings"),
         ],
     )
     def test_rejects_wrong_arguments(

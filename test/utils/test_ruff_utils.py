@@ -32,9 +32,14 @@ def _clean_up(directory: Path, before: str, after: str, used_elsewhere: str = ""
     file.write_text(before)
     cleanup = RuffCleanup(directory, [file], (3, 12))
     file.write_text(after)
+    _fix_and_format(cleanup, file, used_elsewhere)
+    return file.read_text()
+
+
+def _fix_and_format(cleanup: RuffCleanup, file: Path, used_elsewhere: str = "") -> None:
+    """Clean up the imports and the layout of file, from which other files use only the name used_elsewhere."""
     cleanup.fix_imports([file], lambda _, name: name == used_elsewhere)
     cleanup.format([file])
-    return file.read_text()
 
 
 class TestRuffCleanup:
@@ -109,6 +114,38 @@ class TestRuffCleanup:
         cleanup.fix_imports([], lambda _file, _name: False)
         cleanup.format([])
         assert_that(file.read_text(), equal_to(UNUSED_IMPORT + UNFORMATTED))
+
+    def test_does_not_run_code_of_the_project(self, tmp_path: Path) -> None:
+        """A file of the project that is named like ruff is not run in its place."""
+        (tmp_path / "ruff.py").write_text("raise SystemExit(1)\n")
+        assert_that(_clean_up(tmp_path, CLEAN, UNUSED_IMPORT), equal_to(CLEAN))
+
+    def test_leaves_a_file_that_is_not_utf_8(self, tmp_path: Path) -> None:
+        """A file with another encoding, which ruff cannot read, stays as it is."""
+        file = tmp_path / "module.py"
+        content = f'# coding: latin-1\n{UNUSED_IMPORT}x = "\xe9"\n'.encode("latin-1")
+        file.write_bytes(content)
+        cleanup = RuffCleanup(tmp_path, [file], (3, 12))
+        _fix_and_format(cleanup, file)
+        assert_that(file.read_bytes(), equal_to(content))
+
+    @pytest.mark.parametrize(
+        "after",
+        [
+            pytest.param(UNUSED_IMPORT, id="unused-import"),
+            pytest.param(UNSORTED_IMPORTS, id="unsorted-imports"),
+            pytest.param(UNFORMATTED, id="unformatted"),
+        ],
+    )
+    def test_raises_when_ruff_cannot_write_a_file(self, tmp_path: Path, after: str) -> None:
+        """A file that ruff should change but cannot write is an error."""
+        file = tmp_path / "module.py"
+        file.write_text(CLEAN)
+        cleanup = RuffCleanup(tmp_path, [file], (3, 12))
+        file.write_text(after)
+        file.chmod(0o444)
+        with pytest.raises(RuntimeError, match="Failed to"):
+            _fix_and_format(cleanup, file)
 
     def test_raises_when_ruff_cannot_use_the_settings(self, tmp_path: Path) -> None:
         """Settings that ruff rejects are reported before anything changes."""
