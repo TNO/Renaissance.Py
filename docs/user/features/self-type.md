@@ -110,6 +110,9 @@ A `.py` file whose project targets Python 3.12 or later.
 - `from __future__ import annotations` is added when `Self` is not bound before a converted method.
   Python 3.12 and 3.13 evaluate annotations when they define a function, so `Self` would raise `NameError`.
   It is not added when the `min_python` attribute of the recipe is 3.14 or later; the default is 3.12.
+- In a generic class such as `class Grid[T]`, a type checker checks more.
+  The bound in `TypeVar("GridT", bound="Grid")` names no type for `T`, so attributes of type `T` were not checked.
+  With `Self` they are, so existing type errors can become visible.
 - The file is changed in place.
 
 ### Known limitations
