@@ -42,19 +42,19 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
         Each unused declaration becomes an Outcome with its kind, and with an UnsafeReason if it stays.
         """
         self.outcomes = []
-        self._remove_unused()
+        while self._remove_unused():
+            # The next pass decides again about the declarations that stayed.
+            self.outcomes = [outcome for outcome in self.outcomes if outcome.changed]
 
-    def _remove_unused(self) -> None:
-        """Remove what is unused now and commit; if that removed anything, do the same with the new code."""
-        removed = [outcome for outcome in self.outcomes if outcome.changed]
-        self.outcomes = removed.copy()
+    def _remove_unused(self) -> bool:
+        """Remove what is unused now and commit; return whether that removed anything."""
+        earlier = len(self.outcomes)
         pattern = self.pattern_factory.create_statements("$name = $constructor($$args, **$$kws)")
         for statement in self.body:
             for match in match_pattern([statement], pattern, recursive=False):
                 self._remove_if_unused(statement, match.expansions["$name"][0], match.expansions["$constructor"][0])
         self.commit()
-        if sum(outcome.changed for outcome in self.outcomes) > len(removed):
-            self._remove_unused()
+        return any(outcome.changed for outcome in self.outcomes[earlier:])
 
     def _remove_if_unused(self, declaration: PythonCstNode, name: PythonCstNode, constructor: PythonCstNode) -> None:
         """Remove declaration, which assigns a call of constructor to name, if nothing uses it and that is safe."""
