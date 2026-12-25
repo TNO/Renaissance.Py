@@ -81,7 +81,7 @@ class TestPythonCstNode:
             "nav.py",
         )
         #          module  class     body        fun memem
-        me = src.children[-1].children[5].children[2]
+        me = src.children[-1].children[5].children[1]
         assert_that(
             me,
             has_properties(
@@ -210,6 +210,9 @@ class TestPythonCstNodeDescription:
             pytest.param(r"f'\n'", "FormattedStringText", {"value": r"\n"}, id="escape-in-f-string"),
             pytest.param("f'a'", "FormattedStringText", {"value": "a"}, id="text-in-f-string"),
             pytest.param("f'{a!r}'", "FormattedStringExpression", {"conversion": "r"}, id="conversion-in-f-string"),
+            pytest.param("f'{ (a) = }'", "FormattedStringExpression", {"conversion": None, "text": " (a) = "}, id="debug-in-f-string"),
+            pytest.param("t'{ a }'", "TemplatedStringExpression", {"conversion": None, "text": " a "}, id="expression-in-t-string"),
+            pytest.param("t'{ a = }'", "TemplatedStringExpression", {"conversion": None, "text": " a = "}, id="debug-in-t-string"),
             pytest.param("f(a)", "Arg", {"star": ""}, id="argument"),
             pytest.param("f(*a)", "Arg", {"star": "*"}, id="unpacked-argument"),
             pytest.param("def f(**a): pass", "Param", {"star": "**"}, id="keyword-parameters"),
@@ -239,3 +242,10 @@ class TestPythonCstNodeDescription:
     def test_name_is_the_identifier_of_the_node(self, code: str, parser_kind: str, name: str) -> None:
         """The name is the identifier a node consists of or declares, or an empty string."""
         assert_that(_first_of_kind(code, parser_kind).name, equal_to(name))
+
+
+def test_comments_around_a_statement_are_in_the_tree() -> None:
+    """The comment line above a statement and the comment after it are nodes of the tree, in source order."""
+    module = PythonCstNode.load_from_text("# above\nx = 1  # after\n")
+    comments = find_nodes(module, lambda node: node.parser_kind == "Comment")
+    assert_that([comment.signature for comment in comments], equal_to(["# above", "# after"]))
