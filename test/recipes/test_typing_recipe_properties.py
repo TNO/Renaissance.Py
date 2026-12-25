@@ -31,6 +31,7 @@ DECLARATIONS = (
     'T = TypeVar("T")',
     'B = TypeVar("B", bound=int)',
     'D = TypeVar("D", default=int)',
+    'E = TypeVar("E", default=T)',
     'P = ParamSpec("P")',
     'Ts = TypeVarTuple("Ts")',
     'ShapeT = TypeVar("ShapeT", bound="Shape")',
