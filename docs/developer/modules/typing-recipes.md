@@ -236,6 +236,7 @@ A `subject` has to match every file in which the recipe can find something.
 One `PythonProject` serves all steps, so each file is searched for uses only once per change.
 `RuffCleanup` is created before the first step, because it records which files are clean.
 It also stops the command there when `ruff` rejects the settings of the project.
+When `ruff` fails after the recipes, for example because it cannot write a file, the report has its error.
 
 ## Related features
 
