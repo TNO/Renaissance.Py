@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import NamedTuple
-lazy from collections.abc import Callable, Iterable, Sequence
+lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 
 UNUSED_IMPORT = "F401"
 UNSORTED_IMPORTS = "I001"
@@ -59,6 +59,10 @@ class RuffCleanup:
         """Remove the unused imports of files and sort their imports.
 
         A file keeps all its unused imports if is_used_elsewhere tells that another file uses the name of one of them.
+
+        Raises:
+            RuntimeError: If ruff fails, for example because it cannot write a file.
+
         """
         paths = [file.resolve() for file in files]
         without_unused = self._clean_before(UNUSED_IMPORT, paths)
@@ -68,7 +72,12 @@ class RuffCleanup:
         self._ruff([*self._check, "--fix", "--select", UNSORTED_IMPORTS], self._clean_before(UNSORTED_IMPORTS, paths))
 
     def format(self, files: Iterable[Path]) -> None:
-        """Format files."""
+        """Format files.
+
+        Raises:
+            RuntimeError: If ruff fails, for example because it cannot write a file.
+
+        """
         self._ruff(["format"], self._clean_before(UNFORMATTED, [file.resolve() for file in files]))
 
     def _clean_before(self, code: str, files: Sequence[Path]) -> list[Path]:
@@ -76,7 +85,12 @@ class RuffCleanup:
         return [file for file in files if file in self._clean[code]]
 
     def _ruff(self, arguments: Sequence[str], files: Sequence[Path]) -> list[_Finding]:
-        """Run ruff with arguments on files, and return what it reports."""
+        """Run ruff with arguments on files, and return what it reports.
+
+        Raises:
+            RuntimeError: If ruff fails.
+
+        """
         if not files:
             return []
         with TemporaryDirectory() as directory:
@@ -84,22 +98,31 @@ class RuffCleanup:
             file_list = Path(directory) / "files.txt"
             file_list.write_text("\n".join(str(file.resolve()) for file in files))
             options = ["--force-exclude", "--no-cache", "--output-format", "json", f"@{file_list}"]
+            # With -P, Python does not take a `ruff.py` in the root of the project for ruff.
             result = subprocess.run(  # noqa: S603 (fixed arguments plus the caller's paths, no shell)
-                [sys.executable, "-m", "ruff", *arguments, *options], capture_output=True, text=True, check=False, cwd=self._root
+                [sys.executable, "-P", "-m", "ruff", *arguments, *options], capture_output=True, text=True, check=False, cwd=self._root
             )
         # Ruff also exits with 2 for a file that it cannot read or parse, but then reports that as a finding.
-        if result.returncode == RUFF_FAILED and not result.stdout:
-            message = f"ruff cannot run: {result.stderr.strip()}"
+        cannot_run = result.returncode == RUFF_FAILED and not result.stdout
+        # For a fixed file that it cannot write, `ruff check` only prints a warning.
+        cannot_write = "--fix" in arguments and "Failed to lint" in result.stderr
+        if cannot_run or cannot_write:
+            message = f"ruff failed: {result.stderr.strip()}"
             raise RuntimeError(message)
         return [
             _Finding(
                 item["code"],
                 Path(item["filename"]).resolve(),
-                (item["location"]["row"], item["location"]["column"]),
-                (item["end_location"]["row"], item["end_location"]["column"]),
+                _position(item["location"]),
+                _position(item["end_location"]),
             )
             for item in json.loads(result.stdout or "[]")
         ]
+
+
+def _position(location: Mapping[str, int] | None) -> tuple[int, int]:
+    """Return the line and column of location, or the start of the file for a finding without one."""
+    return (location["row"], location["column"]) if location else (1, 1)
 
 
 def _names(finding: _Finding) -> set[str]:
