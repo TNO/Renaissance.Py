@@ -1,0 +1,200 @@
+<!--
+Copyright (C) 2024-2026 TNO
+
+Licensed under the terms specified in the LICENSE file in the root directory
+of this repository, also available at:
+https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
+-->
+
+# Typing recipes
+
+{ #codemod-typing-recipes }
+
+**Stable ID:** `CODEMOD-TYPING-RECIPES`
+
+## Responsibility
+
+The typing recipes are `PythonRefactoring` subclasses that modernise the types in one Python file at a time,
+for gaps `ruff` does not fully or safely cover:
+
+- `PrivateTypeParameterCheck`: [Private type parameters](../../user/features/private-type-parameters.md)
+- `TypeCheckingToLazy`: [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
+- `SelfType`: [Self type](../../user/features/self-type.md)
+- `RemoveOrphanedTypeParameters`: [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
+
+The feature pages describe what they change and refuse; this page says where it is decided.
+
+## Location
+
+- `src/renaissance/recipes/type_parameter_rules.py`: `UnsafeReason`,
+  the reasons a recipe leaves a type parameter or its declaration unchanged.
+- `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`,
+  which drops the leading underscore from the type parameters of functions and classes and from every use they bind.
+- `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`,
+  which replaces module-level `if TYPE_CHECKING:` import blocks by lazy imports.
+- `src/renaissance/recipes/self_type.py`: `SelfType`, which replaces a `TypeVar` that annotates `self` or `cls` by `Self`.
+- `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`,
+  which removes the module-level declarations of type parameters that nothing in the project uses.
+- `src/renaissance/project/python_project.py`: `PythonProject`, the Python files under a root directory.
+  `uses_elsewhere` tells whether another file can use a name from a file.
+- `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`,
+  which add an import to the module of any recipe on the RST backend.
+- `src/renaissance/recipes/python_refactoring.py`: the base class.
+  `body` holds the top-level statements of the module.
+  `outcomes` holds what the last `run()` decided about each subject.
+- `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
+- `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds,
+  shared by `PrivateTypeParameterCheck` and `SelfType`.
+- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
+  (`ruff format`), for the files a recipe changed.
+
+## Public entry points
+
+- `PrivateTypeParameterCheck.run()` renames every private type parameter it can and commits.
+  Each private type parameter of each definition is an `Outcome` with its kind, and with an `UnsafeReason` when it keeps its underscore.
+  It is run with `cli.py refactor`.
+
+- `TypeCheckingToLazy.run()` rewrites every eligible block and commits.
+  `lazy_imports` then holds the number of import statements in those blocks.
+  It is run with `cli.py refactor`.
+
+- `SelfType.run()` rewrites every eligible method and commits.
+  Each converted method is a changed `Outcome`, named `Class.method`.
+  It is run with `cli.py refactor`.
+
+- `RemoveOrphanedTypeParameters.run()` removes every orphaned declaration where that is safe and commits.
+  Each orphaned declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
+  The caller sets `project` to a `PythonProject` first; without it, every declaration stays.
+
+## Internal structure
+
+### Common
+
+- Files are read with universal newlines, and a modified file is written back with LF, also on the lines the recipe did not change.
+  A file the recipe does not modify is not rewritten.
+
+### Refusals
+
+`PrivateTypeParameterCheck` and `RemoveOrphanedTypeParameters` record an `UnsafeReason` in the `Outcome` of each type parameter they leave
+unchanged.
+
+| Reason                         | Recorded by                    |
+| ------------------------------ | ------------------------------ |
+| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`    |
+| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`    |
+| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`    |
+| `FILE_HAS_BYTE_ORDER_MARK`     | `RemoveOrphanedTypeParameters` |
+| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters` |
+| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters` |
+| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters` |
+| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters` |
+| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters` |
+| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters` |
+| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters` |
+
+### Private type parameters
+
+`PrivateTypeParameterCheck` uses the RST backend.
+`DECLARATIONS` holds the patterns of a `def` with and without a return annotation and of a `class`, each with `[$$tps]`;
+they are matched with `contained=True`, so the definitions nested in a match are found too.
+The name of a type parameter is its first child, and its uses come from `referenced_by`,
+so a module-level `_T` of the same name is left alone.
+`_renames` refuses all private type parameters of a definition when a new name is not a valid identifier,
+would appear twice in its brackets, or is used
+(`_names_used`, which also parses strings and reads `global` and `nonlocal`) or bound (`bound_names`) in the definition.
+That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`.
+It also refuses them when a decorator or parameter default reads an old name (`_names_read_outside_the_type_parameters`),
+when a use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name
+but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound, a base class or a `type` statement.
+The decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope,
+so `referenced_by` lists their reads of the old name as uses.
+`run` collects the renames by offset before it replaces anything,
+because one string can hold the type parameters of a method and of its class;
+`_renamed_string` renames the names inside such a string by their position.
+
+### Lazy imports
+
+`TypeCheckingToLazy` uses the RST backend.
+`TYPE_CHECKING_BLOCKS` holds `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body,
+matched against the module's statements without recursion.
+A pattern without `else` does not match an `if` with one.
+A pattern cannot restrict the statements a `$$` placeholder captures,
+so `_can_be_lazy` matches each captured statement against `IMPORTS` and `FROM_IMPORTS`.
+It rejects a statement that matches `STAR_IMPORT`, or whose `$module` is `__future__`:
+a pattern `from __future__ import $$names` cannot be parsed, since Python checks the names of a `__future__` import.
+A block is rewritten when all its statements are accepted (`_lazy_import_count`) and none of them imports a name that is already bound.
+`_names_bound_before` takes those names from the `builtins` module and from a `symtable` of the module's statements before the block.
+`replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
+and with `_make_lazy` as the transform of `$$includes`.
+
+### Self type
+
+`SelfType` uses the RST backend.
+`METHODS` holds the patterns of a method, a class method and `__new__` whose first parameter's annotation `$t` is also the return type.
+`[$$type_parameters]` matches zero or more type parameters, so one pattern covers both syntaxes.
+A pattern without decorators does not match a decorated function, so a static method and a method with another decorator are not matched.
+`TYPE_VARIABLE` matches the module-level declarations.
+`_can_be_self` checks the bound against the bases of the class with `class_base_arguments`,
+and the type parameter or declaration and the uses of the name with `ast`.
+`_metaclasses` collects the metaclasses of the module,
+and `_is_bound_around` checks whether a class or function around the method binds the name (`bound_names`).
+`_value_arguments` finds the arguments of `Literal` and `Annotated` that are not types.
+`_self_imports` and `_guarded_self_imports` find the imports of `Self` at module level and inside `TYPE_CHECKING_BLOCKS`,
+which the recipe shares with `TypeCheckingToLazy`, and `_binds_another_self` refuses the module when another statement binds `Self`.
+`import_edits` adds the missing imports: `add_type_checking_import` finds an existing block with a pattern and inserts
+after its last statement, so that the comments in the block stay.
+`_convert` replaces the first parameter by its name, the `type_params` node with its brackets by the remaining type parameters,
+and each use of the name in the other annotations (`_annotation_uses`) by `Self`.
+
+### Orphaned type parameters
+
+`RemoveOrphanedTypeParameters` uses the CST backend.
+The pattern `$name = $constructor($$args, **$$kws)` is matched against the module's statements without recursion.
+A match is a declaration when `$constructor` is one of `KINDS`, and it is orphaned when `$name` has no `referenced_by`.
+`_reason_to_keep_call` then decides whether the call can go:
+every definition in the `references` of `$constructor` must be an import from `typing` or `typing_extensions`,
+and no argument may have an effect.
+`_reason_to_keep_name` decides whether the name can go, and asks `PythonProject.uses_elsewhere` last.
+
+`PythonProject` finds its files with `PythonScanner` and reads them again for each question, so it sees every change.
+It skips a file whose text has neither the name nor an `import *`.
+In the others it looks for the patterns `from $module import $$names` and `$object.<name>`, and for the attribute in strings.
+When the file calls `getattr`, the name as a string counts too, except in a declaration such as `T = TypeVar("T")`.
+It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
+This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
+A file that libcst cannot parse counts as a use.
+For the exceptions it raises then, `PythonProject` imports libcst; the recipe does not.
+
+## Related features
+
+- [Private type parameters](../../user/features/private-type-parameters.md)
+- [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
+- [Self type](../../user/features/self-type.md)
+- [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
+
+## Related concepts
+
+- [Type parameters](../../user/concepts/type-parameters.md)
+- [Rewrite semantics](../../user/concepts/rewrite-semantics.md)
+
+## Validated by test modules
+
+See *Verified by test modules* in [Private type parameters](../../user/features/private-type-parameters.md),
+[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md),
+[Self type](../../user/features/self-type.md) and [Orphaned type parameters](../../user/features/orphaned-type-parameters.md).
+
+## Extension points
+
+- A new recipe is a `PythonRefactoring` subclass in a module named after the class in `snake_case`, in `src/renaissance/recipes/`.
+  `cli.py refactor` finds it by name.
+  A CST recipe subclasses `PythonRefactoring[PythonCstNode]` and passes the same class to `super().__init__`.
+- A new refusal: add an `UnsafeReason` member, the check in the recipe, a row in the table of *Refusals* and a section on the feature page.
+- A new kind of declaration for `RemoveOrphanedTypeParameters`: add its constructor to `KINDS`,
+  and the module it comes from to `CONSTRUCTOR_IMPORTS`.
+
+## Non-goals
+
+The feature pages show what each case does to the user's code, mostly under *Known limitations*.
+
+- `Unpack[Ts]` → `*Ts` is left to `ruff`'s `UP044`, see [Rejected recipes](rejected-recipes.md).
+- Removing imports that a recipe leaves unused is left to `ruff`'s `F401`.

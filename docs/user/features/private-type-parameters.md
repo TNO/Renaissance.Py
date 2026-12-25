@@ -144,7 +144,7 @@ def f[_T](x: _T) -> _T: ...
 
 ## Implemented by code modules
 
-- [Refactoring recipes](../../developer/modules/recipes.md)
+- [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/private_type_parameter_check.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/integrations/python/ast/util.py`
@@ -159,4 +159,4 @@ Without `FILE`, every Python source under the working directory is processed, ex
 
 ## Change considerations
 
-See `PrivateTypeParameterCheck` in [Refactoring recipes](../../developer/modules/recipes.md).
+See `PrivateTypeParameterCheck` in [Typing recipes](../../developer/modules/typing-recipes.md).
