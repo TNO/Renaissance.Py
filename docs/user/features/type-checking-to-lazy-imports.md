@@ -56,23 +56,24 @@ Before 3.15, `lazy` is a syntax error.
   A comment above the `if`, a comment after an import and a comment between two imports are kept.
 - A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep their indentation.
   The code stays valid, and `ruff format` dedents them.
-- A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
-  ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.
-- `if 0:` is converted like `if False:`, since the pattern compares values with `==`.
 
 ## Constraints
 
 A block stays unchanged when:
 
+- the file starts with a UTF-8 byte order mark;
 - it has an `else` or `elif`;
 - it holds a statement that is not an import;
 - it holds a star import or a `__future__` import, which PEP 810 does not allow to be lazy;
 - it is not at module level, for example inside a function or a `try`;
 - it imports a name that a builtin or an earlier statement of the module already binds, also in an earlier `TYPE_CHECKING` block.
   `import a.b` binds `a`.
+
+The recipe records the reason for each import directly in a block at module level.
+An import inside another statement of the block, such as an `if`, is not recorded.
 
 The last rule keeps the value of the name.
 Here, a lazy import would replace `None`:
@@ -105,6 +106,7 @@ Under `TYPE_CHECKING`, it never ran:
 
 - [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/type_checking_to_lazy.py`
+- `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/recipes/python_refactoring.py`
 
 ## API entry points
@@ -114,6 +116,8 @@ python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 ```
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
+
+After `run()`, `recipe.outcomes` tells for each import directly in a module-level block whether it was made lazy, and why not.
 
 ## Change considerations
 

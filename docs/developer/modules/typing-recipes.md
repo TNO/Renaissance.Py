@@ -26,8 +26,8 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ## Location
 
-- `src/renaissance/recipes/type_parameter_rules.py`: `UnsafeReason`,
-  the reasons a recipe leaves a type parameter or its declaration unchanged.
+- `src/renaissance/recipes/type_parameter_rules.py`: `UnsafeReason`, the reasons a recipe leaves a type parameter,
+  its declaration or an import unchanged.
 - `src/renaissance/recipes/private_type_parameter_check.py`: `PrivateTypeParameterCheck`,
   which drops the leading underscore from the type parameters of functions and classes and from every use they bind.
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`,
@@ -41,7 +41,8 @@ The feature pages describe what they change and refuse; this page says where it 
   which add an import to the module of any recipe on the RST backend.
 - `src/renaissance/recipes/python_refactoring.py`: the base class.
   `body` holds the top-level statements of the module.
-  `outcomes` holds what the last `run()` decided about each subject.
+  `outcomes` holds what the last `run()` decided about each subject, and `record` adds one.
+  `has_byte_order_mark` tells whether the file starts with a UTF-8 byte order mark, which makes an edit unsafe on the CST backend.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds,
   shared by `PrivateTypeParameterCheck` and `SelfType`.
@@ -55,7 +56,7 @@ The feature pages describe what they change and refuse; this page says where it 
   It is run with `cli.py refactor`.
 
 - `TypeCheckingToLazy.run()` rewrites every eligible block and commits.
-  `lazy_imports` then holds the number of import statements in those blocks.
+  Each import statement directly in a module-level block is an `Outcome`, and has an `UnsafeReason` when its block stays.
   It is run with `cli.py refactor`.
 
 - `SelfType.run()` rewrites every eligible method and commits.
@@ -75,22 +76,26 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ### Refusals
 
-`PrivateTypeParameterCheck` and `RemoveOrphanedTypeParameters` record an `UnsafeReason` in the `Outcome` of each type parameter they leave
-unchanged.
+`PrivateTypeParameterCheck`, `RemoveOrphanedTypeParameters`
+and `TypeCheckingToLazy` record an `UnsafeReason` in the `Outcome` of each type parameter or import they leave unchanged.
 
-| Reason                         | Recorded by                    |
-| ------------------------------ | ------------------------------ |
-| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`    |
-| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`    |
-| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`    |
-| `FILE_HAS_BYTE_ORDER_MARK`     | `RemoveOrphanedTypeParameters` |
-| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters` |
-| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters` |
-| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters` |
-| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters` |
-| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters` |
-| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters` |
-| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters` |
+| Reason                         | Recorded by                                          |
+| ------------------------------ | ---------------------------------------------------- |
+| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`                          |
+| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`                          |
+| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`                          |
+| `FILE_HAS_BYTE_ORDER_MARK`     | `RemoveOrphanedTypeParameters`, `TypeCheckingToLazy` |
+| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters`                       |
+| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters`                       |
+| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters`                       |
+| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters`                       |
+| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters`                       |
+| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters`                       |
+| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters`                       |
+| `BLOCK_HAS_ELSE`               | `TypeCheckingToLazy`                                 |
+| `OTHER_CODE_IN_BLOCK`          | `TypeCheckingToLazy`                                 |
+| `IMPORT_NEVER_LAZY`            | `TypeCheckingToLazy`                                 |
+| `NAME_ALREADY_BOUND`           | `TypeCheckingToLazy`                                 |
 
 ### Private type parameters
 
@@ -114,16 +119,15 @@ because one string can hold the type parameters of a method and of its class;
 
 ### Lazy imports
 
-`TypeCheckingToLazy` uses the RST backend.
-`TYPE_CHECKING_BLOCKS` holds `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body,
-matched against the module's statements without recursion.
-A pattern without `else` does not match an `if` with one.
-A pattern cannot restrict the statements a `$$` placeholder captures,
-so `_can_be_lazy` matches each captured statement against `IMPORTS` and `FROM_IMPORTS`.
-It rejects a statement that matches `STAR_IMPORT`, or whose `$module` is `__future__`:
-a pattern `from __future__ import $$names` cannot be parsed, since Python checks the names of a `__future__` import.
-A block is rewritten when all its statements are accepted (`_lazy_import_count`) and none of them imports a name that is already bound.
-`_names_bound_before` takes those names from the `builtins` module and from a `symtable` of the module's statements before the block.
+`TypeCheckingToLazy` uses the CST backend.
+`TYPE_CHECKING_BLOCKS` holds `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` and `if False:` with a `$$includes` body.
+`run` adds `else: $$others` to each of them and matches it against the module's statements without recursion.
+That pattern also matches a block without `else`, and `$$others` is then empty.
+A pattern cannot restrict the statements a `$$` placeholder captures, so `_reason_to_keep` matches each captured statement itself:
+it has to match `IMPORT`, which matches every import statement, and none of `NEVER_LAZY_IMPORTS`.
+A block also stays when it imports a name that is already bound.
+`_names_bound_before` takes those names from the `builtins` module and from the module's statements before the block.
+`_bound_names` reads the names that statements bind from their `symtable`.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
 and with `_make_lazy` as the transform of `$$includes`.
 
