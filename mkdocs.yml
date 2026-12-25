@@ -147,6 +147,7 @@ nav:
           - 14. Self type: user/features/self-type.md
           - 15. Orphaned type parameters: user/features/orphaned-type-parameters.md
           - 16. Convert type parameters: user/features/convert-type-parameters.md
+          - 17. Typing modernisation: user/features/typing-modernisation.md
 
       - Workflows:
           - Overview: user/workflows/index.md

@@ -84,8 +84,8 @@ class RstScopes:
 
         A reference to a node that has no such PythonRstNode, such as an import, is left out.
         """
-        # TODO(FrancescoPezzella): an alias has no Name node, so `import typing as _T` gets no references.
-        #  https://github.com/TNO/Renaissance.Py/issues/279
+        # TODO(FrancescoPezzella): ast has no Name node for the name that an import binds, so `import typing` gets no references.
+        #  https://github.com/TNO/Renaissance.Py/issues/527
         rst_references: list[ASTReference[PythonRstNode]] = []
         for reference in references:
             rst_node = self._rst_at.get(_named(reference.node).offset)

@@ -4,86 +4,153 @@
 # of this repository, also available at:
 # https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
-"""Tests for the ruff helpers that clean up and format the files a recipe changed."""
+"""Tests for RuffCleanup."""
 
-lazy from collections.abc import Callable, Sequence
 lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to
 
-from renaissance.utils.ruff_utils import run_ruff_format, run_ruff_import_cleanup
+from renaissance.utils.ruff_utils import RuffCleanup
 
-UNUSED_IMPORT = ("import os\nimport sys\n\nprint(sys.argv)\n", "import sys\n\nprint(sys.argv)\n")
-UNSORTED_IMPORTS = ("import sys\nimport os\n\nprint(os, sys)\n", "import os\nimport sys\n\nprint(os, sys)\n")
-NOTHING_TO_FIX = ("import os\n\nprint(os)\n", "import os\n\nprint(os)\n")
-UNFORMATTED = ("x = {  'a':1 }\n", 'x = {"a": 1}\n')
-LONG_SIGNATURE = (
-    "def f[T](first: list[T], second: list[T]) -> T: ...\n",
-    "def f[T](\n    first: list[T], second: list[T]\n) -> T: ...\n",
-)
-ALREADY_FORMATTED = ('x = {"a": 1}\n', 'x = {"a": 1}\n')
-
-
-@pytest.mark.parametrize(
-    "cases",
-    [
-        pytest.param([UNUSED_IMPORT], id="unused_import"),
-        pytest.param([UNSORTED_IMPORTS], id="unsorted_imports"),
-        pytest.param([NOTHING_TO_FIX], id="nothing_to_fix"),
-        pytest.param([UNUSED_IMPORT, UNSORTED_IMPORTS], id="several_files"),
-    ],
-)
-def test_cleans_up_the_imports_of_each_file(tmp_path: Path, cases: list[tuple[str, str]]) -> None:
-    """Each file loses its unused imports and gets its imports sorted."""
-    paths = [tmp_path / f"module_{index}.py" for index in range(len(cases))]
-    for path, (source, _) in zip(paths, cases, strict=True):
-        path.write_text(source)
-
-    run_ruff_import_cleanup(paths)
-
-    assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
+CLEAN = "import os\n\nprint(os)\n"
+UNUSED_IMPORT = "import os\nimport sys\n\nprint(os)\n"
+UNUSED_IMPORT_WITH_AS = "import os\nimport sys as system\n\nprint(os)\n"
+UNSORTED_IMPORTS = "import sys\nimport os\n\nprint(os, sys)\n"
+SORTED_IMPORTS = "import os\nimport sys\n\nprint(os, sys)\n"
+UNFORMATTED = "import os\n\nprint( os )\n"
+LONG_SIGNATURE = "def f(first: int, second: int) -> int: ...\n"
+WRAPPED_SIGNATURE = "def f(\n    first: int, second: int\n) -> int: ...\n"
 
 
-@pytest.mark.parametrize(
-    "cases",
-    [
-        pytest.param([UNFORMATTED], id="unformatted"),
-        pytest.param([LONG_SIGNATURE], id="long_signature"),
-        pytest.param([ALREADY_FORMATTED], id="already_formatted"),
-        pytest.param([UNFORMATTED, LONG_SIGNATURE], id="several_files"),
-    ],
-)
-def test_formats_each_file(tmp_path: Path, cases: list[tuple[str, str]]) -> None:
-    """Each file is rewritten in the ruff format style, with the line length of the ruff settings next to it."""
-    (tmp_path / "ruff.toml").write_text("line-length = 40\n")
-    paths = [tmp_path / f"module_{index}.py" for index in range(len(cases))]
-    for path, (source, _) in zip(paths, cases, strict=True):
-        path.write_text(source)
+def _clean_up(directory: Path, before: str, after: str, used_elsewhere: str = "") -> str:
+    """Return what a file that changes from before to after looks like when its imports and its layout are cleaned up.
 
-    run_ruff_format(paths)
-
-    assert_that([path.read_text() for path in paths], equal_to([expected for _, expected in cases]))
+    Other files use only the name used_elsewhere from it.
+    """
+    file = directory / "module.py"
+    file.write_text(before)
+    cleanup = RuffCleanup(directory, [file], (3, 12))
+    file.write_text(after)
+    _fix_and_format(cleanup, file, used_elsewhere)
+    return file.read_text()
 
 
-@pytest.mark.parametrize(
-    ("ruff_helper", "source"),
-    [
-        pytest.param(run_ruff_import_cleanup, UNUSED_IMPORT[0], id="import_cleanup"),
-        pytest.param(run_ruff_format, UNFORMATTED[0], id="format"),
-    ],
-)
-def test_no_paths_changes_nothing(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    ruff_helper: Callable[[Sequence[Path]], None],
-    source: str,
-) -> None:
-    """An empty list leaves the files in the working directory untouched."""
-    path = tmp_path / "module.py"
-    path.write_text(source)
-    monkeypatch.chdir(tmp_path)
+def _fix_and_format(cleanup: RuffCleanup, file: Path, used_elsewhere: str = "") -> None:
+    """Clean up the imports and the layout of file, from which other files use only the name used_elsewhere."""
+    cleanup.fix_imports([file], lambda _, name: name == used_elsewhere)
+    cleanup.format([file])
 
-    ruff_helper([])
 
-    assert_that(path.read_text(), equal_to(source))
+class TestRuffCleanup:
+    """Tests for RuffCleanup."""
+
+    @pytest.mark.parametrize(
+        ("after", "expected"),
+        [
+            pytest.param(CLEAN, CLEAN, id="nothing-to-clean-up"),
+            pytest.param(UNUSED_IMPORT, CLEAN, id="unused-import"),
+            pytest.param(UNSORTED_IMPORTS, SORTED_IMPORTS, id="unsorted-imports"),
+            pytest.param(UNFORMATTED, CLEAN, id="unformatted"),
+            pytest.param(f"{UNUSED_IMPORT}\n\ndef f[T](x: T): ...\n", f"{CLEAN}\n\ndef f[T](x: T): ...\n", id="syntax-of-python-3.12"),
+        ],
+    )
+    def test_cleans_up_a_file_that_was_clean(self, tmp_path: Path, after: str, expected: str) -> None:
+        """What a change leaves behind in a clean file is fixed, whatever Python version the project names itself."""
+        (tmp_path / "ruff.toml").write_text('target-version = "py310"\n')
+        assert_that(_clean_up(tmp_path, CLEAN, after), equal_to(expected))
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param(UNUSED_IMPORT, id="unused-import"),
+            pytest.param(UNSORTED_IMPORTS, id="unsorted-imports"),
+            pytest.param(UNFORMATTED, id="unformatted"),
+            pytest.param("import os\nprint x\n", id="syntax-error"),
+        ],
+    )
+    def test_leaves_what_was_there_before(self, tmp_path: Path, source: str) -> None:
+        """A finding that the file already had is not fixed."""
+        assert_that(_clean_up(tmp_path, source, source), equal_to(source))
+
+    @pytest.mark.parametrize(
+        ("source", "name"),
+        [
+            pytest.param(UNUSED_IMPORT, "sys", id="name"),
+            pytest.param(UNUSED_IMPORT_WITH_AS, "system", id="name-with-as"),
+        ],
+    )
+    def test_keeps_an_unused_import_that_another_file_uses(self, tmp_path: Path, source: str, name: str) -> None:
+        """An import stays when another file imports its name from this one."""
+        assert_that(_clean_up(tmp_path, CLEAN, source, used_elsewhere=name), equal_to(source))
+
+    @pytest.mark.parametrize(
+        ("settings", "expected"),
+        [
+            pytest.param("line-length = 40\n", WRAPPED_SIGNATURE, id="line-length"),
+            pytest.param('exclude = ["module.py"]\n', LONG_SIGNATURE, id="excluded-file"),
+        ],
+    )
+    def test_follows_the_settings_of_the_project(self, tmp_path: Path, settings: str, expected: str) -> None:
+        """The ruff settings of the project decide how, and which files, are cleaned up."""
+        (tmp_path / "ruff.toml").write_text(settings)
+        assert_that(_clean_up(tmp_path, "", LONG_SIGNATURE), equal_to(expected))
+
+    def test_ignores_the_settings_of_the_working_directory(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A project without ruff settings does not get those of the directory that the program runs in."""
+        project, working_directory = tmp_path / "project", tmp_path / "elsewhere"
+        project.mkdir()
+        working_directory.mkdir()
+        (working_directory / "ruff.toml").write_text("line-length = 40\n")
+        monkeypatch.chdir(working_directory)
+        assert_that(_clean_up(project, "", LONG_SIGNATURE), equal_to(LONG_SIGNATURE))
+
+    def test_cleans_up_only_the_given_files(self, tmp_path: Path) -> None:
+        """Without files, a file that is no longer clean stays as it is."""
+        file = tmp_path / "module.py"
+        file.write_text(CLEAN)
+        cleanup = RuffCleanup(tmp_path, [file], (3, 12))
+        file.write_text(UNUSED_IMPORT + UNFORMATTED)
+        cleanup.fix_imports([], lambda _file, _name: False)
+        cleanup.format([])
+        assert_that(file.read_text(), equal_to(UNUSED_IMPORT + UNFORMATTED))
+
+    def test_does_not_run_code_of_the_project(self, tmp_path: Path) -> None:
+        """A file of the project that is named like ruff is not run in its place."""
+        (tmp_path / "ruff.py").write_text("raise SystemExit(1)\n")
+        assert_that(_clean_up(tmp_path, CLEAN, UNUSED_IMPORT), equal_to(CLEAN))
+
+    def test_leaves_a_file_that_is_not_utf_8(self, tmp_path: Path) -> None:
+        """A file with another encoding, which ruff cannot read, stays as it is."""
+        file = tmp_path / "module.py"
+        content = f'# coding: latin-1\n{UNUSED_IMPORT}x = "\xe9"\n'.encode("latin-1")
+        file.write_bytes(content)
+        cleanup = RuffCleanup(tmp_path, [file], (3, 12))
+        _fix_and_format(cleanup, file)
+        assert_that(file.read_bytes(), equal_to(content))
+
+    @pytest.mark.parametrize(
+        "after",
+        [
+            pytest.param(UNUSED_IMPORT, id="unused-import"),
+            pytest.param(UNSORTED_IMPORTS, id="unsorted-imports"),
+            pytest.param(UNFORMATTED, id="unformatted"),
+        ],
+    )
+    def test_raises_when_ruff_cannot_write_a_file(self, tmp_path: Path, after: str) -> None:
+        """A file that ruff should change but cannot write is an error."""
+        file = tmp_path / "module.py"
+        file.write_text(CLEAN)
+        cleanup = RuffCleanup(tmp_path, [file], (3, 12))
+        file.write_text(after)
+        file.chmod(0o444)
+        with pytest.raises(RuntimeError, match="Failed to"):
+            _fix_and_format(cleanup, file)
+
+    def test_raises_when_ruff_cannot_use_the_settings(self, tmp_path: Path) -> None:
+        """Settings that ruff rejects are reported before anything changes."""
+        (tmp_path / "ruff.toml").write_text('required-version = ">=99"\n')
+        file = tmp_path / "module.py"
+        file.write_text(CLEAN)
+        with pytest.raises(RuntimeError, match="Required version"):
+            RuffCleanup(tmp_path, [file], (3, 12))

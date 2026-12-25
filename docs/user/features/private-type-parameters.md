@@ -152,6 +152,7 @@ An edit in a file that starts with a UTF-8 byte order mark would change the wron
 
 - `test/recipes/test_private_type_parameter_check.py`
 - `test/python/ast/test_python_cst_names.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -167,6 +168,8 @@ python src/rejuvenation/cli.py refactor PrivateTypeParameterCheck [FILE]
 ```
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
+
+The command of [Typing modernisation](typing-modernisation.md) runs the recipe on a project as its `private-names` rule.
 
 ## Change considerations
 

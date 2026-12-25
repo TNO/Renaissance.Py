@@ -23,6 +23,8 @@ for gaps `ruff` does not fully or safely cover:
 - `ConvertTypeParameters`: [Convert type parameters](../../user/features/convert-type-parameters.md)
 - `RemoveOrphanedTypeParameters`: [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 
+`migration_type_recipes.py` runs them all on a project: [Typing modernisation](../../user/features/typing-modernisation.md).
+
 The feature pages describe what they change and refuse; this page says where it is decided.
 
 ## Location
@@ -55,8 +57,12 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
   `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
   the names that module-level statements bind.
-- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
-  (`ruff format`), for the files a recipe changed.
+- `src/renaissance/utils/ruff_utils.py`: `RuffCleanup`, which removes the unused imports of the files a recipe changed (`F401`),
+  sorts their imports (`I001`) and formats them, but only where `ruff` had nothing to report before the change.
+- `src/rejuvenation/migration_type_recipes.py`: the command that runs the recipes on a project, with `Migration`,
+    which runs the chosen `Rule`s.
+- `src/rejuvenation/migration_report.py`: `MigrationReport`, what a migration did, as a commit message and as Markdown, and `RuleResult`,
+  the outcomes of one rule.
 
 ## Public entry points
 
@@ -80,6 +86,9 @@ The feature pages describe what they change and refuse; this page says where it 
 - `RemoveOrphanedTypeParameters.run()` removes every orphaned declaration where that is safe and commits.
   Each orphaned declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
   The caller sets `project` to a `PythonProject` first; without it, every declaration stays.
+
+- `Migration(files, root, min_python, rules).run()` runs the chosen rules on the files and returns a `MigrationReport`.
+  `main` in the same module is its command line.
 
 ## Internal structure
 
@@ -205,18 +214,33 @@ A match is a declaration when `$constructor` is one of `KINDS`, and it is orphan
 every definition in the `references` of `$constructor` must be an import from `typing` or `typing_extensions`,
 and no argument may have an effect.
 `_reason_to_keep_name` decides whether the name can go, and asks `PythonProject.uses_elsewhere` last.
+`run` repeats `_remove_unused` until it removes nothing, because the new code can have other orphaned declarations.
 
-`PythonProject` finds its files with `PythonScanner` and reads them again for each question, so it sees every change.
-It skips a file whose text has neither the name nor an `import *`.
-In the others it looks for the patterns `from $module import $$names` and `$object.<name>`, and for the attribute in strings.
-When the file calls `getattr`, the name as a string counts too, except in a declaration such as `T = TypeVar("T")`.
+`PythonProject` finds its files with `PythonScanner` for each question, and skips a file whose text has neither the name nor an `import *`.
+It parses each of the others once, and again when its content changes.
+`_Uses` holds what it then keeps of a file: the matches of `from $module import $$names`, the attributes, and the strings with a dot.
+When the file calls `getattr`, the values of its strings count too, except in a declaration such as `T = TypeVar("T")`.
 It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
 This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
 A file that libcst cannot parse counts as a use.
 For the exceptions it raises then, `PythonProject` imports libcst; the recipe does not.
 
+### Migration
+
+`_STEPS` holds the rules that run a recipe, in their order, each with a `summary` for the commit message.
+`Migration.run` runs each step on all files before the next one starts,
+because `RemoveOrphanedTypeParameters` has to see what `ConvertTypeParameters` left in the other files.
+Parsing takes most of the time, so `_run_step` skips a file whose text does not match the `subject` of the step.
+A `subject` has to match every file in which the recipe can find something.
+`_run_step` catches every exception, writes the content from before the recipe back, and keeps the error for the report.
+One `PythonProject` serves all steps, so each file is searched for uses only once per change.
+`RuffCleanup` is created before the first step, because it records which files are clean.
+It also stops the command there when `ruff` rejects the settings of the project.
+When `ruff` fails after the recipes, for example because it cannot write a file, the report has its error.
+
 ## Related features
 
+- [Typing modernisation](../../user/features/typing-modernisation.md)
 - [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
@@ -232,14 +256,16 @@ For the exceptions it raises then, `PythonProject` imports libcst; the recipe do
 
 See *Verified by test modules* in [Private type parameters](../../user/features/private-type-parameters.md),
 [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), [Self type](../../user/features/self-type.md),
-[Convert type parameters](../../user/features/convert-type-parameters.md)
-and [Orphaned type parameters](../../user/features/orphaned-type-parameters.md).
+[Convert type parameters](../../user/features/convert-type-parameters.md),
+[Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
+and [Typing modernisation](../../user/features/typing-modernisation.md).
 
 ## Extension points
 
 - A new recipe is a `PythonRefactoring` subclass in a module named after the class in `snake_case`, in `src/renaissance/recipes/`.
   `cli.py refactor` finds it by name.
   A CST recipe subclasses `PythonRefactoring[PythonCstNode]` and passes the same class to `super().__init__`.
+- A new recipe in the migration: add a `Rule` and a `_Step`, and a row in the table of rules on the feature page.
 - A new refusal: add an `UnsafeReason` member, the check in the recipe, a row in the table of *Refusals* and a section on the feature page.
 - A new kind of declaration for `RemoveOrphanedTypeParameters`: add its constructor to `KINDS`,
   and the module it comes from to `CONSTRUCTOR_IMPORTS` in `type_variable_declarations.py`.

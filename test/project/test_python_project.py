@@ -9,8 +9,10 @@
 from pathlib import Path
 
 import pytest
-from hamcrest import assert_that
+from hamcrest import assert_that, equal_to
+lazy from pytest_mock import MockerFixture
 
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.project.python_project import PythonProject
 
 DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
@@ -45,10 +47,13 @@ class TestUsesElsewhere:
             pytest.param("from pkg import types\nx = types.T\n", id="attribute-of-the-module"),
             pytest.param("import pkg.types\nx = pkg.types.T\n", id="attribute-of-a-dotted-module"),
             pytest.param("import pkg.types as m\nx = m.T\n", id="attribute-of-a-module-with-as"),
+            pytest.param("from pkg import types\nx = (types.T)\n", id="attribute-in-parentheses"),
             pytest.param("from pkg import types\nx = getattr(types, 'T')\n", id="getattr"),
             pytest.param("from pkg import types\nx = getattr(types, 'T', None)\n", id="getattr-with-default"),
             pytest.param("from pkg import types\nname = 'T'\nx = getattr(types, name)\n", id="getattr-with-variable"),
+            pytest.param("from pkg import types\nx = getattr(types, ('T'))\n", id="getattr-with-parentheses"),
             pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
+            pytest.param(f"{DECLARATION}x = getattr(types, 'T')\n", id="getattr-next-to-its-own-declaration"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:
@@ -120,6 +125,27 @@ class TestUsesElsewhere:
         project = PythonProject(tmp_path)
         (tmp_path / "other.py").write_text("from types import T\n")
         assert_that(project.uses_elsewhere(file, "T"))
+
+    def test_finds_a_use_that_is_added_after_an_earlier_question(self, tmp_path: Path) -> None:
+        """A file that changes between two questions is read again."""
+        file = tmp_path / "types.py"
+        file.write_text(DECLARATION)
+        other = tmp_path / "other.py"
+        other.write_text(DECLARATION)
+        project = PythonProject(tmp_path)
+        assert_that(not project.uses_elsewhere(file, "T"))
+        other.write_text("from types import T\n")
+        assert_that(project.uses_elsewhere(file, "T"))
+
+    def test_parses_an_unchanged_file_once(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """Questions about several names parse a file that does not change only once."""
+        file = tmp_path / "types.py"
+        file.write_text(DECLARATION)
+        (tmp_path / "other.py").write_text("S = 1\nT = 1\n")
+        load = mocker.spy(PythonCstNode, "load")
+        project = PythonProject(tmp_path)
+        assert_that([project.uses_elsewhere(file, name) for name in ("S", "T")], equal_to([False, False]))
+        assert_that(load.call_count, equal_to(1))
 
     def test_does_not_count_the_file_itself(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """A use in the given file is not a use elsewhere, also when the root is relative and the file is not."""
