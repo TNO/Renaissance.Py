@@ -188,6 +188,7 @@ The file starts with a UTF-8 byte order mark.
 - `test/recipes/test_remove_orphaned_type_parameters.py`
 - `test/project/test_python_project.py`
 - `test/project/test_project_scanner.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -213,7 +214,7 @@ recipe.run()
 
 `recipe.outcomes` then tells for each orphaned declaration whether it was removed, and why not.
 `cli.py refactor` gives the recipe no project, so it removes nothing.
-The command of [Typing modernisation](typing-modernisation.md) does.
+The command of [Typing modernisation](typing-modernisation.md) does, and runs the recipe as its `orphans` rule.
 
 ## Change considerations
 

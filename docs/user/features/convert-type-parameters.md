@@ -203,6 +203,7 @@ The file starts with a UTF-8 byte order mark.
 ## Verified by test modules
 
 - `test/recipes/test_convert_type_parameters.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -231,6 +232,8 @@ recipe.run()
 ```
 
 `recipe.outcomes` then tells for each function whether it was converted, and why not.
+
+The command of [Typing modernisation](typing-modernisation.md) runs the recipe on a project as its `pep695` rule.
 
 ## Change considerations
 
