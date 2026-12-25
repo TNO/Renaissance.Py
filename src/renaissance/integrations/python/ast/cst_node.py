@@ -31,6 +31,7 @@ from libcst import (
     MetadataWrapper,
     Module,
     Name,
+    Param,
     ParamStar,
     SimpleStatementLine,
     SimpleString,
@@ -39,7 +40,7 @@ from libcst import (
     TemplatedStringExpression,
     With,
 )
-from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
+from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider, WhitespaceInclusivePositionProvider
 
 from renaissance.integrations.python.ast.kinds import PYTHON_CST_KIND_MAP
 from renaissance.syntax_tree.ast_node import ASTReference
@@ -286,6 +287,12 @@ class PythonCstTranslationUnit:
 
     def end_of(self, node: CSTNode) -> int:
         """Return the byte offset where node's code ends in the source text, or 0 if it has no position."""
+        # TODO(FrancescoPezzella): remove this when libcst fixes it: the position of `b: int = 1` in `def f(b: int = 1)` is only `b`.
+        #  https://github.com/Instagram/LibCST/issues/1529
+        if isinstance(node, Param):
+            last_part = node.default or node.annotation or node.name
+            # Only these positions include the brackets around a value, as in `b=(1, 2)`.
+            return self._byte_offset(self.wrapper.resolve(WhitespaceInclusivePositionProvider)[last_part].end)
         span = self.spans.get(node)
         return self._byte_offset(span.end) if span else 0
 
