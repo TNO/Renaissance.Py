@@ -104,3 +104,14 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code file(s):** `src/renaissance/recipes/convert_type_parameters.py`, `src/renaissance/recipes/type_variable_declarations.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/integrations/python/ast/cst_names.py`
+
+## 8. Typing modernisation
+
+- **Feature:** [Typing modernisation](../../user/features/typing-modernisation.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
+- **Test file(s):**
+    - `test/rejuvenation/test_migration_type_recipes.py`
+    - `test/utils/test_ruff_utils.py`
+    - `test/project/test_python_project.py`
+- **Code file(s):** `src/rejuvenation/migration_type_recipes.py`, `src/rejuvenation/migration_report.py`,
+  `src/renaissance/utils/ruff_utils.py`, `src/renaissance/project/python_project.py`
