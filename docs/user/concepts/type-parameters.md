@@ -68,6 +68,7 @@ Three kinds of type parameter exist:
 - [Private type parameters](../features/private-type-parameters.md)
 - [Convert type parameters](../features/convert-type-parameters.md)
 - [Orphaned type parameters](../features/orphaned-type-parameters.md)
+- [Typing modernisation](../features/typing-modernisation.md)
 
 ## Notes
 

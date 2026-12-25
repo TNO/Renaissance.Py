@@ -32,6 +32,7 @@ This section documents the main user-visible features of the repository.
 
 ## 5. Code modernization
 
+1. [Typing modernisation](typing-modernisation.md): all recipes below with one command
 1. [Private type parameters](private-type-parameters.md)
 1. [Convert type parameters](convert-type-parameters.md)
 1. [Orphaned type parameters](orphaned-type-parameters.md)

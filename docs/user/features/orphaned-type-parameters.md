@@ -123,7 +123,7 @@ A string annotation in a function with its own `T`, as in `def f[T](x: "list[T]"
 
 The recipe has no project, so it cannot tell whether another file uses the declaration.
 
-**What to do:** give the recipe the project.
+**What to do:** give the recipe the project, as [Typing modernisation](typing-modernisation.md) does.
 
 ### Maybe used in another file { #feature-orphaned-type-parameters-maybe-used-in-other-file }
 
@@ -213,6 +213,7 @@ recipe.run()
 
 `recipe.outcomes` then tells for each orphaned declaration whether it was removed, and why not.
 `cli.py refactor` gives the recipe no project, so it removes nothing.
+The command of [Typing modernisation](typing-modernisation.md) does.
 
 ## Change considerations
 
