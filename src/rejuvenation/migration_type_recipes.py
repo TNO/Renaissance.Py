@@ -76,7 +76,7 @@ _TYPE_PARAMETER_LIST = r"\b(?:def|class)[\s\\]+\w+[\s\\]*\["
 _STEPS = (
     _Step(Rule.SELF_TYPE, "Use Self in {} method|", SelfType, rf"TypeVar|{_TYPE_PARAMETER_LIST}"),
     _Step(Rule.PEP695, "Use type parameters in {} function|", ConvertTypeParameters, "TypeVar|ParamSpec"),
-    _Step(Rule.ORPHANS, "Remove {} unused type variable|", RemoveOrphanedTypeParameters, "TypeVar|ParamSpec"),
+    _Step(Rule.ORPHANS, "Remove {} unused type parameter declaration|", RemoveOrphanedTypeParameters, "TypeVar|ParamSpec"),
     _Step(Rule.PRIVATE_NAMES, "Rename {} private type parameter|", PrivateTypeParameterCheck, _TYPE_PARAMETER_LIST),
     _Step(Rule.LAZY_IMPORTS, "Make {} import| lazy", TypeCheckingToLazy, r"TYPE_CHECKING|\bif[\s\\(]+False", PEP_810_MINIMUM),
 )
