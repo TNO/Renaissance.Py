@@ -32,6 +32,11 @@ METHOD = (
     'from typing import TypeVar\n\nT = TypeVar("T", bound="Shape")\n\n\nclass Shape:\n    def copy(self: T) -> T:\n        return self\n'
 )
 METHOD_WITHOUT_SELF = 'class Shape:\n    def copy[T: "Shape"](self: T) -> T:\n        return self\n'
+ADJACENT_T_STRINGS = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason='libcst cannot parse `t"a" t"b"`, see https://github.com/Instagram/LibCST/issues/1485.',
+)
 INVALID = "from typing import ParamSpec\n\nprint 'x'\n"
 SHAPES = """from typing import Generic, TypeVar, overload
 
@@ -115,6 +120,9 @@ class TestMain:
             pytest.param("3.12", NEW_FUNCTION, NEW_FUNCTION, id="nothing-to-do"),
             pytest.param("3.12", DEFAULT, DEFAULT, id="default-before-3.13"),
             pytest.param("3.13", DEFAULT, NEW_DEFAULT, id="default-from-3.13"),
+            pytest.param(
+                "3.14", f'{OLD_FUNCTION}\n\nx = t"a" t"b"\n', f'{NEW_FUNCTION}\n\nx = t"ab"\n', marks=ADJACENT_T_STRINGS, id="t-strings"
+            ),
             pytest.param("3.14", GUARDED_IMPORT, GUARDED_IMPORT, id="guarded-import-before-3.15"),
             pytest.param("3.15", GUARDED_IMPORT, LAZY_IMPORT, id="guarded-import-from-3.15"),
         ],
