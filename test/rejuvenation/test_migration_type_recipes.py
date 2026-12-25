@@ -33,6 +33,68 @@ METHOD = (
 )
 METHOD_WITHOUT_SELF = 'class Shape:\n    def copy[T: "Shape"](self: T) -> T:\n        return self\n'
 INVALID = "from typing import ParamSpec\n\nprint 'x'\n"
+SHAPES = """from typing import Generic, TypeVar, overload
+
+T = TypeVar("T")
+_S = TypeVar("_S")
+
+
+class Box(Generic[T]):
+    def get(self) -> T: ...
+
+
+@overload
+def first(items: list[_S]) -> _S: ...
+@overload
+def first(items: set[_S]) -> _S: ...
+def first(items): ...
+"""
+COMMIT_MESSAGE = """Modernise the type hints for Python 3.12 and later.
+
+- Use type parameters in 2 functions.
+- Remove 1 unused type variable.
+- Rename 2 private type parameters.
+
+Made with https://github.com/TNO/Renaissance.Py
+"""
+REPORT = f"""# Renaissance migration report
+
+Files checked: 2, changed: 1, failed: 1.
+
+## Commit message
+
+```text
+{COMMIT_MESSAGE}```
+
+## Changed
+
+### `pep695`
+
+- `package/shapes.py`: `first` (2)
+
+### `orphans`
+
+- `package/shapes.py`: `_S`
+
+### `private-names`
+
+- `package/shapes.py`: `_S` (2)
+
+## Left unchanged
+
+### `pep695`
+
+- class is generic
+  - `package/shapes.py`: `get`
+
+## Failed
+
+- `package/broken.py`: ParserSyntaxError: Syntax Error @ 3:7.
+"""
+REPORT_WITHOUT_CHANGES = """# Renaissance migration report
+
+Files checked: 1, changed: 0, failed: 0.
+"""
 
 
 def _write(directory: Path, name: str, source: str) -> Path:
@@ -155,16 +217,50 @@ class TestMain:
         assert_that(types.read_text(), equal_to(DECLARATION))
         assert_that(other.read_text(), equal_to(NEW_FUNCTION))
 
+    def test_reports_what_happened(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """The report has what each rule changed, what it left with the reason, and what failed; the commit message is printed."""
+        _write(tmp_path, "package/broken.py", INVALID)
+        _write(tmp_path, "package/shapes.py", SHAPES)
+        report = tmp_path / "report.md"
+        assert_that(main([str(tmp_path), "--py", "3.12", "--report", str(report)]), equal_to(3))
+        assert_that(report.read_text(), equal_to(REPORT))
+        assert_that(capsys.readouterr().out, contains_string(COMMIT_MESSAGE))
+
+    def test_reports_that_nothing_changed(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """Without a change there is no commit message, and the report has only the number of files."""
+        _write(tmp_path, "module.py", NEW_FUNCTION)
+        report = tmp_path / "report.md"
+        assert_that(main([str(tmp_path), "--py", "3.12", "--report", str(report)]), equal_to(0))
+        assert_that(report.read_text(), equal_to(REPORT_WITHOUT_CHANGES))
+        assert_that(capsys.readouterr().out, not_(contains_string("Modernise the type hints")))
+
+    @pytest.mark.parametrize(
+        ("version", "source", "change"),
+        [
+            pytest.param("3.12", METHOD, "- Use Self in 1 method.\n", id="self-type"),
+            pytest.param("3.15", GUARDED_IMPORT, "- Make 1 import lazy.\n", id="lazy-imports"),
+        ],
+    )
+    def test_commit_message_names_the_change(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], version: str, source: str, change: str
+    ) -> None:
+        """The commit message says what a rule did."""
+        _write(tmp_path, "module.py", source)
+        main([str(tmp_path), "--py", version])
+        assert_that(capsys.readouterr().out, contains_string(change))
+
     @pytest.mark.parametrize(
         ("options", "message"),
         [
             pytest.param("--select pep-695", "unknown rule 'pep-695'", id="unknown-rule"),
             pytest.param("--select lazy-imports", "lazy-imports needs --py 3.15 or higher", id="rule-for-newer-python"),
             pytest.param("--exclude missing.py", "no such file or directory: missing.py", id="missing-path"),
+            pytest.param("--report module.py", "not a Markdown file in an existing directory: module.py", id="report-in-python-file"),
+            pytest.param("--report missing/report.md", "in an existing directory: missing", id="report-in-missing-directory"),
         ],
     )
     def test_rejects_impossible_choices(self, tmp_path: Path, capsys: pytest.CaptureFixture[str], options: str, message: str) -> None:
-        """A rule that does not exist or cannot run, or a missing path, is a usage error, and nothing changes."""
+        """A rule that does not exist or cannot run, or a path that cannot be used, is a usage error, and nothing changes."""
         file = _write(tmp_path, "module.py", OLD_FUNCTION)
         with pytest.raises(SystemExit, match=r"^2$"):
             main([str(tmp_path), "--py", "3.14", *options.split()])
