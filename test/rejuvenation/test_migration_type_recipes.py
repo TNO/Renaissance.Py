@@ -52,7 +52,7 @@ def first(items): ...
 COMMIT_MESSAGE = """Modernise the type hints for Python 3.12 and later.
 
 - Use type parameters in 2 functions.
-- Remove 1 unused type variable.
+- Remove 1 unused type parameter declaration.
 - Rename 2 private type parameters.
 
 Made with https://github.com/TNO/Renaissance.Py
