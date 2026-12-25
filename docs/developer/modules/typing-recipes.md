@@ -214,7 +214,7 @@ A match is a declaration when `$constructor` is one of `KINDS`, and it is orphan
 every definition in the `references` of `$constructor` must be an import from `typing` or `typing_extensions`,
 and no argument may have an effect.
 `_reason_to_keep_name` decides whether the name can go, and asks `PythonProject.uses_elsewhere` last.
-`_remove_unused` calls itself after it removed something, because the new code can have other orphaned declarations.
+`run` repeats `_remove_unused` until it removes nothing, because the new code can have other orphaned declarations.
 
 `PythonProject` finds its files with `PythonScanner` for each question, and skips a file whose text has neither the name nor an `import *`.
 It parses each of the others once, and again when its content changes.
