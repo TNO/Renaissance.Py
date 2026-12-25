@@ -14,15 +14,33 @@ from pathlib import Path
 from typing import Self
 
 import libcst
-from libcst import BaseCompoundStatement, BaseSmallStatement, ClassDef, CSTNode, FunctionDef, MetadataWrapper
+from libcst import BaseCompoundStatement, BaseSmallStatement, ClassDef, CSTNode, FunctionDef, MetadataWrapper, Name
 from libcst.metadata import Access, Assignment, CodePosition, PositionProvider, ScopeProvider
 
-from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP
+from renaissance.integrations.python.ast.kinds import PYTHON_CST_KIND_MAP
 from renaissance.syntax_tree.ast_node import ASTReference
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import next_sibling, preceding_sibling
 
 type _Link = tuple[CSTNode, str, Access]
+
+_LITERALS = (libcst.ConcatenatedString, libcst.Float, libcst.Imaginary, libcst.Integer, libcst.SimpleString)
+# The fields with a value in the code; the other plain fields of LibCST describe layout.
+_VALUE_FIELDS = frozendict(
+    {  # pyright: ignore[reportCallIssue] (pyright bug with frozendict arguments: https://github.com/microsoft/pyright/issues/11742)
+        "Arg": "star",
+        "FormattedString": "prefix",
+        "FormattedStringExpression": "conversion",
+        "FormattedStringText": "value",
+        "Index": "star",
+        "Name": "value",
+        "Param": "star",
+        "TemplatedString": "prefix",
+        "TemplatedStringExpression": "conversion",
+        "TemplatedStringText": "value",
+        "TypeParam": "star",
+    }
+)
 
 
 class PythonCstTranslationUnit:
@@ -154,10 +172,9 @@ class PythonCstNode:
 
         self.is_statement = isinstance(self.node, (BaseSmallStatement, BaseCompoundStatement))
         self.parser_kind = type(node).__name__
-        self.semantic_kind = PYTHON_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
+        self.semantic_kind = PYTHON_CST_KIND_MAP.get(self.parser_kind, SemanticKind.NODE)
 
         self.children: list[Self] = [type(self)(child, translation_unit, self) for child in node.children]
-        self.properties = {}
 
         # for shower
         self.is_implicit = True
@@ -205,11 +222,24 @@ class PythonCstNode:
         return self.translation_unit.file_name
 
     @property
-    def name(self):
-        """AI: Return this node's class/function name, or an empty string if not applicable."""
-        if isinstance(self.node, (ClassDef, FunctionDef)):
-            return self.node.name.value
-        return ""
+    def name(self) -> str:
+        """Return the identifier this node consists of or declares, or an empty string if it has none."""
+        name = self.node if isinstance(self.node, Name) else getattr(self.node, "name", None)
+        return name.value if isinstance(name, Name) else ""
+
+    @property
+    def properties(self) -> dict[str, object]:
+        """Return the values this node has itself, without its layout.
+
+        A number or string has its evaluated value, so `'a'` and `"a"` have equal properties. The text in an f-string or
+        t-string is not evaluated; the prefix of the string tells whether it is raw.
+        """
+        if isinstance(self.node, _LITERALS):
+            value = self.node.evaluated_value
+            # A concatenation with an f-string has no value of its own.
+            return {} if value is None else {"value": value}
+        field = _VALUE_FIELDS.get(self.parser_kind)
+        return {field: getattr(self.node, field)} if field else {}
 
     @property
     def references(self) -> list[ASTReference[PythonCstNode]]:

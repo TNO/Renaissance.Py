@@ -118,13 +118,19 @@ and an `ImportFromModule` for the module of a `from` import, leading dots includ
 The name of a `def`, `async def`, `class`, parameter or type parameter is its first child, a `Name` node positioned on the name,
 instead of a `name` or `arg` property.
 
+On the CST adapter, `properties` holds the values a node has itself, such as the identifier of a `Name` or the `star` of an argument.
+A number or string has its evaluated value, so `'a'` and `"a"` are equal.
+The text in an f-string or t-string is not evaluated; the `prefix` of the string tells whether it is raw.
+Layout, such as whitespace and quotes, is not a property.
+The `name` of a node is the identifier it consists of or declares.
+
 An `ImplicitNode` has position 0, except the `type_params` of a `def`, `async def`, `class` or `type` statement: it spans the brackets
 (`[T, U]`), so a rewrite can replace or remove the type parameters as one continuous text segment.
 
 ## Classify nodes
 
 `parser_kind` preserves the exact spelling supplied by the parser.
-Map that spelling to the shared vocabulary in a parser-local map:
+Map that spelling to the shared vocabulary in a map for that parser only, even when two parsers read the same language:
 
 ```python
 PARSER_KIND_MAP = {
