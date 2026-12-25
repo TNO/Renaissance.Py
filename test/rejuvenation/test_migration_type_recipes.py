@@ -16,7 +16,10 @@ from renaissance.recipes.private_type_parameter_check import PrivateTypeParamete
 
 OLD_FUNCTION = 'from typing import TypeVar\n\n_T = TypeVar("_T")\n\n\ndef first(items: list[_T]) -> _T:\n    return items[0]\n'
 NEW_FUNCTION = "def first[T](items: list[T]) -> T:\n    return items[0]\n"
-DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
+TYPE_VAR_IMPORT = "from typing import TypeVar\n"
+CONVERTED_FUNCTION = f'{TYPE_VAR_IMPORT}\n_T = TypeVar("_T")\n\n\n{NEW_FUNCTION}'
+INVALID_RUFF_SETTINGS = "no-such-setting = 1\n"
+DECLARATION = f'{TYPE_VAR_IMPORT}\nT = TypeVar("T")\n'
 DEFAULT = (
     'from typing_extensions import TypeVar\n\nT = TypeVar("T", default=int)\n\n\ndef first(items: list[T]) -> T:\n    return items[0]\n'
 )
@@ -25,6 +28,10 @@ GUARDED_IMPORT = (
     "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from os import PathLike\n\n\ndef f(path: PathLike) -> None: ...\n"
 )
 LAZY_IMPORT = "lazy from os import PathLike\n\n\ndef f(path: PathLike) -> None: ...\n"
+METHOD = (
+    'from typing import TypeVar\n\nT = TypeVar("T", bound="Shape")\n\n\nclass Shape:\n    def copy(self: T) -> T:\n        return self\n'
+)
+METHOD_WITHOUT_SELF = 'class Shape:\n    def copy[T: "Shape"](self: T) -> T:\n        return self\n'
 INVALID = "from typing import ParamSpec\n\nprint 'x'\n"
 
 
@@ -102,6 +109,69 @@ class TestMain:
         assert_that(file.read_text(), equal_to(NEW_FUNCTION.replace("T", "_T")))
 
     @pytest.mark.parametrize(
+        ("options", "source", "expected"),
+        [
+            pytest.param("--select pep695", OLD_FUNCTION, OLD_FUNCTION.replace("first(", "first[_T]("), id="one-rule"),
+            pytest.param("--select pep695,private-names", OLD_FUNCTION, CONVERTED_FUNCTION, id="two-rules"),
+            pytest.param("--select pep695 --select private-names", OLD_FUNCTION, CONVERTED_FUNCTION, id="repeated-option"),
+            pytest.param("--select pep695,orphans,private-names --ignore orphans", OLD_FUNCTION, CONVERTED_FUNCTION, id="both-options"),
+            pytest.param("--ignore self-type", METHOD, METHOD_WITHOUT_SELF, id="without-self-type"),
+            pytest.param("--ignore private-names", OLD_FUNCTION, NEW_FUNCTION.replace("T", "_T"), id="without-private-names"),
+            pytest.param("--ignore ruff-imports", OLD_FUNCTION, f"{TYPE_VAR_IMPORT}\n\n{NEW_FUNCTION}", id="without-ruff-imports"),
+            pytest.param("--ignore ruff-format", OLD_FUNCTION, f"\n\n\n{NEW_FUNCTION}", id="without-ruff-format"),
+            pytest.param("--py 3.15 --ignore lazy-imports", GUARDED_IMPORT, GUARDED_IMPORT, id="without-lazy-imports"),
+        ],
+    )
+    def test_runs_the_chosen_rules(self, tmp_path: Path, options: str, source: str, expected: str) -> None:
+        """The rules of --select run, or all rules without it, except those of --ignore."""
+        file = _write(tmp_path, "module.py", source)
+        assert_that(main([str(tmp_path), "--py", "3.12", *options.split()]), equal_to(0))
+        assert_that(file.read_text(), equal_to(expected))
+
+    def test_runs_without_ruff_rules_when_ruff_cannot_run(self, tmp_path: Path) -> None:
+        """A project with settings that ruff rejects can still be modernised, without the rules that need ruff."""
+        _write(tmp_path, "ruff.toml", INVALID_RUFF_SETTINGS)
+        file = _write(tmp_path, "module.py", OLD_FUNCTION)
+        assert_that(main([str(tmp_path), "--py", "3.12", "--ignore", "ruff-imports,ruff-format"]), equal_to(0))
+        assert_that(file.read_text(), contains_string(NEW_FUNCTION))
+
+    @pytest.mark.parametrize(
+        "excluded",
+        [
+            pytest.param("package/old.py", id="file"),
+            pytest.param("package", id="directory"),
+            pytest.param("empty.py,package", id="two-paths"),
+        ],
+    )
+    def test_leaves_excluded_files_unchanged(self, tmp_path: Path, excluded: str) -> None:
+        """A file that --exclude names, or that is in a directory it names, stays as it was, and so does what it imports."""
+        old_source = f"from types_of_project import T\n\n{OLD_FUNCTION}"
+        old = _write(tmp_path, "package/old.py", old_source)
+        types = _write(tmp_path, "types_of_project.py", DECLARATION)
+        other = _write(tmp_path, "package_other.py", OLD_FUNCTION)
+        _write(tmp_path, "empty.py", "")
+        assert_that(main([str(tmp_path), "--py", "3.12", "--exclude", excluded]), equal_to(0))
+        assert_that(old.read_text(), equal_to(old_source))
+        assert_that(types.read_text(), equal_to(DECLARATION))
+        assert_that(other.read_text(), equal_to(NEW_FUNCTION))
+
+    @pytest.mark.parametrize(
+        ("options", "message"),
+        [
+            pytest.param("--select pep-695", "unknown rule 'pep-695'", id="unknown-rule"),
+            pytest.param("--select lazy-imports", "lazy-imports needs --py 3.15 or higher", id="rule-for-newer-python"),
+            pytest.param("--exclude missing.py", "no such file or directory: missing.py", id="missing-path"),
+        ],
+    )
+    def test_rejects_impossible_choices(self, tmp_path: Path, capsys: pytest.CaptureFixture[str], options: str, message: str) -> None:
+        """A rule that does not exist or cannot run, or a missing path, is a usage error, and nothing changes."""
+        file = _write(tmp_path, "module.py", OLD_FUNCTION)
+        with pytest.raises(SystemExit, match=r"^2$"):
+            main([str(tmp_path), "--py", "3.14", *options.split()])
+        assert_that(capsys.readouterr().err, contains_string(message))
+        assert_that(file.read_text(), equal_to(OLD_FUNCTION))
+
+    @pytest.mark.parametrize(
         ("path", "version", "message"),
         [
             pytest.param("missing", "3.12", "not a directory or a Python file", id="missing-path"),
@@ -115,7 +185,7 @@ class TestMain:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str], path: str, version: str, message: str
     ) -> None:
         """A path, version or project that the command cannot use is a usage error, and nothing changes."""
-        _write(tmp_path, "ruff.toml", "no-such-setting = 1\n")
+        _write(tmp_path, "ruff.toml", INVALID_RUFF_SETTINGS)
         file = _write(tmp_path, "module.py", OLD_FUNCTION)
         with pytest.raises(SystemExit, match=r"^2$"):
             main([str(tmp_path / path), "--py", version])
