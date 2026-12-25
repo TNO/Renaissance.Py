@@ -33,6 +33,7 @@ READ_OUTSIDE_THE_DEFINITION = pytest.mark.xfail(
     reason="libcst takes a name in a default or decorator of a function for the type parameter of that function.",
 )
 REMOVED = Outcome("T", changed=True, kind="TypeVar")
+REMOVED_U = Outcome("U", changed=True, kind="TypeVar")
 
 
 def _run(source: str, directory: Path, other_source: str = "") -> RemoveOrphanedTypeParameters:
@@ -240,6 +241,33 @@ class TestRemoveOrphanedTypeParameters:
         assert_that(
             recipe.outcomes, equal_to([REMOVED, Outcome("P", changed=False, reason=UnsafeReason.EXPORTED_WITH_ALL, kind="ParamSpec")])
         )
+
+    @pytest.mark.parametrize(
+        ("source", "expected", "outcomes"),
+        [
+            pytest.param(f'{DECLARATION}U = TypeVar("U", default=T)\n', "", [REMOVED_U, REMOVED], id="two"),
+            pytest.param(f'{DECLARATION}U = TypeVar("U", default="T")\n', "", [REMOVED_U, REMOVED], id="default-in-a-string"),
+            pytest.param(
+                f'{DECLARATION}U = TypeVar("U", default=T)\nV = TypeVar("V", default=U)\n',
+                "",
+                [Outcome("V", changed=True, kind="TypeVar"), REMOVED_U, REMOVED],
+                id="three",
+            ),
+            pytest.param(
+                f'{DECLARATION}{EXPORT}U = TypeVar("U", default=T)\n',
+                DECLARATION + EXPORT,
+                [REMOVED_U, Outcome("T", changed=False, reason=UnsafeReason.EXPORTED_WITH_ALL, kind="TypeVar")],
+                id="last-one-is-exported",
+            ),
+        ],
+    )
+    def test_removes_a_declaration_that_only_a_removed_one_uses(
+        self, tmp_path: Path, source: str, expected: str, outcomes: list[Outcome]
+    ) -> None:
+        """One run also removes what is unused only without the declarations that it removes, where that is safe."""
+        recipe = _run(IMPORTS + source, tmp_path)
+        assert_that(recipe.apply_to_string(), equal_to(IMPORTS + expected))
+        assert_that(recipe.outcomes, equal_to(outcomes))
 
 
 class TestNameInAString:
