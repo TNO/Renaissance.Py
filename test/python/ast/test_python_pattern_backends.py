@@ -29,9 +29,6 @@ PLACEHOLDER_OF_TWO_KINDS = pytest.mark.xfail(
 CAPTURE_IS_ONE_RANGE = pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="The rewriter takes all code from the first to the last node of a `$$` capture, see #510."
 )
-TABS_ARE_NOT_INDENTATION = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="The rewriter counts only spaces as indentation, see #517."
-)
 CALL_PATTERN = "f($$args, **$$kws)"
 CALL_WITH_KEYWORD_BETWEEN = "f(1, flag=True, *rest)\n"
 GENERIC_FUNCTION_PATTERN = "def $f[$t]($s: $t): $$b"
@@ -252,7 +249,7 @@ def test_replacement_text_has_only_the_captured_nodes(
 
 
 @on_both_backends
-@pytest.mark.parametrize("indentation", [pytest.param("    ", id="spaces"), pytest.param("\t", id="tab", marks=TABS_ARE_NOT_INDENTATION)])
+@pytest.mark.parametrize("indentation", [pytest.param("    ", id="spaces"), pytest.param("\t", id="tab")])
 def test_statements_that_replace_their_block_are_dedented(node_type: PythonNodeType, indentation: str) -> None:
     """The statements of a block that take the place of the block get its indentation, whether they were indented with spaces or a tab."""
     root = node_type.load_from_text(f"if X:\n{indentation}a\n{indentation}b\n")
