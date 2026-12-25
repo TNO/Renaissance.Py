@@ -330,6 +330,10 @@ class TestSelfType:
             ),
             pytest.param(f'{SELF_IMPORTED}\nT = TypeVar("T", bound="Meta")\n\n\nclass Meta(type):\n{COPY}', id="metaclass"),
             pytest.param(f"{SELF_IMPORTED}from abc import ABCMeta\n\n\nclass Meta(ABCMeta):\n{COPY_GENERIC}", id="metaclass-from-abc"),
+            pytest.param(f"{SELF_IMPORTED}\n\nclass Meta((type)):\n{COPY_GENERIC}", id="metaclass-in-parentheses"),
+            pytest.param(
+                f"{SELF_IMPORTED}import abc\n\n\nclass Meta((abc.ABCMeta)):\n{COPY_GENERIC}", id="metaclass-attribute-in-parentheses"
+            ),
             pytest.param(
                 f"{SELF_IMPORTED}\n\nclass Meta(type): ...\n\n\nclass SubMeta(Meta):\n{COPY_GENERIC}", id="subclass-of-a-metaclass"
             ),
@@ -432,7 +436,17 @@ class TestSelfType:
             pytest.param(
                 f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\nclass Shape(type):\n{COPY}', UnsafeReason.CLASS_IS_METACLASS, id="metaclass"
             ),
-            pytest.param(f"{SELF_IMPORTED}\n\nclass Shape[T]:\n{COPY}", UnsafeReason.BELONGS_TO_OUTER_SCOPE, id="generic-class"),
+            pytest.param(f"{SELF_IMPORTED}\n\nclass Shape[T]:\n{COPY}", UnsafeReason.CLASS_IS_GENERIC, id="generic-class"),
+            pytest.param(
+                f'from typing import Generic, Self, TypeVar\n\nT = TypeVar("T")\n\n\nclass Shape(Generic[T]):\n{COPY}',
+                UnsafeReason.CLASS_IS_GENERIC,
+                id="generic-base",
+            ),
+            pytest.param(
+                "def make[T]() -> None:\n    class Shape:\n        def copy(self: T) -> T: ...\n",
+                UnsafeReason.BELONGS_TO_OUTER_SCOPE,
+                id="type-parameter-of-a-function-around-it",
+            ),
             pytest.param(_module(COPY, typevar='T = TypeVar("T", int, str)'), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="constraints"),
             pytest.param(
                 _generic_module("    def copy[T = Shape](self: T) -> T: ...\n"), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="default"

@@ -20,6 +20,7 @@ for gaps `ruff` does not fully or safely cover:
 - `PrivateTypeParameterCheck`: [Private type parameters](../../user/features/private-type-parameters.md)
 - `TypeCheckingToLazy`: [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - `SelfType`: [Self type](../../user/features/self-type.md)
+- `ConvertTypeParameters`: [Convert type parameters](../../user/features/convert-type-parameters.md)
 - `RemoveOrphanedTypeParameters`: [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 
 The feature pages describe what they change and refuse; this page says where it is decided.
@@ -33,6 +34,11 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/recipes/type_checking_to_lazy.py`: `TypeCheckingToLazy`,
   which replaces module-level `if TYPE_CHECKING:` import blocks by lazy imports.
 - `src/renaissance/recipes/self_type.py`: `SelfType`, which replaces a `TypeVar` that annotates `self` or `cls` by `Self`.
+- `src/renaissance/recipes/convert_type_parameters.py`: `ConvertTypeParameters`,
+  which gives the functions that use a module-level type variable type parameters of their own.
+- `src/renaissance/recipes/type_variable_declarations.py`: `reason_to_keep_declaration`,
+  the check of a declaration that `ConvertTypeParameters` and `RemoveOrphanedTypeParameters` share, and `imports_from_typing`,
+  which tells whether a definition imports a name from `typing`.
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`: `RemoveOrphanedTypeParameters`,
   which removes the module-level declarations of type parameters that nothing in the project uses.
 - `src/renaissance/project/python_project.py`: `PythonProject`, the Python files under a root directory.
@@ -47,7 +53,8 @@ The feature pages describe what they change and refuse; this page says where it 
   `captured` returns the nodes that placeholders capture in a match.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
-  `expression_in_string`, the expression that a string such as an annotation holds, and `names_used`, the names in both.
+  `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
+  the names that module-level statements bind.
 - `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
   (`ruff format`), for the files a recipe changed.
 
@@ -66,6 +73,10 @@ The feature pages describe what they change and refuse; this page says where it 
   and has an `UnsafeReason` when it stays.
   It is run with `cli.py refactor`.
 
+- `ConvertTypeParameters.run()` converts every eligible function and commits.
+  Each outermost function with a module-level type variable in its signature is an `Outcome`, and has an `UnsafeReason` when it stays.
+  It is run with `cli.py refactor`.
+
 - `RemoveOrphanedTypeParameters.run()` removes every orphaned declaration where that is safe and commits.
   Each orphaned declaration is an `Outcome` with its kind, and with an `UnsafeReason` when it stays.
   The caller sets `project` to a `PythonProject` first; without it, every declaration stays.
@@ -79,35 +90,41 @@ The feature pages describe what they change and refuse; this page says where it 
 
 ### Refusals
 
-Each recipe records an `UnsafeReason` in the `Outcome` of each type parameter, method or import that it looks at but leaves unchanged.
+Each recipe records an `UnsafeReason` in the `Outcome` of each type parameter, function,
+method or import that it looks at but leaves unchanged.
 `SelfType` looks at the methods that match one of the patterns in `METHODS` and whose annotation refers to a `TypeVar` of the file.
 
-| Reason                         | Recorded by                                          |
-| ------------------------------ | ---------------------------------------------------- |
-| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`                          |
-| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`, `SelfType`              |
-| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`                          |
-| `FILE_HAS_BYTE_ORDER_MARK`     | All                                                  |
-| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters`                       |
-| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters`                       |
-| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters`                       |
-| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters`                       |
-| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters`                       |
-| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters`                       |
-| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters`                       |
-| `BLOCK_HAS_ELSE`               | `TypeCheckingToLazy`                                 |
-| `OTHER_CODE_IN_BLOCK`          | `TypeCheckingToLazy`                                 |
-| `IMPORT_NEVER_LAZY`            | `TypeCheckingToLazy`                                 |
-| `NAME_ALREADY_BOUND`           | `TypeCheckingToLazy`                                 |
-| `SELF_ALREADY_BOUND`           | `SelfType`                                           |
-| `TYPE_VARIABLE_BOUND_TWICE`    | `SelfType`                                           |
-| `BELONGS_TO_OUTER_SCOPE`       | `SelfType`                                           |
-| `CLASS_IS_METACLASS`           | `SelfType`                                           |
-| `HAS_CONSTRAINTS_OR_DEFAULT`   | `SelfType`                                           |
-| `BOUND_NOT_THE_CLASS`          | `SelfType`                                           |
-| `USED_BY_OTHER_TYPE_PARAMETER` | `SelfType`                                           |
-| `USED_IN_BODY`                 | `SelfType`                                           |
-| `USED_AS_VALUE`                | `SelfType`                                           |
+| Reason                         | Recorded by                                             |
+| ------------------------------ | ------------------------------------------------------- |
+| `NEW_NAME_NOT_FREE`            | `PrivateTypeParameterCheck`                             |
+| `USE_NOT_RENAMEABLE`           | `PrivateTypeParameterCheck`, `SelfType`                 |
+| `READ_BY_DECORATOR_OR_DEFAULT` | `PrivateTypeParameterCheck`, `ConvertTypeParameters`    |
+| `FILE_HAS_BYTE_ORDER_MARK`     | All                                                     |
+| `CONSTRUCTOR_NOT_FROM_TYPING`  | `RemoveOrphanedTypeParameters`, `ConvertTypeParameters` |
+| `ARGUMENT_RUNS_CODE`           | `RemoveOrphanedTypeParameters`, `ConvertTypeParameters` |
+| `ARGUMENT_NOT_SUPPORTED`       | `ConvertTypeParameters`                                 |
+| `EXPORTED_WITH_ALL`            | `RemoveOrphanedTypeParameters`                          |
+| `MAYBE_USED_IN_STRING`         | `RemoveOrphanedTypeParameters`                          |
+| `OTHER_CODE_ON_SAME_LINE`      | `RemoveOrphanedTypeParameters`                          |
+| `NO_PROJECT_GIVEN`             | `RemoveOrphanedTypeParameters`                          |
+| `MAYBE_USED_IN_OTHER_FILE`     | `RemoveOrphanedTypeParameters`                          |
+| `BLOCK_HAS_ELSE`               | `TypeCheckingToLazy`                                    |
+| `OTHER_CODE_IN_BLOCK`          | `TypeCheckingToLazy`                                    |
+| `IMPORT_NEVER_LAZY`            | `TypeCheckingToLazy`                                    |
+| `NAME_ALREADY_BOUND`           | `TypeCheckingToLazy`                                    |
+| `DEFAULT_NEEDS_NEWER_PYTHON`   | `ConvertTypeParameters`                                 |
+| `SELF_ALREADY_BOUND`           | `SelfType`                                              |
+| `TYPE_VARIABLE_BOUND_TWICE`    | `SelfType`, `ConvertTypeParameters`                     |
+| `BELONGS_TO_OUTER_SCOPE`       | `SelfType`                                              |
+| `CLASS_IS_METACLASS`           | `SelfType`                                              |
+| `CLASS_IS_GENERIC`             | `SelfType`, `ConvertTypeParameters`                     |
+| `HAS_CONSTRAINTS_OR_DEFAULT`   | `SelfType`                                              |
+| `BOUND_NOT_THE_CLASS`          | `SelfType`                                              |
+| `USED_BY_OTHER_TYPE_PARAMETER` | `SelfType`                                              |
+| `USES_OTHER_TYPE_VARIABLE`     | `ConvertTypeParameters`                                 |
+| `NAME_HAS_OTHER_MEANING`       | `ConvertTypeParameters`                                 |
+| `USED_IN_BODY`                 | `SelfType`, `ConvertTypeParameters`                     |
+| `USED_AS_VALUE`                | `SelfType`                                              |
 
 ### Private type parameters
 
@@ -137,7 +154,7 @@ A pattern cannot restrict the statements a `$$` placeholder captures, so `_reaso
 it has to match `IMPORT`, which matches every import statement, and none of `NEVER_LAZY_IMPORTS`.
 A block also stays when it imports a name that is already bound.
 `_names_bound_before` takes those names from the `builtins` module and from the module's statements before the block.
-`_bound_names` reads the names that statements bind from their `symtable`.
+`names_bound` reads the names that statements bind from their `symtable`.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
 and with `_make_lazy` as the transform of `$$includes`.
 
@@ -164,12 +181,27 @@ after its last statement, so that the comments in the block stay.
 `_convert` replaces the first parameter by its name, the type parameters with their brackets by the remaining ones,
 and each use of the name in the other annotations (`_uses`) by `Self`.
 
+### Convert type parameters
+
+`ConvertTypeParameters` uses the CST backend.
+`DECLARATION` is matched against the module's statements without recursion, and `$constructor` has to be one of `PREFIXES`.
+`run` first collects the type parameters of each function, because it can write the brackets of a function only once.
+`_type_parameters` finds the functions with `referenced_by`: those with a use in an annotation of their signature,
+except when a function around them has one too.
+A use in a base of a class makes that class generic, so its methods do not get the type parameter.
+`_keyword` reads one argument with a pattern, such as `bound=$value`.
+`_reason_to_keep_declaration` and `_reason_to_keep_values` check what holds for every function,
+and `_reason_to_keep` what depends on the function.
+`_is_read_inside` finds the uses in the body that need the declared object; `_is_typing_cast` recognises the calls that do not.
+For `NAME_HAS_OTHER_MEANING`, `_names_bound_around` reads the names that the code around a function binds from `symtable`.
+It counts every scope in the module-level statement around the function, so it can refuse too much.
+
 ### Orphaned type parameters
 
 `RemoveOrphanedTypeParameters` uses the CST backend.
 The pattern `$name = $constructor($$args, **$$kws)` is matched against the module's statements without recursion.
 A match is a declaration when `$constructor` is one of `KINDS`, and it is orphaned when `$name` has no `referenced_by`.
-`_reason_to_keep_call` then decides whether the call can go:
+`reason_to_keep_declaration` then decides whether the call can go:
 every definition in the `references` of `$constructor` must be an import from `typing` or `typing_extensions`,
 and no argument may have an effect.
 `_reason_to_keep_name` decides whether the name can go, and asks `PythonProject.uses_elsewhere` last.
@@ -188,6 +220,7 @@ For the exceptions it raises then, `PythonProject` imports libcst; the recipe do
 - [Private type parameters](../../user/features/private-type-parameters.md)
 - [TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md)
 - [Self type](../../user/features/self-type.md)
+- [Convert type parameters](../../user/features/convert-type-parameters.md)
 - [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)
 
 ## Related concepts
@@ -198,8 +231,9 @@ For the exceptions it raises then, `PythonProject` imports libcst; the recipe do
 ## Validated by test modules
 
 See *Verified by test modules* in [Private type parameters](../../user/features/private-type-parameters.md),
-[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md),
-[Self type](../../user/features/self-type.md) and [Orphaned type parameters](../../user/features/orphaned-type-parameters.md).
+[TYPE_CHECKING to lazy imports](../../user/features/type-checking-to-lazy-imports.md), [Self type](../../user/features/self-type.md),
+[Convert type parameters](../../user/features/convert-type-parameters.md)
+and [Orphaned type parameters](../../user/features/orphaned-type-parameters.md).
 
 ## Extension points
 
@@ -208,7 +242,7 @@ See *Verified by test modules* in [Private type parameters](../../user/features/
   A CST recipe subclasses `PythonRefactoring[PythonCstNode]` and passes the same class to `super().__init__`.
 - A new refusal: add an `UnsafeReason` member, the check in the recipe, a row in the table of *Refusals* and a section on the feature page.
 - A new kind of declaration for `RemoveOrphanedTypeParameters`: add its constructor to `KINDS`,
-  and the module it comes from to `CONSTRUCTOR_IMPORTS`.
+  and the module it comes from to `CONSTRUCTOR_IMPORTS` in `type_variable_declarations.py`.
 
 ## Non-goals
 
