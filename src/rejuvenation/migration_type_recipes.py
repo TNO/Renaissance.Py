@@ -7,7 +7,7 @@
 """Command that modernises the type hints of a project with all typing recipes, and cleans up after them with ruff.
 
 Example:
-    python -m rejuvenation.migration_type_recipes ./project --py 3.12 --ignore ruff-format --exclude tests,package/types.py
+    python -m rejuvenation.migration_type_recipes ./project --py 3.12 --ignore ruff-format --exclude tests --report report.md
 
 """
 
@@ -21,6 +21,7 @@ lazy from collections.abc import Callable, Sequence
 
 from termcolor import cprint
 
+from rejuvenation.migration_report import MigrationReport, RuleResult, error_summary
 from renaissance.project.project_scanner import PythonScanner
 from renaissance.project.python_project import PythonProject
 from renaissance.recipes.convert_type_parameters import ConvertTypeParameters
@@ -30,6 +31,7 @@ from renaissance.recipes.self_type import SelfType
 from renaissance.recipes.type_checking_to_lazy import PEP_810_MINIMUM, TypeCheckingToLazy
 from renaissance.utils.ruff_utils import RuffCleanup
 lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
+lazy from renaissance.recipes.outcome import Outcome
 lazy from renaissance.recipes.python_refactoring import PythonRefactoring
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +57,7 @@ class _Step(NamedTuple):
 
     Attributes:
         rule: The rule.
+        summary: What it does, in the form of RuleResult.summary.
         recipe: Creates the recipe for a file.
         subject: Matches text that every file has in which the recipe can find something.
         minimum: The oldest Python version that supports the code the recipe writes.
@@ -62,6 +65,7 @@ class _Step(NamedTuple):
     """
 
     rule: Rule
+    summary: str
     recipe: Callable[[Path], PythonRefactoring[PythonCstNode]]
     subject: str
     minimum: tuple[int, int] = PEP_695_MINIMUM
@@ -70,21 +74,16 @@ class _Step(NamedTuple):
 _TYPE_PARAMETER_LIST = r"\b(?:def|class)[\s\\]+\w+[\s\\]*\["
 # In this order, each recipe also handles what the ones before it leave behind.
 _STEPS = (
-    _Step(Rule.SELF_TYPE, SelfType, rf"TypeVar|{_TYPE_PARAMETER_LIST}"),
-    _Step(Rule.PEP695, ConvertTypeParameters, "TypeVar|ParamSpec"),
-    _Step(Rule.ORPHANS, RemoveOrphanedTypeParameters, "TypeVar|ParamSpec"),
-    _Step(Rule.PRIVATE_NAMES, PrivateTypeParameterCheck, _TYPE_PARAMETER_LIST),
-    _Step(Rule.LAZY_IMPORTS, TypeCheckingToLazy, r"TYPE_CHECKING|\bif[\s\\(]+False", PEP_810_MINIMUM),
+    _Step(Rule.SELF_TYPE, "Use Self in {} method|", SelfType, rf"TypeVar|{_TYPE_PARAMETER_LIST}"),
+    _Step(Rule.PEP695, "Use type parameters in {} function|", ConvertTypeParameters, "TypeVar|ParamSpec"),
+    _Step(Rule.ORPHANS, "Remove {} unused type variable|", RemoveOrphanedTypeParameters, "TypeVar|ParamSpec"),
+    _Step(Rule.PRIVATE_NAMES, "Rename {} private type parameter|", PrivateTypeParameterCheck, _TYPE_PARAMETER_LIST),
+    _Step(Rule.LAZY_IMPORTS, "Make {} import| lazy", TypeCheckingToLazy, r"TYPE_CHECKING|\bif[\s\\(]+False", PEP_810_MINIMUM),
 )
 
 
 class Migration:
-    """Runs the chosen rules on files of a project.
-
-    Attributes:
-        errors: The error of each file on which a recipe failed; no other recipe runs on such a file.
-
-    """
+    """Runs the chosen rules on files of a project."""
 
     def __init__(self, files: Sequence[Path], root: Path, min_python: tuple[int, int], rules: set[Rule]) -> None:
         """Prepare to run rules on files, which belong to the project under root that supports min_python and later.
@@ -93,34 +92,37 @@ class Migration:
             RuntimeError: If rules has one that needs ruff, and ruff cannot run in the project.
 
         """
-        self.errors: dict[Path, Exception] = {}
+        # No other recipe runs on a file on which one failed.
+        self._errors: dict[Path, Exception] = {}
         self._before = {file: file.read_bytes() for file in files}
         self._min_python = min_python
         self._rules = rules
+        self._root = root
         self._project = PythonProject(root)
         self._cleanup = RuffCleanup(root, files if rules & {Rule.RUFF_IMPORTS, Rule.RUFF_FORMAT} else [], min_python)
 
-    @property
-    def changed(self) -> list[Path]:
-        """Return the files that differ from what they were before the migration."""
-        return [file for file, content in self._before.items() if file.read_bytes() != content]
-
-    def run(self) -> None:
-        """Run the recipe of each chosen rule that min_python allows on all files, then clean up the changed files."""
+    def run(self) -> MigrationReport:
+        """Run the recipe of each chosen rule that min_python allows on all files, clean up the changed files, and report."""
+        results: list[RuleResult] = []
         for step in _STEPS:
             if step.rule in self._rules and self._min_python >= step.minimum:
-                for file in self._before:
-                    self._run_step(step, file)
+                outcomes = {file: self._run_step(step, file) for file in self._before}
+                results.append(RuleResult(step.rule, step.summary, outcomes))
+        changed = [file for file, content in self._before.items() if file.read_bytes() != content]
         if Rule.RUFF_IMPORTS in self._rules:
-            self._cleanup.fix_imports(self.changed, self._project.uses_elsewhere)
+            self._cleanup.fix_imports(changed, self._project.uses_elsewhere)
         if Rule.RUFF_FORMAT in self._rules:
-            self._cleanup.format(self.changed)
+            self._cleanup.format(changed)
+        return MigrationReport(self._root, self._min_python, len(self._before), changed, self._errors, results)
 
-    def _run_step(self, step: _Step, file: Path) -> None:
-        """Run the recipe of step on file if it can find something there; if it fails, record that and undo its changes."""
+    def _run_step(self, step: _Step, file: Path) -> list[Outcome]:
+        """Run the recipe of step on file if it can find something there, and return its outcomes.
+
+        If the recipe fails, record that and undo its changes.
+        """
         content = file.read_bytes()
-        if file in self.errors or not re.search(step.subject, content.decode(errors="replace")):
-            return
+        if file in self._errors or not re.search(step.subject, content.decode(errors="replace")):
+            return []
         try:
             recipe = step.recipe(file)
             if isinstance(recipe, (SelfType, ConvertTypeParameters)):
@@ -131,7 +133,9 @@ class Migration:
         except Exception as error:
             _LOGGER.debug("%s failed", file, exc_info=True)
             file.write_bytes(content)
-            self.errors[file] = error
+            self._errors[file] = error
+            return []
+        return recipe.outcomes
 
 
 def _project_root(path: Path) -> Path:
@@ -191,6 +195,7 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         help="do not change these files and directories, relative to path",
     )
+    parser.add_argument("--report", type=Path, metavar="FILE", help="write what changed, and what did not and why, to this Markdown file")
     return parser
 
 
@@ -219,25 +224,35 @@ def _chosen_files(parser: argparse.ArgumentParser, arguments: argparse.Namespace
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Migrate the path in argv, or in the command line without argv, and print which files changed or failed.
+    """Migrate the path in argv, or in the command line without argv, and print what happened.
 
-    Returns 0, or FILE_FAILED if a recipe failed on a file. A wrong argument exits with 2.
+    That is which files changed or failed, a commit message and how much was left unchanged. With `--report`, a file has
+    the details. Returns 0, or FILE_FAILED if a recipe failed on a file. A wrong argument exits with 2.
     """
     parser = _parser()
     arguments = parser.parse_args(argv)
     rules = _chosen_rules(parser, arguments)
     files = _chosen_files(parser, arguments)
+    report_file: Path | None = arguments.report
+    if report_file is not None and (report_file.suffix != ".md" or report_file.is_dir() or not report_file.parent.is_dir()):
+        parser.error(f"not a Markdown file in an existing directory: {report_file}")
     try:
         migration = Migration(files, _project_root(arguments.path.resolve()), arguments.py, rules)
     except RuntimeError as error:
         parser.error(str(error))
-    cprint(f"Modernising {len(files)} files.")
-    migration.run()
-    for file in migration.changed:
+    cprint(f"Files to check: {len(files)}")
+    report = migration.run()
+    for file in report.changed:
         cprint(f"{file} changed", "green")
-    for file, error in migration.errors.items():
-        cprint(f"{file} failed: {type(error).__name__}: {error}", "red")
-    return FILE_FAILED if migration.errors else 0
+    for file, error in report.errors.items():
+        cprint(f"{file} failed: {error_summary(error)}", "red")
+    if report.commit_message:
+        cprint(f"\n{report.commit_message}")
+    if report.left_count:
+        cprint(f"Left unchanged: {report.left_count}, with the reasons in {report_file or 'the file of --report'}", "yellow")
+    if report_file is not None:
+        report_file.write_text(report.to_markdown(), newline="\n")
+    return FILE_FAILED if report.errors else 0
 
 
 if __name__ == "__main__":
