@@ -56,6 +56,8 @@ class PythonProject:
     def _read_uses(self, file: Path) -> _Uses | None:
         """Return what file can use from other files, or None if it cannot be parsed."""
         try:
+            # TODO(FrancescoPezzella): libcst raises CSTLogicError on valid code with two t-strings in a row, like `t"a" t"b"`.
+            #  https://github.com/Instagram/LibCST/issues/1485
             root = PythonCstNode.load(file)
         except ParserSyntaxError, CSTLogicError, UnicodeDecodeError:
             return None
