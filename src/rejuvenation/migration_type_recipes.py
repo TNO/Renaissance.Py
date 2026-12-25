@@ -71,14 +71,14 @@ class _Step(NamedTuple):
     minimum: tuple[int, int] = PEP_695_MINIMUM
 
 
-_TYPE_PARAMETER_LIST = r"\b(?:def|class)[\s\\]+\w+[\s\\]*\["
+_TYPE_PARAMETER_LIST = r"\b(?:def|class)\b[^(:\[]*\["
 # In this order, each recipe also handles what the ones before it leave behind.
 _STEPS = (
     _Step(Rule.SELF_TYPE, "Use Self in {} method|", SelfType, rf"TypeVar|{_TYPE_PARAMETER_LIST}"),
     _Step(Rule.PEP695, "Use type parameters in {} function|", ConvertTypeParameters, "TypeVar|ParamSpec"),
     _Step(Rule.ORPHANS, "Remove {} unused type parameter declaration|", RemoveOrphanedTypeParameters, "TypeVar|ParamSpec"),
     _Step(Rule.PRIVATE_NAMES, "Rename {} private type parameter|", PrivateTypeParameterCheck, _TYPE_PARAMETER_LIST),
-    _Step(Rule.LAZY_IMPORTS, "Make {} import| lazy", TypeCheckingToLazy, r"TYPE_CHECKING|\bif[\s\\(]+False", PEP_810_MINIMUM),
+    _Step(Rule.LAZY_IMPORTS, "Make {} import| lazy", TypeCheckingToLazy, r"TYPE_CHECKING|\bif(?:[\s\\(]|#.*\n)+False", PEP_810_MINIMUM),
 )
 
 
@@ -109,11 +109,19 @@ class Migration:
                 outcomes = {file: self._run_step(step, file) for file in self._before}
                 results.append(RuleResult(step.rule, step.summary, outcomes))
         changed = [file for file, content in self._before.items() if file.read_bytes() != content]
-        if Rule.RUFF_IMPORTS in self._rules:
-            self._cleanup.fix_imports(changed, self._project.uses_elsewhere)
-        if Rule.RUFF_FORMAT in self._rules:
-            self._cleanup.format(changed)
-        return MigrationReport(self._root, self._min_python, len(self._before), changed, self._errors, results)
+        ruff_error = self._clean_up(changed)
+        return MigrationReport(self._root, self._min_python, len(self._before), changed, self._errors, results, ruff_error)
+
+    def _clean_up(self, files: Sequence[Path]) -> RuntimeError | None:
+        """Run the chosen ruff rules on files, and return the error if ruff fails."""
+        try:
+            if Rule.RUFF_IMPORTS in self._rules:
+                self._cleanup.fix_imports(files, self._project.uses_elsewhere)
+            if Rule.RUFF_FORMAT in self._rules:
+                self._cleanup.format(files)
+        except RuntimeError as error:
+            return error
+        return None
 
     def _run_step(self, step: _Step, file: Path) -> list[Outcome]:
         """Run the recipe of step on file if it can find something there, and return its outcomes.
@@ -132,8 +140,10 @@ class Migration:
             recipe.run()
         except Exception as error:
             _LOGGER.debug("%s failed", file, exc_info=True)
-            file.write_bytes(content)
             self._errors[file] = error
+            # A file that cannot be written has not changed.
+            if file.read_bytes() != content:
+                file.write_bytes(content)
             return []
         return recipe.outcomes
 
@@ -218,16 +228,16 @@ def _chosen_files(parser: argparse.ArgumentParser, arguments: argparse.Namespace
     for name, target in zip(arguments.exclude, excluded, strict=True):
         if not target.exists():
             parser.error(f"no such file or directory: {name}")
-    files = [Path(file) for file in PythonScanner(str(path)).find_sources()] if path.is_dir() else [path]
-    # Both sides are resolved, so a link to an excluded file is excluded too.
-    return [file for file in files if not any(file.resolve().is_relative_to(target) for target in excluded)]
+    # A link can lead to an excluded file, to one outside directory, or to one that is found without it too.
+    files = sorted({Path(file).resolve() for file in PythonScanner(str(path)).find_sources()}) if path.is_dir() else [path]
+    return [file for file in files if file.is_relative_to(directory) and not any(file.is_relative_to(target) for target in excluded)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Migrate the path in argv, or in the command line without argv, and print what happened.
 
     That is which files changed or failed, a commit message and how much was left unchanged. With `--report`, a file has
-    the details. Returns 0, or FILE_FAILED if a recipe failed on a file. A wrong argument exits with 2.
+    the details. Returns 0, or FILE_FAILED if a recipe failed on a file or ruff failed after them. A wrong argument exits with 2.
     """
     parser = _parser()
     arguments = parser.parse_args(argv)
@@ -246,13 +256,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         cprint(f"{file} changed", "green")
     for file, error in report.errors.items():
         cprint(f"{file} failed: {error_summary(error)}", "red")
+    if report.ruff_error:
+        cprint(error_summary(report.ruff_error), "red")
     if report.commit_message:
         cprint(f"\n{report.commit_message}")
     if report.left_count:
         cprint(f"Left unchanged: {report.left_count}, with the reasons in {report_file or 'the file of --report'}", "yellow")
     if report_file is not None:
         report_file.write_text(report.to_markdown(), newline="\n")
-    return FILE_FAILED if report.errors else 0
+    return FILE_FAILED if report.errors or report.ruff_error else 0
 
 
 if __name__ == "__main__":

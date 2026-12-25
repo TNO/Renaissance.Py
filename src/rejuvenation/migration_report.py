@@ -56,7 +56,8 @@ class MigrationReport(NamedTuple):
         checked: The number of files that were checked.
         changed: The files that changed.
         errors: The error of each file on which a recipe failed.
-        results: What each rule did.
+        results: What the recipe of each rule did.
+        ruff_error: The error of ruff if it failed after the recipes ran.
 
     """
 
@@ -66,6 +67,7 @@ class MigrationReport(NamedTuple):
     changed: Sequence[Path]
     errors: Mapping[Path, Exception]
     results: Sequence[RuleResult]
+    ruff_error: Exception | None = None
 
     @property
     def left_count(self) -> int:
@@ -97,8 +99,10 @@ class MigrationReport(NamedTuple):
                 blocks.append(title)
             for rule, lines in rules:
                 blocks += [f"### `{rule}`", "\n".join(lines)]
-        if self.errors:
-            failures = [f"- {self._path(file)}: {error_summary(error)}" for file, error in self.errors.items()]
+        failures = [f"- {self._path(file)}: {error_summary(error)}" for file, error in self.errors.items()]
+        if self.ruff_error:
+            failures.append(f"- {error_summary(self.ruff_error)}")
+        if failures:
             blocks += ["## Failed", "\n".join(failures)]
         return "\n\n".join(blocks) + "\n"
 
