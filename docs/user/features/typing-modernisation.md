@@ -118,6 +118,8 @@ The page of each recipe explains its reasons, and what to do about them.
 
 - A file that cannot be parsed counts as a user of every name in it.
   With `TypeVar` in such a file, an unused import of `TypeVar` stays in the others.
+- A file with two t-strings in a row, such as `t"a" t"b"`, fails and stays unchanged,
+  because libcst cannot parse it ([Instagram/LibCST#1485](https://github.com/Instagram/LibCST/issues/1485)).
 - A changed file is written back with LF line endings.
 
 ## Related concepts
