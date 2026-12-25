@@ -63,10 +63,11 @@ class PythonProject:
             return None
         nodes = list(traverse(root))
         from_imports = match_pattern(root.children, self._pattern_factory.create_statements("from $module import $$names"))
-        strings = [node.signature for node in nodes if node.parser_kind == "SimpleString"]
+        values = [node.properties.get("value") for node in nodes if node.parser_kind == "SimpleString"]
+        strings = [value for value in values if isinstance(value, str)]
         return _Uses(
             imports=[_from_import(match) for match in from_imports],
-            attributes={node.children[-1].name for node in nodes if node.parser_kind == "Attribute"},
+            attributes={_attribute_name(node) for node in nodes if node.parser_kind == "Attribute"},
             getattr_names=self._getattr_names(root, strings),
             dotted_strings=[string for string in strings if "." in string],
         )
@@ -80,7 +81,7 @@ class PythonProject:
             return set()
         declaration = self._pattern_factory.create_statements("$name = $constructor($text, $$args, **$$kws)")
         declared = (match for match in match_pattern(root.children, declaration) if match["$name"] == _string_value(match["$text"]))
-        return set(Counter(map(_string_value, strings)) - Counter(match["$name"] for match in declared))
+        return set(Counter(strings) - Counter(match["$name"] for match in declared))
 
 
 class _Uses(NamedTuple):
@@ -116,6 +117,11 @@ def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
     module = re.split(r"[.\s\\]+", match["$module"])[-1]
     # Each name is on a line of its own, and can have `as` after it.
     return module, set(re.findall(r"^[^\s\\]+", match["$$names"], re.MULTILINE))
+
+
+def _attribute_name(attribute: PythonCstNode) -> str:
+    """Return the name that attribute reads, such as `T` for `(types.T)`."""
+    return [child.name for child in attribute.children if child.parser_kind == "Name"][-1]
 
 
 def _string_value(string: str) -> str:
