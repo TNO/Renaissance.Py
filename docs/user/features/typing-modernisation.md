@@ -49,7 +49,7 @@ def first[T](items: list[T]) -> T:
 | `--report FILE`   | Write a [report](#feature-typing-modernisation-report) to this `.md` file, and overwrite it   |
 
 `--select`, `--ignore` and `--exclude` take one or more values, separated by commas, and can be repeated.
-In a directory, hidden files and directories, `venv` and `__pycache__` are skipped.
+In a directory, hidden files and directories, `venv` and `__pycache__` are skipped, and so is a link to a file outside it.
 
 ### Rules { #feature-typing-modernisation-rules }
 
@@ -75,12 +75,13 @@ An unused import stays when another file of the project can use its name.
 - The changed and failed files are printed, with a commit message that sums up the changes.
 - When a recipe fails on a file, the file gets the content from before that recipe back.
   No other recipe runs on it, and the other files are modernised as usual.
+  The `ruff` rules still clean up what earlier recipes changed in it.
 
 | Exit code | Meaning                                                                             |
 | --------- | ----------------------------------------------------------------------------------- |
 | 0         | Every recipe ran, also when it left something unchanged                             |
 | 2         | An argument is wrong or `ruff` rejects the settings of the project; nothing changed |
-| 3         | A recipe failed on at least one file                                                |
+| 3         | A recipe failed on at least one file, or `ruff` failed after the recipes            |
 
 ### Report { #feature-typing-modernisation-report }
 
