@@ -71,7 +71,7 @@ class _Step(NamedTuple):
     minimum: tuple[int, int] = PEP_695_MINIMUM
 
 
-_TYPE_PARAMETER_LIST = r"\b(?:def|class)\b[^(:\[]*\["
+_TYPE_PARAMETER_LIST = r"\b(?:def|class)[\s\\]+[^\s\\(:\[]+[\s\\]*\["
 # In this order, each recipe also handles what the ones before it leave behind.
 _STEPS = (
     _Step(Rule.SELF_TYPE, "Use Self in {} method|", SelfType, rf"TypeVar|{_TYPE_PARAMETER_LIST}"),
