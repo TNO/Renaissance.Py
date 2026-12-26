@@ -162,11 +162,18 @@ class TestRuffCleanup:
         with pytest.raises(RuntimeError, match="Failed to"):
             _fix_and_format(cleanup, file)
 
-    def test_raises_when_ruff_is_killed(self, tmp_path: Path, mocker: MockerFixture) -> None:
-        """A ruff that stops without a result is an error, and does not count as one that finds nothing."""
+    @pytest.mark.parametrize(
+        "output",
+        [
+            pytest.param("", id="without-output"),
+            pytest.param("[]", id="after-its-output"),
+        ],
+    )
+    def test_raises_when_ruff_is_killed(self, tmp_path: Path, mocker: MockerFixture, output: str) -> None:
+        """A ruff that is killed is an error, and does not count as one that finds nothing."""
         file = tmp_path / "module.py"
         file.write_text(CLEAN)
-        mocker.patch("subprocess.run", return_value=CompletedProcess([], returncode=-25, stdout="", stderr=""))
+        mocker.patch("subprocess.run", return_value=CompletedProcess([], returncode=-25, stdout=output, stderr=""))
         with pytest.raises(RuntimeError, match="exit code -25"):
             RuffCleanup(tmp_path, [file], (3, 12))
 
