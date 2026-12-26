@@ -18,7 +18,8 @@ lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 UNUSED_IMPORT = "F401"
 UNSORTED_IMPORTS = "I001"
 UNFORMATTED = "unformatted"
-RUFF_FAILED = 2
+# These options overrule a project that sets `fix` or `fix-only`.
+WITHOUT_FIXES = ("--no-fix", "--no-fix-only")
 
 
 class _Finding(NamedTuple):
@@ -46,7 +47,7 @@ class RuffCleanup:
         """
         self._root = root
         self._check = ("check", "--target-version", f"py{min_python[0]}{min_python[1]}")
-        imports = self._ruff([*self._check, "--select", f"{UNUSED_IMPORT},{UNSORTED_IMPORTS}"], files)
+        imports = self._ruff([*self._check, *WITHOUT_FIXES, "--select", f"{UNUSED_IMPORT},{UNSORTED_IMPORTS}"], files)
         layout = self._ruff(["format", "--check"], files)
         # A file that ruff cannot read or parse has a finding with another code, and is not clean in any way.
         others = {finding.file for finding in [*imports, *layout] if finding.code not in {UNUSED_IMPORT, UNSORTED_IMPORTS, UNFORMATTED}}
@@ -66,7 +67,7 @@ class RuffCleanup:
         """
         paths = [file.resolve() for file in files]
         without_unused = self._clean_before(UNUSED_IMPORT, paths)
-        unused = self._ruff([*self._check, "--select", UNUSED_IMPORT], without_unused)
+        unused = self._ruff([*self._check, *WITHOUT_FIXES, "--select", UNUSED_IMPORT], without_unused)
         needed = {finding.file for finding in unused if any(is_used_elsewhere(finding.file, name) for name in _names(finding))}
         self._ruff([*self._check, "--fix", "--select", UNUSED_IMPORT], [file for file in without_unused if file not in needed])
         self._ruff([*self._check, "--fix", "--select", UNSORTED_IMPORTS], self._clean_before(UNSORTED_IMPORTS, paths))
@@ -88,26 +89,31 @@ class RuffCleanup:
         """Run ruff with arguments on files, and return what it reports.
 
         Raises:
-            RuntimeError: If ruff fails.
+            RuntimeError: If ruff fails, or if the path of a file has a line break.
 
         """
         if not files:
             return []
+        paths = [str(file.resolve()) for file in files]
+        # In the file list, each line is a path.
+        if any("\n" in path for path in paths):
+            message = "ruff cannot run on a path with a line break"
+            raise RuntimeError(message)
         with TemporaryDirectory() as directory:
             # The files can be too many for a command line.
             file_list = Path(directory) / "files.txt"
-            file_list.write_text("\n".join(str(file.resolve()) for file in files))
+            file_list.write_text("\n".join(paths))
             options = ["--force-exclude", "--no-cache", "--output-format", "json", f"@{file_list}"]
             # With -P, Python does not take a `ruff.py` in the root of the project for ruff.
             result = subprocess.run(  # noqa: S603 (fixed arguments plus the caller's paths, no shell)
                 [sys.executable, "-P", "-m", "ruff", *arguments, *options], capture_output=True, text=True, check=False, cwd=self._root
             )
-        # Ruff also exits with 2 for a file that it cannot read or parse, but then reports that as a finding.
-        cannot_run = result.returncode == RUFF_FAILED and not result.stdout
+        # Ruff also exits with an error code when it has findings, but then it prints them.
+        cannot_run = result.returncode != 0 and not result.stdout
         # For a fixed file that it cannot write, `ruff check` only prints a warning.
         cannot_write = "--fix" in arguments and "Failed to lint" in result.stderr
         if cannot_run or cannot_write:
-            message = f"ruff failed: {result.stderr.strip()}"
+            message = f"ruff failed with exit code {result.returncode}: {result.stderr.strip()}"
             raise RuntimeError(message)
         return [
             _Finding(
