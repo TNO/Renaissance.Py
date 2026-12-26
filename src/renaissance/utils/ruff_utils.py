@@ -108,8 +108,9 @@ class RuffCleanup:
             result = subprocess.run(  # noqa: S603 (fixed arguments plus the caller's paths, no shell)
                 [sys.executable, "-P", "-m", "ruff", *arguments, *options], capture_output=True, text=True, check=False, cwd=self._root
             )
-        # Ruff also exits with an error code when it has findings, but then it prints them.
-        cannot_run = result.returncode != 0 and not result.stdout
+        # Ruff also exits with 1 or 2 when it has findings, but then it prints them.
+        has_findings = result.returncode in {1, 2} and result.stdout
+        cannot_run = result.returncode != 0 and not has_findings
         # For a fixed file that it cannot write, `ruff check` only prints a warning.
         cannot_write = "--fix" in arguments and "Failed to lint" in result.stderr
         if cannot_run or cannot_write:
