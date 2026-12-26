@@ -54,6 +54,7 @@ class TestUsesElsewhere:
             pytest.param("from pkg import types\nx = getattr(types, ('T'))\n", id="getattr-with-parentheses"),
             pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
             pytest.param(f"{DECLARATION}x = getattr(types, 'T')\n", id="getattr-next-to-its-own-declaration"),
+            pytest.param("from pkg import types\nT = bytes(b'T')\nx = getattr(types, 'T')\n", id="getattr-next-to-bytes"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:

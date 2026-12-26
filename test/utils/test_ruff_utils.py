@@ -6,10 +6,12 @@
 
 """Tests for RuffCleanup."""
 
+from subprocess import CompletedProcess
 lazy from pathlib import Path
 
 import pytest
 from hamcrest import assert_that, equal_to
+lazy from pytest_mock import MockerFixture
 
 from renaissance.utils.ruff_utils import RuffCleanup
 
@@ -115,6 +117,19 @@ class TestRuffCleanup:
         cleanup.format([])
         assert_that(file.read_text(), equal_to(UNUSED_IMPORT + UNFORMATTED))
 
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            pytest.param("fix = true\n", id="fix"),
+            pytest.param("fix-only = true\n", id="fix-only"),
+        ],
+    )
+    def test_checks_without_fixing(self, tmp_path: Path, settings: str) -> None:
+        """Settings that make ruff fix what it finds change nothing before it is known what other files use."""
+        (tmp_path / "ruff.toml").write_text(settings)
+        assert_that(_clean_up(tmp_path, UNUSED_IMPORT, UNUSED_IMPORT), equal_to(UNUSED_IMPORT))
+        assert_that(_clean_up(tmp_path, CLEAN, UNUSED_IMPORT, used_elsewhere="sys"), equal_to(UNUSED_IMPORT))
+
     def test_does_not_run_code_of_the_project(self, tmp_path: Path) -> None:
         """A file of the project that is named like ruff is not run in its place."""
         (tmp_path / "ruff.py").write_text("raise SystemExit(1)\n")
@@ -146,6 +161,19 @@ class TestRuffCleanup:
         file.chmod(0o444)
         with pytest.raises(RuntimeError, match="Failed to"):
             _fix_and_format(cleanup, file)
+
+    def test_raises_when_ruff_is_killed(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """A ruff that stops without a result is an error, and does not count as one that finds nothing."""
+        file = tmp_path / "module.py"
+        file.write_text(CLEAN)
+        mocker.patch("subprocess.run", return_value=CompletedProcess([], returncode=-25, stdout="", stderr=""))
+        with pytest.raises(RuntimeError, match="exit code -25"):
+            RuffCleanup(tmp_path, [file], (3, 12))
+
+    def test_raises_for_a_path_with_a_line_break(self, tmp_path: Path) -> None:
+        """A path that ruff would read as two paths, of which one can be outside the project, is an error."""
+        with pytest.raises(RuntimeError, match="line break"):
+            RuffCleanup(tmp_path, [tmp_path / "a\n..", tmp_path / "module.py"], (3, 12))
 
     def test_raises_when_ruff_cannot_use_the_settings(self, tmp_path: Path) -> None:
         """Settings that ruff rejects are reported before anything changes."""
