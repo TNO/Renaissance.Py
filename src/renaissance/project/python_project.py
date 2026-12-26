@@ -9,7 +9,6 @@
 import re
 from collections import Counter
 from pathlib import Path
-from string import ascii_letters
 from typing import NamedTuple
 lazy from collections.abc import Sequence
 
@@ -125,5 +124,5 @@ def _attribute_name(attribute: PythonCstNode) -> str:
 
 
 def _string_value(string: str) -> str:
-    """Return the text between the quotes of string, without its prefix."""
-    return string.lstrip(ascii_letters).strip("'\"")
+    """Return the text between the quotes of string, or string itself if it has a prefix, as in `b"T"`."""
+    return string.strip("'\"")
