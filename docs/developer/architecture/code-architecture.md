@@ -42,8 +42,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 1. AST Nodes are read only and immutable.
 
-1. AST Nodes are navigable, so parent must be present (except for the ATU / top node) and children are always present
-   (although it might be an empty list).
+1. AST Nodes are navigable, so parent must be present (except for the ATU / top node)
+   and children are always present (although it might be an empty list).
    The root reachable via `parent` is also used to guarantee that the rewriter and the parser agree on node positions,
    see [Position consistency](position-consistency.md).
 
@@ -70,11 +70,12 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
     1. Layers that are meant to be extended by third parties
        (currently: parser integrations, under `src/renaissance/integrations/`)
-       use an **extendable directory structure**: one subdirectory per contribution
-       (e.g., one per parser), added alongside the existing ones without modifying the core or other contributions.
+       use an **extendable directory structure**: one subdirectory per contribution (e.g., one per parser),
+       added alongside the existing ones without modifying the core or other contributions.
 
     1. A contribution subdirectory may carry its own license, distinct from the repository's overall license
-       (via a `LICENSE` file and/or SPDX headers scoped to that subdirectory) - e.g., for an integration that wraps a GPL or proprietary parser.
+       (via a `LICENSE` file and/or SPDX headers scoped to that subdirectory) - e.g.,
+       for an integration that wraps a GPL or proprietary parser.
 
     1. See [ADR 14](adr/14_code_repositories.md) for the full rationale and the directory layout
        (`renaissance` core, `integrations/<parser>`, `recipes/<language>`, `rejuvenation/<language>`).

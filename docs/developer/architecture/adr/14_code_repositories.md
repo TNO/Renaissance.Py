@@ -43,8 +43,7 @@ The project consists of four conceptually distinct layers:
 1. **Integrations** — parser-specific bridges
    (tree-sitter, Clang, Python's `ast` module, …) that make a parser's native nodes conform to the core's node `Protocol` (see ADR 03).
    An integration may be implemented as a wrapper, an adapter,
-   or by extending the foreign node type directly to satisfy the protocol via duck typing
-   (see ADR 06);
+   or by extending the foreign node type directly to satisfy the protocol via duck typing (see ADR 06);
    the choice of technique is an implementation detail internal to the integration, not a distinguishing factor at the directory level.
 1. **Recipes** — libraries of shared transformations, reused across multiple rejuvenations.
    A recipe is more powerful than a single find / filter / modify rule:
@@ -79,9 +78,8 @@ so third parties can contribute a layer instance as a new subdirectory, alongsid
   (today: integrations) is a directory containing **one subdirectory per contribution** (e.g., one subdirectory per parser integration).
   Adding a new contribution means adding a new subdirectory alongside the existing ones —
   it must not require changes to the core or to other contributions.
-- Directory names must **clearly describe their contents**, following the same naming convention as the conceptual layers: `renaissance`
-  (the core),
-  `integrations/<parser>` (one per parser), `recipes/<language>`
+- Directory names must **clearly describe their contents**, following the same naming convention as the conceptual layers:
+  `renaissance` (the core), `integrations/<parser>` (one per parser), `recipes/<language>`
   (one per language, see [Alternatives considered](#alternatives-considered) on per-integration scoping),
   and `rejuvenation/<language>` (one per language).
 - Each contribution subdirectory **may carry its own license**, distinct from the repository's overall license,
@@ -96,8 +94,8 @@ so third parties can contribute a layer instance as a new subdirectory, alongsid
 
 - Define a stable, versioned **integration API**
   (a set of `Protocol` / abstract base classes) in `renaissance` that all integration subdirectories must satisfy.
-- Declare per-integration dependencies (e.g., `clang`, `tree-sitter`) as optional dependency groups / extras
-  (see ADR 07), so that installing the package does not force every user to pull in every parser's dependencies.
+- Declare per-integration dependencies (e.g., `clang`, `tree-sitter`) as optional dependency groups / extras (see ADR 07),
+  so that installing the package does not force every user to pull in every parser's dependencies.
 - Use the integration API version as the compatibility contract between the core and integrations; bump it on breaking changes.
 - Document the integration API in `renaissance`
   so external contributors can develop an integration subdirectory without needing to understand the rest of the codebase.
@@ -208,15 +206,13 @@ Revision history:
 
 - 2026-03-27: Converted GitHub issue to ADR template.
 - 2026-03-28: Executed the rename to match this ADR: `src/renaissance/impl/` → `src/renaissance/integrations/`,
-  `src/renaissance/refactoring/` → `src/renaissance/recipes/`
-  (with matching renames under `test/`),
-  and nested the Python integration one level deeper as `integrations/python/ast/` to name the specific parser option
-  (stdlib `ast`) used, leaving room for sibling parser options under `integrations/python/`.
+  `src/renaissance/refactoring/` → `src/renaissance/recipes/` (with matching renames under `test/`),
+  and nested the Python integration one level deeper as `integrations/python/ast/` to name the specific parser option (stdlib `ast`) used,
+  leaving room for sibling parser options under `integrations/python/`.
   Status changed to Accepted; this ADR now describes the current codebase, not a future target.
 - 2026-09-02: Renamed "generic functionality" to "parser-agnostic core" and "adapters" to "integrations"
   (to cover wrappers, adapters, and duck typing alike); added rules and refactoring-examples layers.
-- 2026-09-03: Named the parser-agnostic core layer "Renaissance", renamed "rules" to "recipes"
-  (a recipe combines multiple rules),
+- 2026-09-03: Named the parser-agnostic core layer "Renaissance", renamed "rules" to "recipes" (a recipe combines multiple rules),
   and renamed "refactoring examples" to "rejuvenations"
   (a broader layer covering requirement-, business-, transpilation-, and migration-driven change, of which examples are only one instance).
   Removed the claim that the names *rejuvenation* and *renaissance* do not communicate what belongs where,

@@ -14,14 +14,14 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 ## Purpose
 
-Document the design decisions that guarantee that the [rewrite](modify.md) step and the parser agree on what a node's position
-(offset, length) in the source text means.
+Document the design decisions that guarantee that the [rewrite](modify.md) step
+and the parser agree on what a node's position (offset, length) in the source text means.
 
 ## Scope
 
 This document covers how a node's position is bound to the source buffer it was computed from,
-so that a rewrite can never apply a position under a different assumption
-(encoding, unit, or buffer) than the one the parser used when it built the node.
+so that a rewrite can never apply a position under a different assumption (encoding, unit, or buffer) than the one the parser used
+when it built the node.
 
 It does not cover how multiple changes are combined
 once their positions are known to be consistent - see [Rewrite semantics](rewrite-semantics.md) for that.
@@ -49,8 +49,8 @@ If the rewriter's view of the content (e.g. a sequence of bytes) differs from th
 (e.g. a sequence of characters, or vice versa),
 a position that is valid under one view need not be valid, or may refer to a different location,
 under the other - see [Matching](../../user/concepts/matching.md)
-for how the same text yields different results depending on the conceptual view
-(e.g. granularity) chosen; a byte-based view and a character-based view of the same text are exactly such differing views.
+for how the same text yields different results depending on the conceptual view (e.g. granularity) chosen;
+a byte-based view and a character-based view of the same text are exactly such differing views.
 
 #### Decision - Adapter exposes the parser's view
 

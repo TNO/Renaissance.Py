@@ -43,8 +43,8 @@ Do **not** add:
 
 - General English words that need no special definition in this project.
 - Implementation-specific identifiers (class names, function names) — define those inline in the relevant architecture or module page.
-- Abbreviations that are standard in software engineering without a project-specific meaning
-  (e.g., *API*, *CI*), unless the project assigns them a particular meaning.
+- Abbreviations that are standard in software engineering without a project-specific meaning (e.g., *API*, *CI*),
+  unless the project assigns them a particular meaning.
 
 ---
 

@@ -103,8 +103,8 @@ A method stays unchanged when:
 - its class is a metaclass or is generic over `T`, as in `class Box(Generic[T])` or `class Box[T]`;
 - a class or function around it binds the name `T`, such as a `T = TypeVar(...)` in the class body;
 - the `TypeVar` has constraints, a keyword other than `bound`, or a bound that is not the class or one of its bases;
-- the type parameter has constraints (`[T: (A, B)]`), a default (`[T = Shape]`), is a `*T` or `**T`, or is used by another type parameter
-  (`[T, U: list[T]]`);
+- the type parameter has constraints (`[T: (A, B)]`), a default (`[T = Shape]`), is a `*T` or `**T`,
+  or is used by another type parameter (`[T, U: list[T]]`);
 - `T` is used in the body, or in a string with more than its name, as in `"list[T]"`;
 - `T` is a value in an annotation, as in `Literal["T"]` or `Annotated[int, "T"]`;
 - the module binds a name `Self` that is not `typing`'s, also as a type parameter (`class Shape[Self]`).

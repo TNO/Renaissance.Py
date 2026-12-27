@@ -83,8 +83,8 @@ Three cases
 
 ## Scenario: Placeholders for keyword arguments
 
-- `**$$kws` in `class $c($$bases, **$$kws):` or `f($$args, **$$kws)` matches any number of keyword arguments of a class
-  or a call, named (`metaclass=M`) or unpacked (`**options`), and captures each one as an AST node.
+- `**$$kws` in `class $c($$bases, **$$kws):` or `f($$args, **$$kws)` matches any number of keyword arguments of a class or a call,
+  named (`metaclass=M`) or unpacked (`**options`), and captures each one as an AST node.
 - A single keyword argument written with placeholders, such as `$kw=$v`, matches exactly one named keyword argument,
   not an unpacked one such as `**options`.
 - `$$names=$$values` in a call also matches exactly one keyword argument, since a keyword argument has one name and one value.
