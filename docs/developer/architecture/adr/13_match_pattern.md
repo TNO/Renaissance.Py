@@ -35,8 +35,8 @@ Authors:
 
 The goal of this ADR is to define the design of match patterns in the Renaissance project.
 
-A match pattern is a source-code snippet that may contain **placeholders** — special names prefixed with `$` (single node) or `$$`
-(sequence of nodes).
+A match pattern is a source-code snippet that may contain **placeholders** —
+special names prefixed with `$` (single node) or `$$` (sequence of nodes).
 Patterns are used to find and transform code in a language-agnostic way.
 Two design questions drive this ADR:
 
@@ -71,10 +71,10 @@ Two design questions drive this ADR:
 
 - Implement `getPlaceholderName(node) -> str | None` recursively:
   return the placeholder name if the node's entire concrete syntax is a single `$`-prefixed name; otherwise return `None`.
-- When binding a repeated placeholder, use structural comparison
-  (compare the unparse of each bound node), not `isinstance` / class identity.
-- Parse patterns in a dedicated syntactic context (statement, expression, declaration) to avoid ambiguity; see ADR 12
-  (Patterns are not nodes) for the `Pattern` + `SyntacticKind` design.
+- When binding a repeated placeholder, use structural comparison (compare the unparse of each bound node),
+  not `isinstance` / class identity.
+- Parse patterns in a dedicated syntactic context (statement, expression, declaration) to avoid ambiguity;
+  see ADR 12 (Patterns are not nodes) for the `Pattern` + `SyntacticKind` design.
 - Sequence placeholders (`$$`) must be matched greedily against sibling lists,
   subject to the constraints of surrounding fixed nodes in the pattern.
 - Equivalent-code normalization is applied before structural comparison; maintain a normalization table per language frontend.

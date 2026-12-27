@@ -36,8 +36,9 @@ The goal of this ADR is to create an implementation of renaissance that feels na
 and reduce the verbosity without misusing the original meanings.
 
 Nodes should integrate naturally with Python idioms and be easy to inspect, compare, iterate, and hash when appropriate.
-Using Python's special methods (``__repr__``, ``__eq__``, ``__hash__``, ``__str__``, ``__len__``, ``__iter__``, ``__getitem__``,
-``__contains__``, etc.) gives predictable, idiomatic behavior.
+Using Python's special methods
+(``__repr__``, ``__eq__``, ``__hash__``, ``__str__``, ``__len__``, ``__iter__``, ``__getitem__``, ``__contains__``, etc.)
+gives predictable, idiomatic behavior.
 
 ## Decision
 

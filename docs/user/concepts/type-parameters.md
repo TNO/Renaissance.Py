@@ -69,7 +69,7 @@ Three kinds of type parameter exist:
 
 ## Notes
 
-- A [PEP 695](https://peps.python.org/pep-0695/) type parameter is also a `TypeVar`, `TypeVarTuple` or `ParamSpec` object at runtime
-  (see `__type_params__`).
+- A [PEP 695](https://peps.python.org/pep-0695/) type parameter is also a `TypeVar`,
+  `TypeVarTuple` or `ParamSpec` object at runtime (see `__type_params__`).
   This is why "TypeVar" is often used for all three kinds.
 - The documentation says *type parameter* for the general case and *type variable* only for the single-type kind.

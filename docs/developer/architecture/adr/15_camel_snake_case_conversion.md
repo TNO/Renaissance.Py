@@ -22,12 +22,12 @@ Authors:
 `renaissance.utils.text_utils` provides `snake_case()`,
 used by `PythonRefactoring.process()` to resolve a recipe class name to its module path via `importlib`.
 A sibling `camel_case()` helper had no caller besides its own tests.
-Issue #146 asked whether `camel_case()` should be removed, and whether `snake_case()` should split a word on a digit
-(`Unit2Pytest` -> `unit2pytest`) or keep the digit attached (`unit2_pytest`).
+Issue #146 asked whether `camel_case()` should be removed,
+and whether `snake_case()` should split a word on a digit (`Unit2Pytest` -> `unit2pytest`) or keep the digit attached (`unit2_pytest`).
 
 A well-supported library ([`camel-converter`](https://pypi.org/project/camel-converter/)) was considered instead of a hand-rolled converter,
-but its default `to_snake()` splits every uppercase letter individually, breaking multi-letter acronyms this codebase relies on
-(see Example).
+but its default `to_snake()` splits every uppercase letter individually,
+breaking multi-letter acronyms this codebase relies on (see Example).
 PR #147 kept the project's own implementation and removed `camel_case()` as dead code.
 
 Two recipes used a digit as a stand-in for "to": `taut2pyunit.py` (`Taut2Pyunit`) and `unit2pytest.py` (`Unit2Pytest`).
@@ -41,10 +41,10 @@ Pierre approved Quinn's suggestion, on the PR #147 review thread, to spell `Pyun
 - **Rule A** (`snake_case()` itself): a digit stays attached to its word, never splits on its own — `Base64Encode` -> `base64_encode`,
   `HTML5Parser` -> `html5_parser`.
   Unchanged from PR #147.
-- `snake_case()` is also robust on input that is already snake_case — it leaves it unchanged
-  (`already_snake` -> `already_snake`), so it is safe to call on a name without checking its casing first.
-- **Naming guideline** (for names contributors choose, e.g. recipe/class/function names): avoid using a digit as a stand-in for a word
-  (no `2` for "to").
+- `snake_case()` is also robust on input that is already snake_case — it leaves it unchanged (`already_snake` -> `already_snake`),
+  so it is safe to call on a name without checking its casing first.
+- **Naming guideline** (for names contributors choose, e.g. recipe/class/function names):
+  avoid using a digit as a stand-in for a word (no `2` for "to").
   Spell it out.
   Applied to every current offender:
     - `Taut2Pyunit` -> `TautToPythonUnittest` (`taut_to_python_unittest.py`)

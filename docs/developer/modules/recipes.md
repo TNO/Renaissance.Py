@@ -49,8 +49,8 @@ The feature pages describe what they change and refuse; this page says where it 
   shared by `PrivateTypeParameterCheck` and `SelfType`.
 - `src/renaissance/utils/cst_utils.py`: a module's top-level statements,
   the names they read or bind and the comment trailing a statement's line.
-- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
-  (`ruff format`), which the CLI runs on the changed files.
+- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`)
+  and `run_ruff_format` (`ruff format`), which the CLI runs on the changed files.
 - `src/rejuvenation/migration_type_recipes.py`: the CLI.
   It sets the recipe attributes, orders and repeats the files with `ProjectImportGraph`, runs the `ruff` step and writes the report.
 
@@ -200,8 +200,9 @@ would appear twice in its brackets, or is used
 (`_names_used`, which also parses strings and reads `global` and `nonlocal`) or bound (`bound_names`) in the definition.
 That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`.
 It also refuses them when a decorator or parameter default reads an old name (`_names_read_outside_the_type_parameters`),
-when a use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name
-but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound, a base class or a `type` statement.
+when a use is a string that cannot be rewritten (`_can_rename_in`),
+or when a string holds an old name but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound,
+a base class or a `type` statement.
 The decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope,
 so `referenced_by` lists their reads of the old name as uses.
 `run` collects the renames by offset before it replaces anything,
@@ -295,8 +296,8 @@ The feature page shows what each case does to the user's code, mostly under *Kno
   One that nothing in the project uses is removed, even if other projects import it; `--ignore` keeps such a file.
 - A name used only in the string value of a `TypeAlias` is not a use for `uses_of`, so its declaration is removed.
 - `Unpack[Ts]` → `*Ts` is left to `ruff`'s `UP044`, see [Rejected recipes](rejected-recipes.md).
-- A statement on the same line as a removed declaration or a replaced import
-  (`T = TypeVar("T"); x = 1`) is written back wrongly, a syntax error.
+- A statement on the same line as a removed declaration or a replaced import (`T = TypeVar("T"); x = 1`) is written back wrongly,
+  a syntax error.
   `ruff`'s `E702` flags such lines.
 - Without the `ruff` step (`--no-ruff`, or the recipe used as a library), the added imports are not merged or sorted.
 - A decorator or a parameter default that reads `T` is evaluated outside the new type parameter's scope, but libcst places it inside,

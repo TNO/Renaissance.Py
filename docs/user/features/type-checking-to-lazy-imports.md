@@ -43,8 +43,8 @@ Before 3.15, `lazy` is a syntax error.
 
 ## Outputs / effects
 
-- A block `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` or `if False:`
-  (the older form) is replaced by its imports, each with `lazy` in front and dedented to module level.
+- A block `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` or `if False:` (the older form) is replaced by its imports,
+  each with `lazy` in front and dedented to module level.
   An import that is already lazy keeps a single `lazy`.
 - The file is changed in place.
 - `from typing import TYPE_CHECKING` stays.
@@ -56,8 +56,8 @@ Before 3.15, `lazy` is a syntax error.
   A comment above the `if`, a comment after an import and a comment between two imports are kept.
 - A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep their indentation.
   The code stays valid, and `ruff format` dedents them.
-- A file that starts with a UTF-8 byte order mark is not converted: parsing it raises a `SyntaxError`
-  ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
+- A file that starts with a UTF-8 byte order mark is not converted:
+  parsing it raises a `SyntaxError` ([#153](https://github.com/TNO/Renaissance.Py/issues/153)).
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.

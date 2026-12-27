@@ -50,9 +50,8 @@ Ruff's `CPY001` rule recognises the result as a copyright notice by `TNO`, as co
 Only files that git tracks are considered.
 Two kinds of tracked files are skipped:
 
-- the files matched by `EXCLUDED` in the script, each with the reason: files without comment syntax
-  (JSON, `docs/TODO`),
-  binary files, generated files (`uv.lock`), and legal texts that must stay as they are (`LICENSE`, `CLA.md`, `COPYRIGHT.txt` itself);
+- the files matched by `EXCLUDED` in the script, each with the reason: files without comment syntax (JSON, `docs/TODO`), binary files,
+  generated files (`uv.lock`), and legal texts that must stay as they are (`LICENSE`, `CLA.md`, `COPYRIGHT.txt` itself);
 - the test inputs, listed under `[tool.ruff] extend-exclude` in `pyproject.toml`.
   Tests may assert their content, including line numbers, so neither Ruff nor any guard rail may change them.
   The script reads Ruff's list and matches it the way Ruff does: a pattern without a slash matches any path component,
@@ -127,8 +126,8 @@ What to do for each reason:
 
 If `COPYRIGHT.txt` was edited first, the files now hold a notice that differs from it,
 which `check` and `insert` report as modified or outdated.
-To recover, restore the previous version with `git restore COPYRIGHT.txt`
-(or `git show HEAD:COPYRIGHT.txt`), run `remove`, apply the edit again, and run `insert`.
+To recover, restore the previous version with `git restore COPYRIGHT.txt` (or `git show HEAD:COPYRIGHT.txt`), run `remove`,
+apply the edit again, and run `insert`.
 
 `COPYRIGHT.txt` must start with a non-empty line and must not contain trailing whitespace or `-->`,
 which would end the comment in Markdown files; otherwise the tool stops with exit code 2 before it touches a file.

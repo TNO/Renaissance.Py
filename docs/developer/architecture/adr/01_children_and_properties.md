@@ -72,8 +72,8 @@ class NodeProtocol(Protocol):
 
 ## Rationale
 
-This separation makes the AST easier to reason about, enables targeted transformations
-(structure vs. metadata), and supports sharing strategies.
+This separation makes the AST easier to reason about, enables targeted transformations (structure vs. metadata),
+and supports sharing strategies.
 
 ## Consequences
 

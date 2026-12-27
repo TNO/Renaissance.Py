@@ -32,8 +32,8 @@ such as [halting](https://en.wikipedia.org/wiki/Halting_problem), are undecidabl
 When a user combines multiple filter functions into a single filter function that user also becomes responsible
 for the diagnostics of the combination.
 
-When a framework allows the combination of filter functions
-(under the `and` operator), the framework can also provide the diagnostics for the combination.
+When a framework allows the combination of filter functions (under the `and` operator),
+the framework can also provide the diagnostics for the combination.
 
 ### Decision
 

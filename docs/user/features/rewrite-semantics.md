@@ -189,10 +189,10 @@ The expected output is `exp(abs(a) + b)` and NOT `abs(exp(a) + b)`.
 ## Scenario: Combination of insertions at a shared sibling boundary
 
 See the concept page for the general rule and an illustration of
-[insertions at a shared sibling boundary](../concepts/rewrite-semantics.md#rewrite-semantics-append-prepend): any text inserted at the end
-of a sibling (append text, or a surround's after-text) always precedes any text inserted at the start of the next, consecutive sibling
-(prepend text, or a surround's before-text), for all four combinations of the two operators — append/prepend, append/surround,
-surround/prepend, and surround/surround — and regardless of collection order.
+[insertions at a shared sibling boundary](../concepts/rewrite-semantics.md#rewrite-semantics-append-prepend):
+any text inserted at the end of a sibling (append text, or a surround's after-text) always precedes any text inserted at the start of the
+next, consecutive sibling (prepend text, or a surround's before-text), for all four combinations of the two operators — append/prepend,
+append/surround, surround/prepend, and surround/surround — and regardless of collection order.
 
 | BDD keyword | step description                                                                                                                          |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

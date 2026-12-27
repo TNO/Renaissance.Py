@@ -141,8 +141,8 @@ The repository contains [.vscode/settings.json](.vscode/settings.json), which co
 apply ruff's fixes, and sort imports on save, to write LF line endings, and to run the tests with pytest.
 To use it:
 
-- Install the VS Code extensions for Python (`ms-python.python`), Ruff (`charliermarsh.ruff`), and, optionally, EditorConfig
-  (`EditorConfig.EditorConfig`); search for the identifier in the Extensions view (`Ctrl+Shift+X`).
+- Install the VS Code extensions for Python (`ms-python.python`), Ruff (`charliermarsh.ruff`), and, optionally,
+  EditorConfig (`EditorConfig.EditorConfig`); search for the identifier in the Extensions view (`Ctrl+Shift+X`).
   The EditorConfig extension is optional because the settings already set LF line endings and VS Code saves as UTF-8 by default.
 
 - Open the project folder with **File > Open Folder**, or run the following command in the project directory:

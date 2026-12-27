@@ -244,10 +244,9 @@ Summary of the rewrite-semantics
     * Any text inserted at the end of the preceding units
         (append text, or a surround's after-text)
         is always before any text inserted at the start of the following units (prepend text, or a surround's before-text)
-* Multiple applications rule - the direction depends on the operator: multiple prepends
-    (and surround before-texts)
-    follow the order of collection of the changes, while multiple appends
-    (and surround after-texts) follow the reversed order of collection.
+* Multiple applications rule - the direction depends on the operator:
+    multiple prepends (and surround before-texts) follow the order of collection of the changes,
+    while multiple appends (and surround after-texts) follow the reversed order of collection.
 
 ## Open points
 

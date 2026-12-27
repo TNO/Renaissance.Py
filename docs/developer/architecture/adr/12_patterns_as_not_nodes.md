@@ -39,10 +39,10 @@ In the current implementation a pattern is just an AST node.
 This is not desirable: while a pattern may be realized using an AST node under the hood,
 it may also carry additional information that has no place in a plain AST node.
 
-For example, to pattern-match `create_expression('$x')` it is convenient for the pattern to also record the desired syntactic kind
-(expression, statement, declaration, …).
-Without that extra information the correct kind must be inferred from the surrounding context — which is possible in most cases
-(as demonstrated by an earlier prototype) but is fragile and adds complexity to the matcher.
+For example, to pattern-match `create_expression('$x')` it is convenient
+for the pattern to also record the desired syntactic kind (expression, statement, declaration, …).
+Without that extra information the correct kind must be inferred from the surrounding context —
+which is possible in most cases (as demonstrated by an earlier prototype) but is fragile and adds complexity to the matcher.
 
 Having a separate `Pattern` type that wraps an AST node and adds metadata makes both the code factory
 and the pattern factory first-class concepts with clearly separated responsibilities.

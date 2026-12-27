@@ -216,8 +216,8 @@ m.span("w"), m.span("r1"), m.span("r2")  # (4, 7), (8, 11), (12, 15)
 - Use `re.VERBOSE` for complex patterns, so they can contain whitespace and comments.
 - Prefer named groups over numbered groups for readability and stability.
 - Escape literal and user-supplied text with `re.escape()`.
-- Use `fullmatch` for validation; use `\A` and `\z`
-  (`\Z` before Python 3.14) to anchor at the start and end of the whole string, because `^` and `$` change meaning with `MULTILINE`.
+- Use `fullmatch` for validation; use `\A` and `\z` (`\Z` before Python 3.14) to anchor at the start and end of the whole string,
+  because `^` and `$` change meaning with `MULTILINE`.
 - Use non-capturing groups `(?:...)` when the capture is not needed.
 
 ### Text and encoding

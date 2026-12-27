@@ -14,8 +14,8 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 Rewrites legacy [type parameter](../concepts/type-parameters.md) declarations
 (`TypeVar`, `ParamSpec` and `TypeVarTuple`) to [PEP 695](https://peps.python.org/pep-0695/) syntax across a project.
-`ruff`'s `UP047` only does part of this: it skips imported type parameters, nested functions and
-(outside preview) `default=`, and keeps the old declaration.
+`ruff`'s `UP047` only does part of this: it skips imported type parameters, nested functions and (outside preview) `default=`,
+and keeps the old declaration.
 
 **Before:**
 
@@ -41,8 +41,8 @@ The tool runs four phases on each file:
 1. **Localize.**
    An import of a type parameter from another project file (`from shapes import T`) is replaced by a copy of its declaration.
 2. **Convert.**
-   Every function whose signature uses a declared type parameter gets its own `[T]`, with bound, constraints and `default=`
-   (`def f[T: str = str](...)`).
+   Every function whose signature uses a declared type parameter gets its own `[T]`, with bound,
+   constraints and `default=` (`def f[T: str = str](...)`).
    `covariant=` and `contravariant=` (on `TypeVar` and `ParamSpec`) are dropped.
    A nested function gets no `[T]` when an enclosing function uses `T` too, and neither do methods of a class generic over `T`
    (`class Box[T]`, `Generic[T]`, `Protocol[T]`).
