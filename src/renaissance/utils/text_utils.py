@@ -19,7 +19,7 @@ class TextUtils:
 
     @staticmethod
     def shift_left(text: str, shift: int, start_line: int = 0) -> str:
-        """Shifts each line of the given text to the left by the specified number of spaces. Only spaces are shifted."""
+        """Remove up to shift spaces and tabs from the start of each line of text from start_line."""
         # TODO(FrancescoPezzella): every line is shifted, also inside a multi-line string literal, changing its value.
         #  https://github.com/TNO/Renaissance.Py/issues/283
         if shift == 0:
@@ -55,16 +55,15 @@ class TextUtils:
         return text.strip()
 
     @staticmethod
-    def shift_right(text: str, shift: int, start_line: int = 0) -> str:
-        """Shifts each line of the given text to the right by the specified number of spaces."""
+    def shift_right(text: str, indent: str, start_line: int = 0) -> str:
+        """Put indent, which can have spaces and tabs, in front of each line of text from start_line that is not empty."""
         # TODO(FrancescoPezzella): every line is shifted, also inside a multi-line string literal, changing its value.
         #  https://github.com/TNO/Renaissance.Py/issues/283
-        if shift == 0:
+        if not indent:
             return text
         lines = text.split("\n")
-        spaces = " " * shift
         for idx, line in enumerate(lines[start_line:]):
-            lines[idx + start_line] = spaces + line if line else line
+            lines[idx + start_line] = indent + line if line else line
         return "\n".join(lines)
 
     @staticmethod
@@ -90,25 +89,6 @@ class TextUtils:
                 break
             indent += 1
         return indent - start_of_line
-
-    @staticmethod
-    def get_spaces_before(content: bytes, offset: int) -> int:
-        """Calculate the indentation level of a line in a byte string.
-
-        Args:
-            content (bytes): The byte string containing the text.
-            offset (int): The position within the byte string to start calculating the indentation from.
-
-        Returns:
-            int: The number of leading whitespace characters (tabs or spaces) from the start of the line to the given offset.
-
-        """
-        indent = offset - 1
-        while indent > 0:
-            if content[indent] not in b" \t":
-                break
-            indent -= 1
-        return offset - indent - 1
 
     @staticmethod
     def to_clipboard(text: str) -> None:
