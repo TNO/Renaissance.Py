@@ -27,7 +27,6 @@ from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.syntax_tree import ASTShower
 from renaissance.syntax_tree.ast_finder import find_nodes
-lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
 
 
 class TestPythonCstNode:
@@ -179,9 +178,10 @@ def test_load_builds_every_node_from_the_subclass(source: str, tmp_path: Path) -
         pending.extend(node.children)
 
 
-def _first_of_kind(code: str, parser_kind: str) -> NodeProtocol:
+def _first_of_kind(code: str, parser_kind: str) -> PythonCstNode:
     """Return the first node with parser_kind in the tree of code."""
-    return find_nodes(PythonCstNode.load_from_text(code), lambda node: node.parser_kind == parser_kind)[0]
+    nodes = find_nodes(PythonCstNode.load_from_text(code), lambda node: node.parser_kind == parser_kind)
+    return next(node for node in nodes if isinstance(node, PythonCstNode))
 
 
 class TestPythonCstNodeDescription:
@@ -253,6 +253,27 @@ class TestPythonCstNodeDescription:
 def test_the_code_of_a_list_item_ends_before_its_comma(code: str, parser_kind: str, signature: str) -> None:
     """The signature of an item in a list is its own code, without the comma after it."""
     assert_that(_first_of_kind(code, parser_kind).signature, equal_to(signature))
+
+
+@pytest.mark.parametrize(
+    ("code", "parameter"),
+    [
+        pytest.param("def f(a): pass", "a", id="name"),
+        pytest.param("def f(a: int, b): pass", "a: int", id="annotation"),
+        pytest.param("def f(a=1, b=2): pass", "a=1", id="default"),
+        pytest.param("lambda a=1: a", "a=1", id="lambda"),
+        pytest.param("def f(*a: int): pass", "*a: int", id="variadic"),
+        pytest.param("def f(é: 'é'): pass", "é: 'é'", id="non-ascii"),
+        pytest.param("def f(a: int = (1, 2) , b=2): pass", "a: int = (1, 2)", id="default-in-brackets"),
+        pytest.param("def f(\n    a: int = 1  # one\n): pass", "a: int = 1", id="comment-after-it"),
+        pytest.param("class C:\n    def f(a=(\n        1\n    ), b=2): pass", "a=(\n        1\n    )", id="indented-default"),
+        pytest.param("class C:\n    def f(a: (\n        int\n    )): pass", "a: (\n        int\n    )", id="indented-annotation"),
+    ],
+)
+def test_a_parameter_ends_after_its_annotation_and_default(code: str, parameter: str) -> None:
+    """The position of a parameter covers its annotation and default, but not the comma, space or comment after it."""
+    node = _first_of_kind(code, "Param")
+    assert_that(code.encode()[node.offset : node.end_offset].decode(), equal_to(parameter))
 
 
 def test_comments_around_a_statement_are_in_the_tree() -> None:
