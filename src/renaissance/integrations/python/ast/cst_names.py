@@ -23,6 +23,7 @@ from libcst import (
 )
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
+from renaissance.utils.ast_utils import traverse
 
 
 def variables(node: PythonCstNode) -> list[PythonCstNode]:
@@ -50,6 +51,13 @@ def expression_in_string(node: PythonCstNode) -> PythonCstNode | None:
         return PythonCstNode.load_from_text(f"[{value}\n]")
     except ParserSyntaxError, CSTLogicError, UnicodeEncodeError:
         return None
+
+
+def names_used(node: PythonCstNode) -> set[str]:
+    """Return the names of the variables in node, and of those in a string that holds an expression, such as an annotation."""
+    names = {variable.name for variable in variables(node)}
+    expressions = (expression_in_string(part) for part in traverse(node))
+    return names.union(*(names_used(expression) for expression in expressions if expression))
 
 
 def _label_in(node: CSTNode) -> CSTNode | None:

@@ -11,9 +11,9 @@ import re
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
-from renaissance.integrations.python.ast.cst_names import expression_in_string, variables
+from renaissance.integrations.python.ast.cst_names import expression_in_string, names_used, variables
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.python_refactoring import PythonRefactoring, captured
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.syntax_tree import ASTRewriter
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
@@ -72,7 +72,7 @@ class PrivateTypeParameterCheck(PythonRefactoring[PythonCstNode]):
 
         Also record the Outcome of each of its private type parameters.
         """
-        type_parameters = [node.children[0] for node in _captured(match, "$$tps")]
+        type_parameters = [node.children[0] for node in captured(match, "$$tps")]
         private = [node for node in type_parameters if _name(node).startswith("_")]
         if not private:
             return []
@@ -80,7 +80,7 @@ class PrivateTypeParameterCheck(PythonRefactoring[PythonCstNode]):
         #  a full-width letter, is not in `referenced_by` and keeps its underscore.
         #  https://github.com/Instagram/LibCST/issues/1514
         new_names = {_name(node): _name(node).lstrip("_") for node in private}
-        reason = self._reason_to_keep(match.nodes[0], _captured(match, *EVALUATED_OUTSIDE), type_parameters, new_names)
+        reason = self._reason_to_keep(match.nodes[0], captured(match, *EVALUATED_OUTSIDE), type_parameters, new_names)
         for node in private:
             self.record(_name(node), reason, kind=node.parser_kind)
         if reason:
@@ -102,7 +102,7 @@ class PrivateTypeParameterCheck(PythonRefactoring[PythonCstNode]):
             return UnsafeReason.FILE_HAS_BYTE_ORDER_MARK
         old_names = set(new_names)
         final_names = [new_names.get(_name(node), _name(node)) for node in type_parameters]
-        other_names = {name.lstrip("_") for name in _names_used(definition) - old_names}
+        other_names = {name.lstrip("_") for name in names_used(definition) - old_names}
         if (
             not all(new.isidentifier() and not keyword.iskeyword(new) for new in new_names.values())
             or len(set(final_names)) != len(final_names)
@@ -111,17 +111,12 @@ class PrivateTypeParameterCheck(PythonRefactoring[PythonCstNode]):
             return UnsafeReason.NEW_NAME_NOT_FREE
         # TODO(FrancescoPezzella): libcst takes `_T` in `@d(_T)` and in `y=_T` for the type parameter of `def f[_T](x, y=_T)`.
         #  https://github.com/Instagram/LibCST/issues/1505
-        if any(old_names & _names_used(node) for node in outside):
+        if any(old_names & names_used(node) for node in outside):
             return UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
         uses = [use for node in type_parameters if _name(node) in old_names for use in _uses(node)]
         if not all(_can_rename_in(use, old_names) for use in uses) or _has_unresolved_string(definition, old_names, uses):
             return UnsafeReason.USE_NOT_RENAMEABLE
         return None
-
-
-def _captured(match: PatternMatch, *placeholders: str) -> list[PythonCstNode]:
-    """Return the nodes that placeholders capture in match; a placeholder that its pattern does not have captures nothing."""
-    return [node for placeholder in placeholders for node in match.expansions.get(placeholder, [])]
 
 
 def _name(type_parameter: PythonCstNode) -> str:
@@ -132,13 +127,6 @@ def _name(type_parameter: PythonCstNode) -> str:
 def _uses(type_parameter: PythonCstNode) -> list[PythonCstNode]:
     """Return each name and string that uses type_parameter."""
     return [reference.node for reference in type_parameter.referenced_by]
-
-
-def _names_used(node: PythonCstNode) -> set[str]:
-    """Return the names of the variables in node, and of those in a string that holds an expression, such as an annotation."""
-    names = {variable.name for variable in variables(node)}
-    expressions = (expression_in_string(part) for part in traverse(node))
-    return names.union(*(_names_used(expression) for expression in expressions if expression))
 
 
 def _can_rename_in(use: PythonCstNode, names: set[str]) -> bool:
@@ -164,7 +152,7 @@ def _is_parameter(variable: PythonCstNode) -> bool:
 def _has_unresolved_string(node: PythonCstNode, names: set[str], uses: Sequence[PythonCstNode]) -> bool:
     """Return whether a string in node holds an expression that uses one of names but is not in uses."""
     strings = ((part, expression) for part in traverse(node) if (expression := expression_in_string(part)))
-    return any(names & _names_used(expression) and not any(use is string for use in uses) for string, expression in strings)
+    return any(names & names_used(expression) and not any(use is string for use in uses) for string, expression in strings)
 
 
 def _renamed_string(string: PythonCstNode, renames: dict[str, str]) -> str:

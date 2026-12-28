@@ -22,9 +22,10 @@ import pytest
 from hamcrest import assert_that, equal_to, has_item, has_key, has_property, not_, only_contains
 lazy from pytest_mock import MockerFixture
 
-from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.self_type import SelfType
+from renaissance.recipes.type_parameter_rules import UnsafeReason
 
 PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
 
@@ -90,6 +91,14 @@ SAFETY_SOURCES = [
         "reveal_type(Circle.make())\nCircle().merge(Shape())\n",
         id="type-parameters",
     ),
+    pytest.param(
+        _module(
+            f"{MERGE}\n    async def wait(self: T) -> T:\n        return self\n\n    def T(self: T) -> T:\n        return self\n",
+            "from typing import Self, TypeVar, reveal_type\n",
+        )
+        + "\n\nclass Circle(Shape):\n    pass\n\n\nreveal_type(Circle().wait)\nreveal_type(Circle().T())\nCircle().merge(Shape())\n",
+        id="async-and-method-with-the-name",
+    ),
 ]
 
 
@@ -132,7 +141,7 @@ def run_in_memory(mocker: MockerFixture, source: str, min_python: tuple[int, int
     """Run SelfType in memory on source, for a project that supports min_python and later, and return the recipe."""
     mocker.patch(
         "renaissance.integrations.python.ast.factory.PythonFactory.create",
-        return_value=PythonRstNode.load_from_text(source),
+        return_value=PythonCstNode.load_from_text(source),
     )
     recipe = SelfType(Path("x.py"))
     recipe.in_memory = True
@@ -267,6 +276,31 @@ class TestSelfType:
                 _generic_module("    def merge(\n        self,\n        other: Self,\n    ) -> Self:\n        return self\n"),
                 id="type-parameter-multi-line",
             ),
+            pytest.param(
+                _module("    async def copy(self: T) -> T:\n        return self\n"),
+                _module("    async def copy(self) -> Self:\n        return self\n"),
+                id="async",
+            ),
+            pytest.param(
+                _module("    def T(self: T) -> T:\n        return self\n"),
+                _module("    def T(self) -> Self:\n        return self\n"),
+                id="method-with-the-name",
+            ),
+            pytest.param(
+                _module('    def copy(self: T) -> T:\n        """Return a T."""\n        return self\n'),
+                _module('    def copy(self) -> Self:\n        """Return a T."""\n        return self\n'),
+                id="docstring-with-the-name",
+            ),
+            pytest.param(
+                _module("    def merge(self: \uff34, other: T) -> \uff34:\n        return self\n"),
+                _module(MERGE_CONVERTED),
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    raises=AssertionError,
+                    reason="libcst does not normalise names, see https://github.com/Instagram/LibCST/issues/1514.",
+                ),
+                id="name-spelled-in-two-ways",
+            ),
         ],
     )
     def test_replaces_the_type_variable_by_self(self, mocker: MockerFixture, source: str, expected: str) -> None:
@@ -299,8 +333,11 @@ class TestSelfType:
             pytest.param(
                 f"{SELF_IMPORTED}\n\nclass Meta(type): ...\n\n\nclass SubMeta(Meta):\n{COPY_GENERIC}", id="subclass-of-a-metaclass"
             ),
+            pytest.param(
+                f"{SELF_IMPORTED}\n\nclass Meta(type):\n{COPY_GENERIC}\n\nclass Outer:\n    class Meta: ...\n",
+                id="metaclass-with-the-name-of-another-class",
+            ),
             pytest.param(_module(f'    T = TypeVar("T", "Shape", int)\n\n{COPY}'), id="type-variable-in-the-class"),
-            pytest.param(_module("    def T(self: T) -> T:\n        return self\n"), id="method-with-the-name"),
             pytest.param(
                 f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\ndef make[T: (int, str)](value: T) -> None:\n'
                 "    class Shape:\n        def copy(self: T) -> T:\n            return self\n",
@@ -333,7 +370,12 @@ class TestSelfType:
                 _module('    def copy(self: T, size: Annotated[int, "T"]) -> T:\n        return self\n', ANNOTATED_IMPORTED),
                 id="annotated-metadata-with-the-name",
             ),
+            pytest.param(
+                _module("    def copy(self: T, size=(T := 1)) -> T:\n        return self\n"), id="type-variable-assigned-in-a-default"
+            ),
+            pytest.param(f"{_module(COPY)}\n\nT = int\n", id="type-variable-assigned-again"),
             pytest.param(_module(COPY, f"{SELF_NOT_IMPORTED}\nfrom mylib import Self\n"), id="other-self"),
+            pytest.param(f"{_module(COPY)}\n\nSelf = int\n", id="self-assigned-again"),
             pytest.param(_generic_module(COPY_GENERIC) + "\n\ntry: ...\nexcept ValueError as Self: ...\n", id="self-as-an-exception"),
             pytest.param(f"from typing import Self\n\n\nclass Shape[Self]:\n{COPY_GENERIC}", id="self-as-a-type-parameter"),
             pytest.param(
@@ -361,9 +403,9 @@ class TestSelfType:
 
         That is a function outside a class, a static method, a method of a metaclass or of a class that is generic over
         the TypeVar, a TypeVar with constraints, another bound or another file, a TypeVar whose name a class or function
-        around the method binds, a TypeVar used in the body, in a string with more than its name, in a Literal or in the
-        metadata of Annotated, and a Self that is not typing's. A type parameter of the method must also be a TypeVar
-        without a default that no other type parameter uses.
+        around the method binds or that is bound twice, a TypeVar used in the body, in a string with more than its name,
+        in a Literal or in the metadata of Annotated, and a Self that is not typing's. A type parameter of the method
+        must also be a TypeVar without a default that no other type parameter uses.
         """
         assert_that(run_recipe(mocker, source), equal_to(source))
 
@@ -375,12 +417,56 @@ class TestSelfType:
                 [Outcome("Shape.copy", changed=True), Outcome("Shape.merge", changed=True)],
                 id="two-methods",
             ),
-            pytest.param(_generic_module("    def copy[*T](self: T) -> T:\n        return self\n"), [], id="left-unchanged"),
+            pytest.param(_generic_module("    def copy[*T](self: T) -> T:\n        return self\n"), [], id="no-type-variable"),
         ],
     )
     def test_outcomes_list_each_converted_method(self, mocker: MockerFixture, source: str, expected: list[Outcome]) -> None:
         """Each converted method is one changed outcome, named after its class and itself."""
         assert_that(run_in_memory(mocker, source).outcomes, equal_to(expected))
+
+    @pytest.mark.parametrize(
+        ("source", "reason"),
+        [
+            pytest.param(f"{_module(COPY)}\n\nSelf = int\n", UnsafeReason.SELF_ALREADY_BOUND, id="other-self"),
+            pytest.param(f"{_module(COPY)}\n\nT = int\n", UnsafeReason.TYPE_VARIABLE_BOUND_TWICE, id="assigned-again"),
+            pytest.param(
+                f'{SELF_IMPORTED}\nT = TypeVar("T")\n\n\nclass Shape(type):\n{COPY}', UnsafeReason.CLASS_IS_METACLASS, id="metaclass"
+            ),
+            pytest.param(f"{SELF_IMPORTED}\n\nclass Shape[T]:\n{COPY}", UnsafeReason.BELONGS_TO_OUTER_SCOPE, id="generic-class"),
+            pytest.param(_module(COPY, typevar='T = TypeVar("T", int, str)'), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="constraints"),
+            pytest.param(
+                _generic_module("    def copy[T = Shape](self: T) -> T: ...\n"), UnsafeReason.HAS_CONSTRAINTS_OR_DEFAULT, id="default"
+            ),
+            pytest.param(_module(COPY, typevar='T = TypeVar("T", bound=int)'), UnsafeReason.BOUND_NOT_THE_CLASS, id="other-bound"),
+            pytest.param(
+                _generic_module("    def copy[T, U: list[T]](self: T, other: U) -> T: ...\n"),
+                UnsafeReason.USED_BY_OTHER_TYPE_PARAMETER,
+                id="other-type-parameter",
+            ),
+            pytest.param(_module("    def copy(self: T) -> T:\n        return cast(T, self)\n"), UnsafeReason.USED_IN_BODY, id="body"),
+            pytest.param(
+                _module("    def copy(self: T, size: Annotated[int, T]) -> T: ...\n", ANNOTATED_IMPORTED),
+                UnsafeReason.USED_AS_VALUE,
+                id="value",
+            ),
+            pytest.param(
+                _module('    def copy(self: T, other: "list[T]") -> T: ...\n'), UnsafeReason.USE_NOT_RENAMEABLE, id="longer-string"
+            ),
+        ],
+    )
+    def test_outcome_says_why_a_method_stays(self, mocker: MockerFixture, source: str, reason: UnsafeReason) -> None:
+        """A method with a TypeVar as the type of self and as return type that stays unchanged is one outcome, with the reason."""
+        assert_that(run_in_memory(mocker, source).outcomes, equal_to([Outcome("Shape.copy", changed=False, reason=reason)]))
+
+    def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path) -> None:
+        """A method in a file that starts with a UTF-8 byte order mark stays as it is."""
+        source = f"\ufeff{_module(COPY)}"
+        file = tmp_path / "shapes.py"
+        file.write_text(source)
+        recipe = SelfType(file)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(source))
+        assert_that(recipe.outcomes, equal_to([Outcome("Shape.copy", changed=False, reason=UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
 
     @pytest.mark.parametrize(
         ("min_python", "imports"),
