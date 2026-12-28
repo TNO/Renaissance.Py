@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.outcome import Outcome
 from renaissance.recipes.python_refactoring import PythonRefactoring
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.syntax_tree.match_finder import match_pattern
@@ -55,14 +54,13 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
         if constructor.name not in KINDS or name.parser_kind != "Name" or name.referenced_by:
             return
         reason = self._reason_to_keep_call(declaration, constructor) or self._reason_to_keep_name(declaration, name.name)
-        self.outcomes.append(Outcome(name.name, changed=reason is None, reason=reason, kind=constructor.name))
+        self.record(name.name, reason, kind=constructor.name)
         if reason is None:
             self.remove([declaration, *_comment_after(declaration)], include_comments=False)
 
     def _reason_to_keep_call(self, declaration: PythonCstNode, constructor: PythonCstNode) -> UnsafeReason | None:
         """Return why the call of constructor in declaration cannot be removed, or None if it can."""
-        # The rewriter would remove the wrong text, because the offsets of the nodes count the mark.
-        if declaration.translation_unit.content.startswith("\ufeff"):
+        if self.has_byte_order_mark:
             return UnsafeReason.FILE_HAS_BYTE_ORDER_MARK
         definitions = constructor.references
         if not definitions or not all(self._imports_from_typing(definition.node, constructor.name) for definition in definitions):

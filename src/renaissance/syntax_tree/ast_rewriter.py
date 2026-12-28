@@ -418,6 +418,9 @@ class _RewriteActions:
         self.__replace_bytes(rewriter, start_offset, end_offset, "")
 
     def derive_indent(self, start_offset: int) -> int:
+        # TODO(FrancescoPezzella): tabs are not counted, e.g. `if X:\n    $$body` -> `$$body` on `if X:\n\ta\n\tb`
+        #  gives `a\n\tb`, which does not parse.
+        #  https://github.com/TNO/Renaissance.Py/issues/517
         indent = 0  # len(nodes[0].indent)
         if start_offset > 0:
             while len(self.content) > (start_offset - indent - 1) and self.content[start_offset - indent - 1] == 32:

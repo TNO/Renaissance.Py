@@ -337,6 +337,26 @@ class TestPythonRefactoring:
         assert_that(run_spy.call_count, equal_to(1))
 
     # ------------------------------------------------------------------
+    # has_byte_order_mark property
+    # ------------------------------------------------------------------
+
+    @pytest.mark.parametrize(
+        ("node_class", "source", "expected"),
+        [
+            pytest.param(PythonRstNode, "x = 1\n", False, id="rst-without-mark"),
+            pytest.param(PythonCstNode, "x = 1\n", False, id="cst-without-mark"),
+            pytest.param(PythonCstNode, "\ufeffx = 1\n", True, id="cst-with-mark"),
+        ],
+    )
+    def test_has_byte_order_mark(
+        self, tmp_path: Path, node_class: type[PythonRstNode | PythonCstNode], source: str, *, expected: bool
+    ) -> None:
+        """Verify has_byte_order_mark tells whether the file starts with a mark; the RST backend cannot parse a file that does."""
+        file = tmp_path / "code.py"
+        file.write_text(source)
+        assert_that(PythonRefactoring(file, node_class).has_byte_order_mark, equal_to(expected))
+
+    # ------------------------------------------------------------------
     # body property
     # ------------------------------------------------------------------
 
