@@ -34,10 +34,10 @@ The system supports sequence-based, kind-based, and structural matching with pla
   `f($a)` does not match `f(k=1)` or `f(*a)`, and `def f($p): pass` does not match `def f(a=1): pass` or `def f(*a): pass`.
   An annotation is allowed.
 - Write the other forms in the pattern: `f(*$a)`, `def f($p=$d): pass` and `def f(*$p): pass`.
-- `f($$a)` matches all arguments; on `PythonCstNode` these include keyword arguments.
+- `f($$a)` matches any number of positional arguments, also `*a`, but no keyword arguments.
 - `create_kwargs` makes patterns for `PythonRstNode` only.
 - `create_decorators` makes a pattern for a list of decorators on `PythonRstNode`, and for one decorator on `PythonCstNode`.
-- `**$$kws` must match every keyword argument, and `$m` in `from $m import $n` a relative module.
+- An `elif` matches as an `if` inside an `else`: `$$b` in `if $c: $$a` with `else: $$b` captures the whole `elif`.
 
 ## Scenario: Matches inside a match
 
@@ -86,6 +86,7 @@ Three cases
 ## Scenario: Placeholders for the name of a function or class
 
 - `$f` in `def $f` or `async def $f`, and `$c` in `class $c`, captures the name as an AST node.
+- `def $f` also matches an `async def`.
 - A placeholder used in a name and again elsewhere matches only the same name:
   `class $c:\n    def $f(self) -> $c:` matches `class Shape:` with `-> Shape`, not `class Other:` with `-> Shape`.
 

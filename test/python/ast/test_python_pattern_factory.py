@@ -10,54 +10,27 @@ import pytest
 from hamcrest import assert_that, equal_to, has_length, is_in, not_
 
 from node_matchers import matches_pattern
+from python.ast.backends import on_both_backends
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree.match_finder import match_pattern
 from renaissance.syntax_tree.pattern_kind import PatternKind
+lazy from python.ast.backends import PythonNodeType
 
 
+@on_both_backends
 class TestPythonFactory:
     """AI: Tests for building Python AST patterns via PythonPatternFactory."""
 
     @pytest.fixture(autouse=True)
-    def setup(self) -> None:
+    def setup(self, node_type: PythonNodeType) -> None:
         """AI: Build the shared Python factory and pattern factory used by the pattern-factory tests."""
-        self.factory = PythonFactory(PythonRstNode)
+        self.node_type = node_type
+        self.factory = PythonFactory(node_type)
         self.pattern_factory = PythonPatternFactory(self.factory)
 
     # Statements patterns
-    @pytest.mark.parametrize("statement", ["x = 10", "x += y", "name = 'John'", "a, b, c = (1, 2, 3)"])
-    def test_statement(self, statement) -> None:
-        """Test the creation of a statement in Python."""
-        node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.is_statement, equal_to(True))
-        assert_that(node.signature, equal_to(statement))
-
-    @pytest.mark.parametrize(
-        "statement",
-        [
-            "if a:\n    pass\nelif b:\n    pass\nelse:\n    pass",
-            "if a:\n    pass\nelif b:\n    pass",
-            "if a:\n    pass\nelse:\n    pass",
-            "if a:\n    pass",
-        ],
-    )
-    def test_if_else(self, statement) -> None:
-        """AI: Verify if/elif/else statement variants parse with kind 'If' and preserve their signature."""
-        node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.parser_kind, equal_to("If"))
-        assert_that(node.signature, equal_to(statement))
-
-    def test_import(self) -> None:
-        """Verify a from-import statement parses with kind 'ImportFrom' and exposes its module as its first child."""
-        statement = "from module import foo, bar"
-
-        node = PythonRstNode.load_from_text(statement).body[-1]
-        assert_that(node.parser_kind, equal_to("ImportFrom"))
-        assert_that(node.signature, equal_to(statement))
-        assert_that(node.children[0].properties["module"], equal_to("module"))
-
     @pytest.mark.parametrize(
         "statement",
         [
@@ -181,20 +154,6 @@ class TestPythonFactory:
         assert_that(node.parser_kind, equal_to("Assert"))
         assert_that(node.signature, equal_to(code))
 
-    @pytest.mark.parametrize(
-        "code",
-        [
-            "del x",
-            "del my_set[0]",
-        ],
-    )
-    def test_delete_statement(self, code) -> None:
-        """AI: Verify delete statement patterns parse with kind 'Delete' and preserve their signature."""
-        pattern_factory = PythonPatternFactory(self.factory)
-        node = pattern_factory.create_statement(code)
-        assert_that(node.parser_kind, equal_to("Delete"))
-        assert_that(node.signature, equal_to(code))
-
     def test_pass(self) -> None:
         """AI: Verify a pass statement pattern parses with kind 'Pass' and preserves its signature."""
         code = "pass"
@@ -260,14 +219,14 @@ class TestPythonFactory:
 
     def test_repeated_placeholder_matches_calls_with_equivalent_arguments(self) -> None:
         """Verify a repeated placeholder matches calls with the same arguments, ignoring a comment between them."""
-        source_node = PythonRstNode.load_from_text("f(1, 2) == f(1, # comment\n 2)").children[0]
+        source_node = self.node_type.load_from_text("f(1, 2) == f(1, # comment\n 2)").children[0]
 
         assert_that(source_node, matches_pattern(self.pattern_factory.create_statement("$x == $x")))
 
     @pytest.mark.parametrize("source", ["f(1) == f(1, 2)", "f(1, 2) == f(1)"])
     def test_repeated_placeholder_does_not_match_calls_with_another_argument_count(self, source: str) -> None:
         """Verify a repeated placeholder does not match calls with a different argument count."""
-        source_node = PythonRstNode.load_from_text(source).children[0]
+        source_node = self.node_type.load_from_text(source).children[0]
 
         assert_that(source_node, not_(matches_pattern(self.pattern_factory.create_statement("$x == $x"))))
 
@@ -277,6 +236,61 @@ class TestPythonFactory:
         pattern_factory = PythonPatternFactory(self.factory)
         node = pattern_factory.create_statement(code)
         assert_that(node.parser_kind, equal_to("Expr"))
+        assert_that(node.signature, equal_to(code))
+
+
+class TestPythonFactoryOnAst:
+    """Tests for the ast tree of statements and patterns, and for the patterns that only PythonRstNode has."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self) -> None:
+        """Build the shared Python factory and pattern factory used by the pattern-factory tests."""
+        self.factory = PythonFactory(PythonRstNode)
+        self.pattern_factory = PythonPatternFactory(self.factory)
+
+    @pytest.mark.parametrize("statement", ["x = 10", "x += y", "name = 'John'", "a, b, c = (1, 2, 3)"])
+    def test_statement(self, statement) -> None:
+        """Test the creation of a statement in Python."""
+        node = PythonRstNode.load_from_text(statement).body[-1]
+        assert_that(node.is_statement, equal_to(True))
+        assert_that(node.signature, equal_to(statement))
+
+    @pytest.mark.parametrize(
+        "statement",
+        [
+            "if a:\n    pass\nelif b:\n    pass\nelse:\n    pass",
+            "if a:\n    pass\nelif b:\n    pass",
+            "if a:\n    pass\nelse:\n    pass",
+            "if a:\n    pass",
+        ],
+    )
+    def test_if_else(self, statement) -> None:
+        """AI: Verify if/elif/else statement variants parse with kind 'If' and preserve their signature."""
+        node = PythonRstNode.load_from_text(statement).body[-1]
+        assert_that(node.parser_kind, equal_to("If"))
+        assert_that(node.signature, equal_to(statement))
+
+    def test_import(self) -> None:
+        """Verify a from-import statement parses with kind 'ImportFrom' and exposes its module as its first child."""
+        statement = "from module import foo, bar"
+
+        node = PythonRstNode.load_from_text(statement).body[-1]
+        assert_that(node.parser_kind, equal_to("ImportFrom"))
+        assert_that(node.signature, equal_to(statement))
+        assert_that(node.children[0].properties["module"], equal_to("module"))
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "del x",
+            "del my_set[0]",
+        ],
+    )
+    def test_delete_statement(self, code) -> None:
+        """AI: Verify delete statement patterns parse with kind 'Delete' and preserve their signature."""
+        pattern_factory = PythonPatternFactory(self.factory)
+        node = pattern_factory.create_statement(code)
+        assert_that(node.parser_kind, equal_to("Delete"))
         assert_that(node.signature, equal_to(code))
 
     def test_decorators(self) -> None:

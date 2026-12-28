@@ -191,7 +191,7 @@ def outer():
         elif isinstance(stmt.node, AST):
             case_kind = stmt.children[1].children[0].parser_kind
         elif isinstance(stmt.node, PythonCstNode):
-            case_kind = stmt.children[4].children[1].parser_kind
+            case_kind = stmt.node.children[4].children[1].parser_kind
         assert_that(case_kind, equal_to("MatchList" if kind == "MatchSequence" and isinstance(stmt.node, PythonCstNode) else kind))
 
     @pytest.mark.parametrize(

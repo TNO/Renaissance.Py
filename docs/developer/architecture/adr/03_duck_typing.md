@@ -56,7 +56,8 @@ It does not attempt to model every language construct or make transformation rec
 recipes may use exact `parser_kind` values and parser-local predicates when needed.
 
 `NodeProtocol` is deliberately separate from source-text rewriting.
-The shared `ASTRewriter` accepts a separate `Rewritable` protocol containing source locations, source identity, text, and parent navigation.
+The shared `ASTRewriter` accepts a separate `Rewritable` protocol containing source locations, source identity, text,
+and parent and child navigation.
 Adapters retain control of parsing, source-span and trivia semantics, and reparsing;
 the protocols state only what a shared Renaissance facility consumes.
 No common parser backend or parser lifecycle interface is required.

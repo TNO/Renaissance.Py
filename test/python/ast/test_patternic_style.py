@@ -10,10 +10,12 @@ import pytest
 from hamcrest import assert_that, equal_to, has_length, has_property, is_in, none, not_, same_instance
 
 from node_matchers import structurally_equal_to
+from python.ast.backends import on_both_backends
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, PythonRstNode
 from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.pattern_kind import PatternKind
+lazy from python.ast.backends import PythonNodeType
 
 
 class TestPythonicStyle:
@@ -123,17 +125,6 @@ class TestPythonicStyle:
         with pytest.raises(SyntaxError):
             PythonRstNode.load_from_text("$$pa")
 
-    def test_kind_is_match_all(self) -> None:
-        """AI: Verify a '$$pa' statement pattern has MATCH_ALL pattern kind."""
-        PythonPatternFactory(PythonFactory(PythonRstNode))
-        simple = self.pattern_factory.create_statement("$$pa")
-        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ALL))
-
-    def test_kind_is_match_one(self) -> None:
-        """AI: Verify a '$pa' statement pattern has MATCH_ONE pattern kind."""
-        simple = self.pattern_factory.create_statement("$pa")
-        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
-
     def test_is_match_all_stmt(self) -> None:
         """AI: Verify a MATCH_ALL placeholder pattern's node is contained within the parsed module."""
         atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
@@ -154,13 +145,6 @@ class TestPythonicStyle:
         stmt = self.pattern_factory.create_statement("ba(55)").node
         result = [node for node in atu if RST_NODE_COMPARER.are_nodes_equal(node, stmt)]
         assert_that(result, has_length(1))
-
-    def test_match_single_pattern(self) -> None:
-        """AI: Verify a single-statement placeholder pattern matches all statements via is_match."""
-        atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
-        match_any = self.pattern_factory.create_statement("$stmt")
-        result = [node for node in atu if is_match(node, match_any, {})]
-        assert_that(result, has_length(4))
 
     def test_find_all_using_generic_matcher(self) -> None:
         """Only the second statement of the module is structurally equal to the node of an exact statement pattern."""
@@ -198,3 +182,31 @@ class TestPythonicStyle:
         )
         name = atu.name
         assert_that(name, equal_to("test.py"))
+
+
+@on_both_backends
+class TestStatementPattern:
+    """Tests for the patterns of one statement."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self, node_type: PythonNodeType) -> None:
+        """Build the factories for the code and the patterns."""
+        self.factory = PythonFactory(node_type)
+        self.pattern_factory = PythonPatternFactory(self.factory)
+
+    def test_kind_is_match_all(self) -> None:
+        """AI: Verify a '$$pa' statement pattern has MATCH_ALL pattern kind."""
+        simple = self.pattern_factory.create_statement("$$pa")
+        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ALL))
+
+    def test_kind_is_match_one(self) -> None:
+        """AI: Verify a '$pa' statement pattern has MATCH_ONE pattern kind."""
+        simple = self.pattern_factory.create_statement("$pa")
+        assert_that(simple.pattern_kind, equal_to(PatternKind.MATCH_ONE))
+
+    def test_match_single_pattern(self) -> None:
+        """AI: Verify a single-statement placeholder pattern matches all statements via is_match."""
+        atu = self.factory.create_from_text("ba(55)\nca(555)\nlo(4444)\nna=55", "test.py")
+        match_any = self.pattern_factory.create_statement("$stmt")
+        result = [node for node in atu.children if is_match(node, match_any, {})]
+        assert_that(result, has_length(4))
