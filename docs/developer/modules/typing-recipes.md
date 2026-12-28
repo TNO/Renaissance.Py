@@ -45,8 +45,8 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/util.py`: `bound_names`, the names an `ast` node binds,
   shared by `PrivateTypeParameterCheck` and `SelfType`.
-- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`) and `run_ruff_format`
-  (`ruff format`), for the files a recipe changed.
+- `src/renaissance/utils/ruff_utils.py`: `run_ruff_import_cleanup` (`ruff check --fix --select F401,I001`)
+  and `run_ruff_format` (`ruff format`), for the files a recipe changed.
 
 ## Public entry points
 
@@ -104,8 +104,9 @@ would appear twice in its brackets, or is used
 (`_names_used`, which also parses strings and reads `global` and `nonlocal`) or bound (`bound_names`) in the definition.
 That comparison ignores leading underscores, because `__T` and `_T` of nested definitions would both become `T`.
 It also refuses them when a decorator or parameter default reads an old name (`_names_read_outside_the_type_parameters`),
-when a use is a string that cannot be rewritten (`_can_rename_in`), or when a string holds an old name
-but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound, a base class or a `type` statement.
+when a use is a string that cannot be rewritten (`_can_rename_in`),
+or when a string holds an old name but is not in `referenced_by` (`_has_unresolved_string`), such as a string in a bound,
+a base class or a `type` statement.
 The decorator and default check is needed because libcst's `ScopeProvider` places them in the type parameters' scope,
 so `referenced_by` lists their reads of the old name as uses.
 `run` collects the renames by offset before it replaces anything,
