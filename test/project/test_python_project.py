@@ -18,6 +18,7 @@ from renaissance.project.python_project import PythonProject
 DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
 IMPORT = "from pkg.types import T\n"
 MODULE_GETATTR = "def __getattr__(name):\n    return getattr(importlib.import_module(EXPORTS[name]), name)\n"
+DYNAMIC_GETATTR = "for info in pkgutil.iter_modules(pkg.__path__, 'pkg.'):\n    getattr(importlib.import_module(info.name), 'T')\n"
 
 
 def _uses_elsewhere(root: Path, files: dict[str, str], file: str) -> bool:
@@ -57,6 +58,10 @@ class TestUsesElsewhere:
             pytest.param(f"{DECLARATION}x = getattr(types, 'T')\n", id="getattr-next-to-its-own-declaration"),
             pytest.param("from pkg import types\nT = bytes(b'T')\nx = getattr(types, 'T')\n", id="getattr-next-to-bytes"),
             pytest.param(f"EXPORTS = {{'T': 'pkg.types'}}\n{MODULE_GETATTR}", id="export-map"),
+            pytest.param(f"EXPORTS = {{'T': 'types'}}\n{MODULE_GETATTR}", id="export-map-with-module-name-only"),
+            pytest.param(f"NAMES = {{'T': 'a type parameter'}}\n{MODULE_GETATTR}", id="map-to-other-text"),
+            pytest.param(DYNAMIC_GETATTR, id="getattr-of-a-module-without-its-name"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.other_types'}}\n{DYNAMIC_GETATTR}", id="getattr-next-to-export-map-of-another-module"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:
