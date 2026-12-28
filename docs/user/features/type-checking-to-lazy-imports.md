@@ -59,6 +59,9 @@ Before 3.15, `lazy` is a syntax error.
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.
+- The imports take the place of the block.
+  After other code, such as a function, `ruff` reports them as E402.
+- The recipe does not check whether a module exists, see [When to keep the block](#feature-type-checking-to-lazy-imports-keep-block).
 
 ## Constraints
 
@@ -85,13 +88,29 @@ if TYPE_CHECKING:
     from collections import OrderedDict
 ```
 
-A lazy import still runs, when its name is first used.
-Under `TYPE_CHECKING`, it never ran:
+### When to keep the block { #feature-type-checking-to-lazy-imports-keep-block }
 
-- Something that evaluates annotations, such as `typing.get_type_hints`, now imports the module.
-  A module that only type checkers know (`_typeshed`) then raises `ModuleNotFoundError` instead of `NameError`.
-- A filter set with `sys.set_lazy_imports_filter` can make a lazy import eager.
-  Such a module then fails at the import line.
+Under `TYPE_CHECKING`, an import never runs.
+A lazy import runs when its name is first used, for example when `typing.get_type_hints` evaluates an annotation.
+So keep the block when the module cannot be imported at runtime:
+
+- only type checkers know it, such as `_typeshed`;
+- it belongs to a dependency that is not always installed;
+- it does not exist, for example in a test that needs a type that cannot be found.
+
+```python
+if TYPE_CHECKING:
+    from _typeshed import SupportsRead
+
+
+def load(file: SupportsRead[str]) -> str: ...
+```
+
+With a lazy import, `typing.get_type_hints(load)` raises `ModuleNotFoundError` instead of `NameError`.
+A filter set with `sys.set_lazy_imports_filter` can make the import eager, and then the file itself fails to import.
+
+The recipe converts these blocks too.
+**What to do:** put the block back by hand, or leave out the file with `--exclude` of [Typing modernisation](typing-modernisation.md).
 
 ## Related concepts
 
