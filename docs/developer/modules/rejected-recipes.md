@@ -31,8 +31,7 @@ Check that the reason still holds before rebuilding one.
 - Its only advantage was not needing `--unsafe-fixes`.
 - Legacy `Unpack[...]` is rare in real projects.
 
-**What to use instead**, after [Type parameter modernization](../../user/features/type-parameter-modernization.md)
-(which converts the `TypeVarTuple` declaration but leaves `Unpack[Ts]` as it is):
+**What to use instead:**
 
 ```shell
 ruff check --select UP044 --unsafe-fixes --target-version py311 --fix <path>
@@ -42,4 +41,4 @@ Use `py311` or higher, and review any `Unpack[tuple[...]]` rewrite: unlike `Unpa
 
 ## Related features
 
-- [Type parameter modernization](../../user/features/type-parameter-modernization.md)
+- [Orphaned type parameters](../../user/features/orphaned-type-parameters.md)

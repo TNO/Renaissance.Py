@@ -99,11 +99,13 @@ Under `TYPE_CHECKING`, it never ran:
 ## Verified by test modules
 
 - `test/recipes/test_type_checking_to_lazy.py`
+- `test/recipes/test_python_refactoring.py`
 
 ## Implemented by code modules
 
-- [Refactoring recipes](../../developer/modules/recipes.md)
+- [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/type_checking_to_lazy.py`
+- `src/renaissance/recipes/python_refactoring.py`
 
 ## API entry points
 
@@ -115,4 +117,4 @@ Without `FILE`, every Python source under the working directory is processed, ex
 
 ## Change considerations
 
-See `TypeCheckingToLazy` in [Refactoring recipes](../../developer/modules/recipes.md).
+See `TypeCheckingToLazy` in [Typing recipes](../../developer/modules/typing-recipes.md).

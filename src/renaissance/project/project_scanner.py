@@ -57,8 +57,8 @@ class PythonScanner(ProjectScanner):
 
     SPECIAL_EXCLUDED_DIRS = frozenset({"__pycache__", "venv"})
 
-    def __init__(self, root_dir: str = ".", package_dirs: list[str] | None = None) -> None:
-        """Store the scan root and optional package_dirs narrowing.
+    def __init__(self, root_dir: str = ".", package_dirs: list[str] | None = None, suffixes: tuple[str, ...] = (".py",)) -> None:
+        """Store the scan root, optional package_dirs narrowing and the suffixes of the files to find.
 
         package_dirs, when given, narrows the scan to those subdirectories of root_dir.
         Left as None (the default), the whole of root_dir is scanned instead of assuming a
@@ -66,9 +66,10 @@ class PythonScanner(ProjectScanner):
         """
         self.root_dir = root_dir
         self.package_dirs = package_dirs
+        self.suffixes = suffixes
 
     def find_sources(self) -> list[str]:
-        """Return every .py file under root_dir (or package_dirs, if given), sorted.
+        """Return every file with one of the suffixes under root_dir (or package_dirs, if given), sorted.
 
         Files and directories whose name starts with "." are skipped, as are EXCLUDED_DIRS subdirectories.
         The names of root_dir and package_dirs themselves are never checked.
@@ -89,7 +90,7 @@ class PythonScanner(ProjectScanner):
             for dirpath, dirnames, filenames in root.walk():
                 # Pruning in place stops walk() from descending into skipped directories at all.
                 dirnames[:] = [name for name in dirnames if not name.startswith(".") and name not in self.SPECIAL_EXCLUDED_DIRS]
-                files.extend(dirpath / name for name in filenames if name.endswith(".py") and not name.startswith("."))
+                files.extend(dirpath / name for name in filenames if name.endswith(self.suffixes) and not name.startswith("."))
         return sorted(str(file) for file in files)
 
 
