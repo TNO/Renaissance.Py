@@ -54,6 +54,22 @@ def test_each_statement_of_a_module_is_its_child(node_type: type[PythonRstNode |
 
 
 @pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+@pytest.mark.parametrize(
+    "statement",
+    [
+        pytest.param("if a:\n        b", id="indented-body"),
+        pytest.param("@d\n    def f():\n        b", id="decorated-function"),
+        pytest.param("x = 'é'", id="non-ascii"),
+    ],
+)
+def test_the_signature_of_a_nested_statement_is_its_source_text(node_type: type[PythonRstNode | PythonCstNode], statement: str) -> None:
+    """The signature of a statement in a body keeps its indentation and has no comment line above it or line end after it."""
+    module = node_type.load_from_text(f"if x:\n    # c\n    {statement}\n")
+    body = next(child for child in module.children[0].children if child.parser_kind in {"BaseSuite", "ImplicitNode"})
+    assert_that([child.signature for child in body.children], equal_to([statement]))
+
+
+@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
 def test_comments_at_the_start_and_end_of_a_module_are_no_children(node_type: type[PythonRstNode | PythonCstNode]) -> None:
     """A module with comment lines and a blank line before and after its statement has only the statement as child."""
     module = node_type.load_from_text("# start\n\nx = 1\n# end\n")

@@ -9,17 +9,9 @@
 import ast
 from itertools import product
 
-import pytest
-
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
-
-CST_PATTERNS_UNSUPPORTED = pytest.mark.xfail(
-    raises=NotImplementedError,
-    strict=True,
-    reason="PythonPatternFactory does not support PythonCstNode, see #400",
-)
 
 
 class Factories:
@@ -40,16 +32,3 @@ class Factories:
             (str(factory[0]) + " " + str(pars[0]), factory[1], *pars) for factory, pars in product(Factories.factories, test_parameters)
         ]
         return result
-
-    @staticmethod
-    def extend_for_patterns(test_parameters: list[tuple[object, ...]]) -> list[object]:
-        """Expand test parameters like extend, marking each PythonCstNode case with CST_PATTERNS_UNSUPPORTED."""
-        cases: list[object] = []
-        for name, factory in Factories.factories:
-            for parameters in test_parameters:
-                case = (f"{name} {parameters[0]}", factory, *parameters)
-                if factory.clazz is PythonCstNode:
-                    cases.append(pytest.param(*case, marks=CST_PATTERNS_UNSUPPORTED))
-                else:
-                    cases.append(case)
-        return cases

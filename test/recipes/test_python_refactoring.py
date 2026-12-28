@@ -13,7 +13,7 @@ from typing import cast
 from unittest.mock import patch
 
 import pytest
-from hamcrest import assert_that, contains_string, equal_to, same_instance
+from hamcrest import assert_that, calling, contains_string, equal_to, raises, same_instance
 from hypothesis import given, settings
 from hypothesis import strategies as st
 lazy from pytest_mock import MockerFixture
@@ -97,15 +97,66 @@ class TestPythonRefactoring:
         )
         assert_that(subject.apply_to_string(), contains_string("import pytest"))
 
-    def test_replace_stmt_rejects_the_cst_backend(self, mocker: MockerFixture) -> None:
-        """Verify replace_stmt on a PythonCstNode recipe raises NotImplementedError and leaves the source unchanged."""
-        self._patch_factory(mocker, "x = 1\ny = 2\n", "test_foo.py", PythonCstNode)
-        subject = PythonRefactoring(Path("test_foo.py"), node_class=PythonCstNode)
+    @pytest.mark.parametrize("node_class", [PythonRstNode, PythonCstNode])
+    def test_replace_stmt_keeps_the_code_around_the_match(
+        self, mocker: MockerFixture, node_class: type[PythonRstNode | PythonCstNode]
+    ) -> None:
+        """Verify replace_stmt replaces a statement with its captures and keeps the comments and semicolon around it."""
+        self._patch_factory(mocker, "# a\nf(1, 2); y = 2  # b\n", "test_foo.py", node_class)
+        subject = PythonRefactoring(Path("test_foo.py"), node_class=node_class)
+        subject.in_memory = True
 
-        with pytest.raises(NotImplementedError, match="PythonRstNode"):
-            subject.replace_stmt("x = 1", "x = 3")
+        subject.replace_stmt("f($$x)", "g($$x)")
 
-        assert_that(subject.apply_to_string(), equal_to("x = 1\ny = 2\n"))
+        assert_that(subject.apply_to_string(), equal_to("# a\ng(1, 2); y = 2  # b\n"))
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="replace_stmt inserts captures as plain text, see #504.")
+    @pytest.mark.parametrize("node_class", [PythonRstNode, PythonCstNode])
+    @pytest.mark.parametrize(
+        ("code", "rewrite", "expected"),
+        [
+            pytest.param("f(1, 2)\n", ("f($a, $ab)", "g($ab, $a)"), "g(2, 1)\n", id="name-that-starts-with-another-name"),
+            pytest.param("f('p ,)')\n", ("f($a)", "g($a)"), "g('p ,)')\n", id="comma-in-a-string"),
+            pytest.param(
+                "if x:\n    a = 1\n    b = 2\n",
+                ("if x:\n    $$b", "if y:\n    $$b"),
+                "if y:\n    a = 1\n    b = 2\n",
+                id="several-statements",
+            ),
+        ],
+    )
+    def test_replace_stmt_keeps_the_code_of_a_capture(
+        self,
+        mocker: MockerFixture,
+        code: str,
+        rewrite: tuple[str, str],
+        expected: str,
+        node_class: type[PythonRstNode | PythonCstNode],
+    ) -> None:
+        """Verify replace_stmt inserts the code of each capture unchanged in place of its whole placeholder."""
+        self._patch_factory(mocker, code, "test_foo.py", node_class)
+        subject = PythonRefactoring(Path("test_foo.py"), node_class=node_class)
+        subject.in_memory = True
+
+        subject.replace_stmt(*rewrite)
+
+        assert_that(subject.apply_to_string(), equal_to(expected))
+
+    # ------------------------------------------------------------------
+    # commit
+    # ------------------------------------------------------------------
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="commit writes the file before it parses the new code, see #505.")
+    def test_commit_keeps_the_file_when_the_new_code_is_invalid(self, tmp_path: Path) -> None:
+        """Verify commit raises a SyntaxError for invalid new code and leaves the file as it was."""
+        file = tmp_path / "code.py"
+        file.write_text("x = 1\n")
+        subject = PythonRefactoring(file)
+        subject.replace("x = (", subject.body[0])
+
+        assert_that(calling(subject.commit), raises(SyntaxError))
+
+        assert_that(file.read_text(), equal_to("x = 1\n"))
 
     # ------------------------------------------------------------------
     # extract_call_arguments()

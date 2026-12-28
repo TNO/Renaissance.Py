@@ -28,9 +28,16 @@ The system supports sequence-based, kind-based, and structural matching with pla
 
 ## Scenario: Python parser backends
 
-- Python patterns match on `PythonRstNode`.
-- With a `PythonFactory(PythonCstNode)`, the `create*` methods of `PythonPatternFactory`
-  and `PythonRefactoring.replace_stmt` raise `NotImplementedError` instead of matching.
+- Python patterns match on `PythonRstNode` and on `PythonCstNode`.
+  Parse the pattern and the code with the same `PythonFactory`.
+- `$x` stands for one item without a `*`, a `**`, a keyword or a default.
+  `f($a)` does not match `f(k=1)` or `f(*a)`, and `def f($p): pass` does not match `def f(a=1): pass` or `def f(*a): pass`.
+  An annotation is allowed.
+- Write the other forms in the pattern: `f(*$a)`, `def f($p=$d): pass` and `def f(*$p): pass`.
+- `f($$a)` matches all arguments; on `PythonCstNode` these include keyword arguments.
+- `create_kwargs` makes patterns for `PythonRstNode` only.
+- `create_decorators` makes a pattern for a list of decorators on `PythonRstNode`, and for one decorator on `PythonCstNode`.
+- `**$$kws` must match every keyword argument, and `$m` in `from $m import $n` a relative module.
 
 ## Scenario: Matches inside a match
 

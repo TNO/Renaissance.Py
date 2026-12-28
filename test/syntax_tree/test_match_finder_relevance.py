@@ -9,9 +9,10 @@
 from dataclasses import dataclass, field
 
 import pytest
-from hamcrest import assert_that, not_
+from hamcrest import assert_that, equal_to, not_
 
 from node_matchers import matches_pattern
+from renaissance.syntax_tree.match_finder import is_match
 from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 lazy from renaissance.syntax_tree.node_protocol import NodeProtocol
@@ -85,3 +86,17 @@ class TestMatchFinderRelevance:
     def test_relevant_child_must_match(self) -> None:
         """A pattern does not match a node with an extra relevant child."""
         assert_that(CALL_WITH_COMMENT, not_(matches_pattern(_call_pattern(COMPARES_EVERYTHING))))
+
+
+@pytest.mark.parametrize(
+    ("child", "captures"),
+    [
+        pytest.param("Argument", {"$t": ["int"]}, id="match"),
+        pytest.param("Comment", {}, id="mismatch-after-a-capture"),
+    ],
+)
+def test_is_match_captures_only_when_the_node_matches(child: str, captures: dict[str, list[str]]) -> None:
+    """A node that does not match leaves the captures of the caller as they were."""
+    captured: dict[str, list[str]] = {}
+    is_match(Node("Call", {"type": "int"}, [Node(child)]), Node("Call", {"type": "$t"}, [Node("Argument")]), captured)
+    assert_that(captured, equal_to(captures))
