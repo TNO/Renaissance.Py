@@ -27,6 +27,9 @@ from renaissance.recipes.type_parameter_rules import UnsafeReason
 NOT_FREE = UnsafeReason.NEW_NAME_NOT_FREE
 NOT_REWRITABLE = UnsafeReason.USE_NOT_RENAMEABLE
 READ_OUTSIDE = UnsafeReason.READ_BY_DECORATOR_OR_DEFAULT
+NAMES_ARE_NOT_NORMALISED = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="libcst does not normalise names, see https://github.com/Instagram/LibCST/issues/1514."
+)
 PYRIGHT_CONFIG = '{"typeCheckingMode": "standard", "pythonVersion": "3.12"}\n'
 
 CAPTURED_OUTER_NAME = """\
@@ -183,7 +186,27 @@ class TestPrivateTypeParameterCheck:
                 """\
                 def f[K](x: "list[K]") -> K: ...
                 """,
+                marks=NAMES_ARE_NOT_NORMALISED,
                 id="name_that_python_normalises_in_string_annotation",
+            ),
+            pytest.param(
+                """\
+                def f[_\uff2b](x: _K) -> _K: ...
+                """,
+                """\
+                def f[K](x: K) -> K: ...
+                """,
+                marks=NAMES_ARE_NOT_NORMALISED,
+                id="name_spelled_in_two_ways",
+            ),
+            pytest.param(
+                """\
+                def f[*_Ts](*args: "*_Ts") -> None: ...
+                """,
+                """\
+                def f[*Ts](*args: "*Ts") -> None: ...
+                """,
+                id="unpacked_in_string_annotation",
             ),
             pytest.param(
                 """\
@@ -202,6 +225,21 @@ class TestPrivateTypeParameterCheck:
                 def f[T](x: "Annotated[T, Field(_T=1)]") -> T: ...
                 """,
                 id="keyword_argument_with_the_same_name_in_string",
+            ),
+            pytest.param(
+                """\
+                def f[_T](x: _T):
+                    match x:
+                        case [_T]:
+                            return _T
+                """,
+                """\
+                def f[T](x: T):
+                    match x:
+                        case [T]:
+                            return T
+                """,
+                id="match_capture_with_the_same_name",
             ),
             pytest.param(
                 """\
@@ -368,6 +406,17 @@ class TestPrivateTypeParameterCheck:
                 id="use_in_a_string_that_binds_the_old_name",
             ),
             pytest.param(
+                'def f[_T](x: "tuple[_T, (lambda _T: int)(_T=1)]") -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_with_an_unread_parameter_of_the_old_name",
+            ),
+            pytest.param(
+                "def f[_K](x: _K) -> _K:\n    return \uff2b\n",
+                [_kept("_K", NOT_FREE)],
+                marks=NAMES_ARE_NOT_NORMALISED,
+                id="new_name_is_used_in_another_spelling",
+            ),
+            pytest.param(
                 "def f[_T, _U: 'list[_T]'](x: _T, y: _U) -> _T: ...\n",
                 [_kept("_T", NOT_REWRITABLE), _kept("_U", NOT_REWRITABLE)],
                 id="use_in_a_string_outside_an_annotation",
@@ -391,6 +440,16 @@ class TestPrivateTypeParameterCheck:
             pytest.param('def f[_T](x: r"list[_T]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_prefixed_string"),
             pytest.param('def f[_T](x: "list[\\x5fT]") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_string_with_an_escape"),
             pytest.param('def f[_T](x: """list[_T]""") -> _T: ...\n', [_kept("_T", NOT_REWRITABLE)], id="use_in_a_triple_quoted_string"),
+            pytest.param(
+                'def f[_T](x: """\n    list[_T]\n""") -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_string_that_starts_with_space",
+            ),
+            pytest.param(
+                'def f[_T, U: """\n    list[_T]\n"""](x: _T, y: U) -> _T: ...\n',
+                [_kept("_T", NOT_REWRITABLE)],
+                id="use_in_a_bound_that_starts_with_space",
+            ),
             pytest.param(OUTER_NAME_IN_A_DEFAULT, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_parameter_default"),
             pytest.param(OUTER_NAME_IN_A_DECORATOR, [_kept("_T", READ_OUTSIDE)], id="old_name_read_in_a_decorator"),
         ],
@@ -406,6 +465,16 @@ class TestPrivateTypeParameterCheck:
 
         assert_that(recipe.apply_to_string(), equal_to(source))
         assert_that(recipe.outcomes, contains_inanyorder(*outcomes))
+
+    def test_leaves_a_file_with_a_byte_order_mark_unchanged(self, tmp_path: Path) -> None:
+        """A type parameter in a file that starts with a UTF-8 byte order mark keeps its underscore."""
+        source = "\ufeffdef f[_T](x: _T): ...\n"
+        file = tmp_path / "x.py"
+        file.write_text(source)
+        recipe = PrivateTypeParameterCheck(file)
+        recipe.run()
+        assert_that(file.read_text(), equal_to(source))
+        assert_that(recipe.outcomes, equal_to([_kept("_T", UnsafeReason.FILE_HAS_BYTE_ORDER_MARK)]))
 
     @pytest.mark.parametrize(
         ("source", "outcomes"),
