@@ -72,6 +72,7 @@ class TestUsesElsewhere:
             pytest.param("pkg/__init__.py", "main.py", "from pkg import T\n", id="package"),
             pytest.param("pkg/__init__.py", "pkg/other.py", "from . import T\n", id="package-of-the-importing-file"),
             pytest.param("pkg/__init__.py", "pkg/sub/other.py", "from .. import T\n", id="parent-package-of-the-importing-file"),
+            pytest.param("pkg/__init__.py", "main.py", "import pkg\nx = getattr(pkg, 'T')\n", id="getattr-of-a-package"),
         ],
     )
     def test_finds_a_use_wherever_the_files_are(self, tmp_path: Path, file: str, other_file: str, source: str) -> None:
