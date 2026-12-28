@@ -12,6 +12,7 @@ import textwrap
 import pytest
 from hamcrest import assert_that, empty, equal_to, greater_than, has_length, not_, not_none
 
+from node_matchers import matches_pattern
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
 from renaissance.syntax_tree import MatchFinder
@@ -22,6 +23,8 @@ from renaissance.syntax_tree.match_finder import (
     variant_in_match_stmt,
 )
 from renaissance.syntax_tree.pattern_kind import PatternKind
+
+REPEATED_ARGUMENT_PATTERN = "g($x, $x)"
 
 
 class TestPythonMatcher:
@@ -315,21 +318,17 @@ class TestPythonMatcher:
         simple = ast.parse("pa(55)").body[0]
         assert_that(simple.value.func.id, equal_to("pa"))
 
-    def test_equal_nodes(self) -> None:
-        """AI: Verify an exact statement pattern equals the identical statement node in the parsed module."""
+    def test_exact_pattern_matches_the_same_statement(self) -> None:
+        """A statement pattern without placeholders matches a statement with the same code."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
-        first = atu.children[0]
         simple = self.pattern_factory.create_statement("pa(55)")
-        # TODO(pjljvandelaar): equality is not symmetric: simple == first holds, but first == simple does not,
-        #  because PythonRstNode.__eq__ also compares the file. Investigate; possibly solved by #12.
-        #  https://github.com/TNO/Renaissance.Py/issues/12
-        assert_that(simple, equal_to(first))
+        assert_that(atu.children[0], matches_pattern(simple))
 
-    def test_equal_nodes_different_args(self) -> None:
-        """AI: Verify a statement pattern with a different argument is not equal to the parsed module's statement."""
+    def test_exact_pattern_rejects_another_argument(self) -> None:
+        """A statement pattern without placeholders does not match a statement with another argument."""
         atu = self.factory.create_from_text("pa(55)\nif pa(55):\n  pa(55)\n  pa=55", "test.py")
         simple = self.pattern_factory.create_statement("pa(66)")
-        assert_that(simple, not_(equal_to(atu.children[0])))
+        assert_that(atu.children[0], not_(matches_pattern(simple)))
 
     def test_replace_multiple_different_nodes(self) -> None:
         """AI: Verify a multi-statement module with imports and nested if/else branches parses successfully."""
@@ -559,5 +558,36 @@ class TestPythonMatcher:
         pattern = self.pattern_factory.create_statements("$f($$before, $a, $$after)\n$f($$before, $b, $$after)")
         variants = find_variants(atu.children, pattern)
         assert_that(variants, not_(empty()))
-        assert_that(variants, not_(empty()))
         assert_that(match_pattern(atu.children, pattern), has_length(1))
+
+    def test_repeated_placeholder_matches_equal_code(self) -> None:
+        """A placeholder that occurs twice matches when both places hold the same code."""
+        atu = PythonRstNode.load_from_text("g(f(1), f(1))")
+        pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
+        assert_that(match_pattern(atu.children, pattern), has_length(1))
+
+    @pytest.mark.parametrize(
+        ("pattern", "code"),
+        [
+            pytest.param('g("$x", $x)', "g(1, 1)", id="number"),
+            pytest.param("try: pass\nexcept $e as $$n: $$n", "try: pass\nexcept E: pass", id="absent-name"),
+        ],
+    )
+    def test_repeated_placeholder_bound_to_a_value_matches_no_node(self, pattern: str, code: str) -> None:
+        """A placeholder bound to a plain value, such as a number or an absent name, does not match a node."""
+        atu = PythonRstNode.load_from_text(code)
+        assert_that(match_pattern(atu.children, self.pattern_factory.create_statements(pattern)), empty())
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            pytest.param("g(f(1), f(2))", id="other-argument"),
+            pytest.param("g(f(1, 2), f(1))", id="extra-argument-in-first"),
+            pytest.param("g(f(1), f(1, 2))", id="extra-argument-in-second"),
+        ],
+    )
+    def test_repeated_placeholder_rejects_other_code(self, code: str) -> None:
+        """A placeholder that occurs twice does not match when the two places hold different code."""
+        atu = PythonRstNode.load_from_text(code)
+        pattern = self.pattern_factory.create_statements(REPEATED_ARGUMENT_PATTERN)
+        assert_that(match_pattern(atu.children, pattern), empty())

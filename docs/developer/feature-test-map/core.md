@@ -18,7 +18,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/syntax_tree/test_match_dict.py`
     - `test/syntax_tree/test_pattern_match.py`
     - `test/syntax_tree/test_pattern_kind.py`
+    - `test/syntax_tree/test_node_comparer.py`
     - `test/python/ast/test_python_matcher.py`
+    - `test/python/ast/test_python_node_comparer.py`
     - `test/python/ast/test_python_pattern_absent_parts.py`
     - `test/python/ast/test_python_pattern_definition_names.py`
     - `test/python/ast/test_python_pattern_factory.py`
@@ -28,8 +30,9 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/python/ast/test_python_pattern_keywords.py`
     - `test/python/ast/test_python_pattern_contained.py`
     - `test/c_cpp/test_c_match_finder.py`
-- **Code file(s):** `src/renaissance/syntax_tree/match_finder.py`, `src/renaissance/syntax_tree/pattern_kind.py`,
-  `src/renaissance/integrations/python/ast/factory.py`
+- **Code file(s):** `src/renaissance/syntax_tree/match_finder.py`, `src/renaissance/syntax_tree/node_comparer.py`,
+  `src/renaissance/syntax_tree/pattern_kind.py`, `src/renaissance/integrations/python/ast/factory.py`,
+  `src/renaissance/integrations/python/ast/rst_node.py`
 
 ## 2. Rewrite semantics
 

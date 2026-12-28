@@ -7,8 +7,9 @@
 """Tests for building Python AST patterns via PythonPatternFactory."""
 
 import pytest
-from hamcrest import assert_that, equal_to, has_length, is_in
+from hamcrest import assert_that, equal_to, has_length, is_in, not_
 
+from node_matchers import matches_pattern
 from python.ast.factories import Factories
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory, PythonPatternFactory
@@ -258,20 +259,18 @@ class TestPythonFactory:
         assert_that(node.parser_kind, equal_to("Expr"))
         assert_that(node.signature, equal_to(code))
 
-    @pytest.mark.parametrize(
-        ("source", "expected"),
-        [
-            ("f(1, 2) == f(1, # comment\n 2)", True),
-            ("f(1) == f(1, 2)", False),
-            ("f(1, 2) == f(1)", False),
-        ],
-    )
-    def test_call_pattern_requires_equivalent_arguments(self, source: str, *, expected: bool) -> None:
-        """Verify a repeated placeholder matches calls with equivalent arguments, but not calls with a different argument count."""
-        source_node = PythonRstNode.load_from_text(source).children[0]
-        pattern_node = self.pattern_factory.create_statement("$x == $x")
+    def test_repeated_placeholder_matches_calls_with_equivalent_arguments(self) -> None:
+        """Verify a repeated placeholder matches calls with the same arguments, ignoring a comment between them."""
+        source_node = PythonRstNode.load_from_text("f(1, 2) == f(1, # comment\n 2)").children[0]
 
-        assert_that(pattern_node == source_node, equal_to(expected))
+        assert_that(source_node, matches_pattern(self.pattern_factory.create_statement("$x == $x")))
+
+    @pytest.mark.parametrize("source", ["f(1) == f(1, 2)", "f(1, 2) == f(1)"])
+    def test_repeated_placeholder_does_not_match_calls_with_another_argument_count(self, source: str) -> None:
+        """Verify a repeated placeholder does not match calls with a different argument count."""
+        source_node = PythonRstNode.load_from_text(source).children[0]
+
+        assert_that(source_node, not_(matches_pattern(self.pattern_factory.create_statement("$x == $x"))))
 
     @pytest.mark.parametrize("code", ["\"hello = 'hello' # comment to hello\""])
     def test_comments(self, code) -> None:
@@ -307,8 +306,8 @@ class TestPythonFactory:
 
         it = self.pattern_factory.create_kwargs("$c=0, $d=2312")
         assert_that(it, has_length(2))
-        assert_that(it[0], equal_to(kwargs[0]))
-        assert_that(it[1], equal_to(kwargs[1]))
+        assert_that(kwargs[0], matches_pattern(it[0]))
+        assert_that(kwargs[1], matches_pattern(it[1]))
 
     @pytest.mark.parametrize(
         ("_", "factory", "raw", "expected"),
