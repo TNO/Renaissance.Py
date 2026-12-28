@@ -35,8 +35,9 @@ class PythonProject:
         """Return whether a file of the project other than file can use name from file.
 
         In doubt the answer is True: modules are compared by the last part of their name only, an attribute with that name
-        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A file that
-        changed since the previous question is read again.
+        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A name for
+        getattr only counts in a file that has the name of the module as a word. A file that changed since the previous
+        question is read again.
         """
         origin = file.resolve()
         files = (Path(source).resolve() for source in self._scanner.find_sources())
@@ -69,6 +70,7 @@ class PythonProject:
             attributes={_attribute_name(node) for node in nodes if node.parser_kind == "Attribute"},
             getattr_names=self._getattr_names(root, strings),
             dotted_strings=[string for string in strings if "." in string],
+            text=file.read_text(errors="replace"),
         )
 
     def _getattr_names(self, root: PythonCstNode, strings: Sequence[str]) -> set[str]:
@@ -91,6 +93,7 @@ class _Uses(NamedTuple):
         attributes: The names of the attributes it reads.
         getattr_names: The names it can read with getattr.
         dotted_strings: The strings with a dot, which can hold an attribute as in `"types.T"`.
+        text: The whole text of the file.
 
     """
 
@@ -98,16 +101,25 @@ class _Uses(NamedTuple):
     attributes: set[str]
     getattr_names: set[str]
     dotted_strings: Sequence[str]
+    text: str
 
     def can_include(self, origin: Path, name: str) -> bool:
         """Return whether one of the uses can be name from the file origin."""
+        is_package = origin.name == "__init__.py"
+        module_name = origin.parent.name if is_package else origin.stem
         # `from . import T` and `from .. import T` name no module: they import from a package.
-        modules = {"", origin.parent.name} if origin.name == "__init__.py" else {origin.stem}
+        modules = {"", module_name} if is_package else {module_name}
         return (
             any(module in modules and not names.isdisjoint({name, "*"}) for module, names in self.imports)
-            or name in self.attributes | self.getattr_names
+            or name in self.attributes
+            or (name in self.getattr_names and _has_word(self.text, module_name))
             or any(re.search(rf"\.{re.escape(name)}(?!\w)", string) for string in self.dotted_strings)
         )
+
+
+def _has_word(text: str, word: str) -> bool:
+    """Return whether text has word, not as a part of a longer word."""
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
 
 
 def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
