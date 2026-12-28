@@ -220,7 +220,8 @@ and no argument may have an effect.
 `PythonProject` finds its files with `PythonScanner` for each question, and skips a file whose text has neither the name nor an `import *`.
 It parses each of the others once, and again when its content changes.
 `_Uses` holds what it then keeps of a file: the matches of `from $module import $$names`, the attributes, and the strings with a dot.
-When the file calls `getattr`, the values of its strings count too, except in a declaration such as `T = TypeVar("T")`.
+When the file calls `getattr`, the values of its strings count too, except in a declaration such as `T = TypeVar("T")`,
+but only for a module whose name is a word in the text of the file.
 It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
 This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
 A file that libcst cannot parse counts as a use.
