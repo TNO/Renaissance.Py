@@ -58,6 +58,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/recipes/test_type_checking_to_lazy.py`
     - `test/recipes/test_python_refactoring.py`
+    - `test/recipes/test_typing_recipe_properties.py`
 - **Code file(s):** `src/renaissance/recipes/type_checking_to_lazy.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/outcome.py`, `src/renaissance/recipes/python_refactoring.py`,
   `src/renaissance/integrations/python/ast/cst_names.py`
@@ -70,6 +71,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_self_type.py`
     - `test/recipes/test_import_edits.py`
     - `test/python/ast/test_python_cst_names.py`
+    - `test/recipes/test_typing_recipe_properties.py`
 - **Code file(s):** `src/renaissance/recipes/self_type.py`, `src/renaissance/recipes/import_edits.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/integrations/python/ast/cst_names.py`
 
@@ -80,6 +82,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Test file(s):**
     - `test/recipes/test_private_type_parameter_check.py`
     - `test/python/ast/test_python_cst_names.py`
+    - `test/recipes/test_typing_recipe_properties.py`
 - **Code file(s):** `src/renaissance/recipes/private_type_parameter_check.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/outcome.py`, `src/renaissance/integrations/python/ast/cst_names.py`
 
@@ -91,6 +94,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/recipes/test_remove_orphaned_type_parameters.py`
     - `test/project/test_python_project.py`
     - `test/project/test_project_scanner.py`
+    - `test/recipes/test_typing_recipe_properties.py`
 - **Code file(s):** `src/renaissance/recipes/remove_orphaned_type_parameters.py`, `src/renaissance/recipes/type_parameter_rules.py`,
   `src/renaissance/recipes/type_variable_declarations.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/project/python_project.py`, `src/renaissance/project/project_scanner.py`
@@ -101,6 +105,18 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 - **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
 - **Test file(s):**
     - `test/recipes/test_convert_type_parameters.py`
+    - `test/recipes/test_typing_recipe_properties.py`
 - **Code file(s):** `src/renaissance/recipes/convert_type_parameters.py`, `src/renaissance/recipes/type_variable_declarations.py`,
   `src/renaissance/recipes/type_parameter_rules.py`, `src/renaissance/recipes/outcome.py`,
   `src/renaissance/integrations/python/ast/cst_names.py`
+
+## 8. Typing modernisation
+
+- **Feature:** [Typing modernisation](../../user/features/typing-modernisation.md)
+- **Code modules:** [Typing recipes](../../developer/modules/typing-recipes.md)
+- **Test file(s):**
+    - `test/rejuvenation/test_migration_type_recipes.py`
+    - `test/utils/test_ruff_utils.py`
+    - `test/project/test_python_project.py`
+- **Code file(s):** `src/rejuvenation/migration_type_recipes.py`, `src/rejuvenation/migration_report.py`,
+  `src/renaissance/utils/ruff_utils.py`, `src/renaissance/project/python_project.py`

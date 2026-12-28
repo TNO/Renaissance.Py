@@ -101,6 +101,7 @@ Under `TYPE_CHECKING`, it never ran:
 
 - `test/recipes/test_type_checking_to_lazy.py`
 - `test/recipes/test_python_refactoring.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -119,6 +120,8 @@ python src/rejuvenation/cli.py refactor TypeCheckingToLazy [FILE]
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
 
 After `run()`, `recipe.outcomes` tells for each import directly in a module-level block whether it was made lazy, and why not.
+
+The command of [Typing modernisation](typing-modernisation.md) runs the recipe on a project as its `lazy-imports` rule.
 
 ## Change considerations
 

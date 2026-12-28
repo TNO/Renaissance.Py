@@ -16,7 +16,7 @@ from renaissance.integrations.python.ast.rst_node import RST_NODE_COMPARER, Pyth
 lazy from renaissance.syntax_tree.node_comparer import NodeComparer
 
 NAMES_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="The names of global and nonlocal statements are not in the tree, see #326."
+    strict=True, raises=AssertionError, reason="The names of global, nonlocal and keyword class patterns are not in the tree, see #326."
 )
 
 type PythonNodeType = type[PythonRstNode | PythonCstNode]
@@ -101,10 +101,11 @@ class TestPythonNodeComparer:
         pytest.param("global a", "global b", id="other-global-name"),
         pytest.param("global a", "global a, b", id="extra-global-name"),
         pytest.param("nonlocal a", "nonlocal b", id="other-nonlocal-name"),
+        pytest.param("match p:\n    case P(x=0): pass", "match p:\n    case P(y=0): pass", id="other-keyword-in-class-pattern"),
     ],
 )
-def test_statements_declaring_other_names_are_unequal(node_type: PythonNodeType, comparer: NodeComparer, first: str, second: str) -> None:
-    """A global or nonlocal statement that declares other names is not equal."""
+def test_statements_with_other_names_are_unequal(node_type: PythonNodeType, comparer: NodeComparer, first: str, second: str) -> None:
+    """A global or nonlocal statement, or a class pattern with keywords, that has other names is not equal."""
     assert_that(_statement(node_type, first), not_(structurally_equal_to(_statement(node_type, second), comparer)))
 
 

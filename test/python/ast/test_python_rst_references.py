@@ -85,3 +85,21 @@ class TestPythonRstReferences:
         builtin = _node_at(root, 0)
 
         assert_that(builtin.references, equal_to([]))
+
+    # TODO(FrancescoPezzella): make an import the definition of the name it binds, as `import _T` is for `_T.x`.
+    #  https://github.com/TNO/Renaissance.Py/issues/527
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="ast has no Name node for the name that an import binds.")
+    @pytest.mark.parametrize(
+        "statement",
+        [
+            pytest.param("import _T", id="import"),
+            pytest.param("import typing as _T", id="import_as"),
+            pytest.param("from typing import _T", id="from_import"),
+        ],
+    )
+    def test_import_is_the_definition_of_its_name(self, statement: str) -> None:
+        """A use of an imported name references the import statement."""
+        root = PythonRstNode.load_from_text(f"{statement}\n_T\n", "refs.py")
+        use = _node_at(root, len(statement) + 1)
+
+        assert_that([definition.node for definition in use.references], contains_exactly(same_instance(root.children[0])))

@@ -267,6 +267,9 @@ class PythonRstNode:
                         if name != "None":
                             self.properties[name] = child
             except AttributeError as e:
+                # TODO(FrancescoPezzella): the names in `kwd_attrs` are strings, so `case P(x=0)` prints this error and loses
+                #  `x`. The names of `global a` and `nonlocal a` are lost too.
+                #  https://github.com/TNO/Renaissance.Py/issues/326
                 print(e)
                 continue
 

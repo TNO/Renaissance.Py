@@ -64,6 +64,7 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
 
 - Each orphaned declaration is removed, with the comment on its line.
   A comment above it stays, because it can be about the next statement too.
+- A declaration that only removed declarations of the same file use is removed too, such as `T` when `U = TypeVar("U", default=T)` goes.
 - The imports stay, also when nothing uses them any more.
     `ruff` rule F401 removes them.
 - The file is changed in place.
@@ -123,7 +124,7 @@ A string annotation in a function with its own `T`, as in `def f[T](x: "list[T]"
 
 The recipe has no project, so it cannot tell whether another file uses the declaration.
 
-**What to do:** give the recipe the project.
+**What to do:** give the recipe the project, as [Typing modernisation](typing-modernisation.md) does.
 
 ### Maybe used in another file { #feature-orphaned-type-parameters-maybe-used-in-other-file }
 
@@ -188,6 +189,7 @@ The file starts with a UTF-8 byte order mark.
 - `test/recipes/test_remove_orphaned_type_parameters.py`
 - `test/project/test_python_project.py`
 - `test/project/test_project_scanner.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -213,6 +215,7 @@ recipe.run()
 
 `recipe.outcomes` then tells for each orphaned declaration whether it was removed, and why not.
 `cli.py refactor` gives the recipe no project, so it removes nothing.
+The command of [Typing modernisation](typing-modernisation.md) does, and runs the recipe as its `orphans` rule.
 
 ## Change considerations
 

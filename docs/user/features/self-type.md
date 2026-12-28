@@ -110,6 +110,9 @@ A `.py` file whose project targets Python 3.12 or later.
 - `from __future__ import annotations` is added when `Self` is not bound before a converted method.
   Python 3.12 and 3.13 evaluate annotations when they define a function, so `Self` would raise `NameError`.
   It is not added when the `min_python` attribute of the recipe is 3.14 or later; the default is 3.12.
+- In a generic class such as `class Grid[T]`, a type checker checks more.
+  The bound in `TypeVar("GridT", bound="Grid")` names no type for `T`, so attributes of type `T` were not checked.
+  With `Self` they are, so existing type errors can become visible.
 - The file is changed in place.
 
 ### Known limitations
@@ -183,6 +186,7 @@ class C(A): ...
 - `test/recipes/test_self_type.py`
 - `test/recipes/test_import_edits.py`
 - `test/python/ast/test_python_cst_names.py`
+- `test/recipes/test_typing_recipe_properties.py`
 
 ## Implemented by code modules
 
@@ -199,6 +203,8 @@ python src/rejuvenation/cli.py refactor SelfType [FILE]
 ```
 
 Without `FILE`, every Python source under the working directory is processed, except in hidden directories, `venv` and `__pycache__`.
+
+The command of [Typing modernisation](typing-modernisation.md) runs the recipe on a project as its `self-type` rule.
 
 ## Change considerations
 
