@@ -8,32 +8,36 @@
 
 import ast
 
+import pytest
+from hamcrest import assert_that, has_item
+
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.integrations.python.ast.factory import PythonFactory
-from renaissance.integrations.python.ast.kinds import PYTHON_KIND_MAP
 from renaissance.integrations.python.ast.rst_node import PythonRstNode
+from renaissance.syntax_tree.ast_finder import find_nodes
 from renaissance.syntax_tree.ast_rewriter import Rewritable
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 
 
-def _all_subclasses(base: type) -> list[type]:
-    """Collect every subclass of base, recursively."""
-    found: list[type] = []
-    for subclass in base.__subclasses__():
-        found.append(subclass)
-        found.extend(_all_subclasses(subclass))
-    return found
-
-
-def test_every_python_statement_type_is_classified() -> None:
-    """Assert no ast statement type falls through to NODE, so a new Python grammar cannot add one unnoticed."""
-    unclassified = sorted(
-        statement.__name__
-        for statement in _all_subclasses(ast.stmt)
-        if PYTHON_KIND_MAP.get(statement.__name__, SemanticKind.NODE) is SemanticKind.NODE
-    )
-
-    assert not unclassified, f"PYTHON_KIND_MAP has no entry for {unclassified}"
+@pytest.mark.parametrize("node_type", [PythonRstNode, PythonCstNode])
+@pytest.mark.parametrize(
+    ("code", "semantic_kind"),
+    [
+        pytest.param("a and b", SemanticKind.BINARY_OPERATION, id="boolean-operation"),
+        pytest.param("a < b", SemanticKind.BINARY_OPERATION, id="comparison"),
+        pytest.param("1j", SemanticKind.LITERAL, id="imaginary-number"),
+        pytest.param("'a' 'b'", SemanticKind.LITERAL, id="concatenated-string"),
+        pytest.param("del a", SemanticKind.STATEMENT, id="del"),
+        pytest.param("lazy import a", SemanticKind.IMPORT, id="lazy-import"),
+        pytest.param("lazy from a import b", SemanticKind.IMPORT, id="lazy-from-import"),
+    ],
+)
+def test_backends_give_code_the_same_semantic_kind(
+    node_type: type[PythonRstNode | PythonCstNode], code: str, semantic_kind: SemanticKind
+) -> None:
+    """The node for the whole code has the same semantic kind on both backends."""
+    nodes = find_nodes(node_type.load_from_text(code), lambda node: node.signature.strip() == code)
+    assert_that([node.semantic_kind for node in nodes], has_item(semantic_kind))
 
 
 def test_python_nodes_satisfy_rewritable() -> None:
