@@ -30,6 +30,9 @@ class UnsafeReason(StrEnum):
     ARGUMENT_RUNS_CODE = "argument_runs_code"
     """An argument has an effect, as in `TypeVar("T", bound=register())`."""
 
+    ARGUMENT_NOT_SUPPORTED = "argument_not_supported"
+    """A type parameter cannot have an argument of the declaration, as in `ParamSpec("P", bound=int)`."""
+
     EXPORTED_WITH_ALL = "exported_with_all"
     """`__all__` exports the name, so another project can import it."""
 
@@ -54,6 +57,9 @@ class UnsafeReason(StrEnum):
     IMPORT_NEVER_LAZY = "import_never_lazy"
     """The block has a star import or a `__future__` import, which cannot be lazy."""
 
+    DEFAULT_NEEDS_NEWER_PYTHON = "default_needs_newer_python"
+    """The declaration has a `default`, and a type parameter can only have one from Python 3.13."""
+
     SELF_ALREADY_BOUND = "self_already_bound"
     """The file uses the name `Self` for something else than the one from `typing`."""
 
@@ -61,10 +67,13 @@ class UnsafeReason(StrEnum):
     """The name of the `TypeVar` is assigned more than once, so it is not certain what it means."""
 
     BELONGS_TO_OUTER_SCOPE = "belongs_to_outer_scope"
-    """The class or a function around it uses the `TypeVar` too, as in `class Box[T]` or `class Box(Generic[T])`."""
+    """The `TypeVar` is a type parameter of a function or class around the class, as in `def make[T]()`."""
 
     CLASS_IS_METACLASS = "class_is_metaclass"
     """The method is in a metaclass, where `Self` is not allowed."""
+
+    CLASS_IS_GENERIC = "class_is_generic"
+    """The class of the method is generic over the `TypeVar`, as in `class Box[T]` or `class Box(Generic[T])`."""
 
     HAS_CONSTRAINTS_OR_DEFAULT = "has_constraints_or_default"
     """The `TypeVar` has constraints, a default or another option, which `Self` cannot have."""
@@ -75,8 +84,14 @@ class UnsafeReason(StrEnum):
     USED_BY_OTHER_TYPE_PARAMETER = "used_by_other_type_parameter"
     """Another type parameter of the method uses the `TypeVar`, as in `[T, U: list[T]]`."""
 
+    USES_OTHER_TYPE_VARIABLE = "uses_other_type_variable"
+    """The function also needs a type variable that cannot be converted, such as `AnyStr`, and it cannot mix both kinds."""
+
+    NAME_HAS_OTHER_MEANING = "name_has_other_meaning"
+    """The bound, constraints or default have a name that means something else at the function."""
+
     USED_IN_BODY = "used_in_body"
-    """The body of the method uses the name of the `TypeVar`."""
+    """The body of the method or function uses the `TypeVar` itself, and not only as a type."""
 
     USED_AS_VALUE = "used_as_value"
     """An annotation uses the name as a value and not as a type, as in `Literal["T"]`."""

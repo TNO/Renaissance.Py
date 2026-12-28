@@ -108,6 +108,7 @@ Under `TYPE_CHECKING`, it never ran:
 - `src/renaissance/recipes/type_checking_to_lazy.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/recipes/python_refactoring.py`
+- `src/renaissance/integrations/python/ast/cst_names.py`
 
 ## API entry points
 

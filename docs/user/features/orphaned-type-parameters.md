@@ -14,7 +14,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
 
 Removes orphaned type parameters: module-level declarations of a `TypeVar`, `ParamSpec` or `TypeVarTuple` that nothing in the project uses.
 Such a declaration stays behind when a function gets [PEP 695](https://peps.python.org/pep-0695/) type parameters of its own,
-for example with `ruff` rule UP047.
+for example with [Convert type parameters](convert-type-parameters.md) or `ruff` rule UP047.
 `ruff` rule PYI018 finds only orphaned declarations with a private name, such as `_T`.
 The recipe finds the declarations with [pattern matching](pattern-matching.md).
 
@@ -194,6 +194,7 @@ The file starts with a UTF-8 byte order mark.
 - [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/remove_orphaned_type_parameters.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
+- `src/renaissance/recipes/type_variable_declarations.py`
 - `src/renaissance/project/python_project.py`
 - `src/renaissance/project/project_scanner.py`
 

@@ -6,6 +6,9 @@
 
 """The variables in a PythonCstNode, and the expression in a string."""
 
+import symtable
+lazy from collections.abc import Sequence
+
 import libcst
 from libcst import (
     Arg,
@@ -58,6 +61,13 @@ def names_used(node: PythonCstNode) -> set[str]:
     names = {variable.name for variable in variables(node)}
     expressions = (expression_in_string(part) for part in traverse(node))
     return names.union(*(names_used(expression) for expression in expressions if expression))
+
+
+def names_bound(statements: Sequence[PythonCstNode]) -> set[str]:
+    """Return the names that module-level statements bind: for `import a.b` that is `a`."""
+    source = "\n".join(statement.signature for statement in statements)
+    symbols = symtable.symtable(source, "<module>", "exec").get_symbols()
+    return {symbol.get_name() for symbol in symbols if symbol.is_assigned() or symbol.is_imported()}
 
 
 def _label_in(node: CSTNode) -> CSTNode | None:
