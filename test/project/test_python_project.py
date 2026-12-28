@@ -17,6 +17,7 @@ from renaissance.project.python_project import PythonProject
 
 DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
 IMPORT = "from pkg.types import T\n"
+MODULE_GETATTR = "def __getattr__(name):\n    return getattr(importlib.import_module(EXPORTS[name]), name)\n"
 
 
 def _uses_elsewhere(root: Path, files: dict[str, str], file: str) -> bool:
@@ -55,6 +56,7 @@ class TestUsesElsewhere:
             pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
             pytest.param(f"{DECLARATION}x = getattr(types, 'T')\n", id="getattr-next-to-its-own-declaration"),
             pytest.param("from pkg import types\nT = bytes(b'T')\nx = getattr(types, 'T')\n", id="getattr-next-to-bytes"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.types'}}\n{MODULE_GETATTR}", id="export-map"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:
@@ -87,6 +89,7 @@ class TestUsesElsewhere:
             pytest.param("from pkg.other_types import T\n", id="import-from-another-module"),
             pytest.param("from pkg.other_types import *\n", id="star-import-from-another-module"),
             pytest.param("from pkg.types import S\n\nT = 1\n", id="import-of-another-name"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.other_types'}}\n{MODULE_GETATTR}", id="export-map-of-another-module"),
         ],
     )
     def test_finds_no_use_in_an_unrelated_file(self, tmp_path: Path, source: str) -> None:
