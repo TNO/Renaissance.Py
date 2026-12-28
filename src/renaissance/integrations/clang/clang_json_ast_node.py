@@ -29,6 +29,7 @@ from renaissance.integrations.clang.predicates import (
     is_clang_kind,
 )
 from renaissance.syntax_tree import ASTNode, ASTReference
+from renaissance.syntax_tree.node_comparer import NodeComparer
 from renaissance.syntax_tree.pattern_kind import PatternKind
 from renaissance.syntax_tree.semantic_kind import SemanticKind
 from renaissance.utils.ast_utils import match_children, match_props
@@ -49,6 +50,11 @@ ID_TAGS = [
 STMT_PARENT_KINDS = {"CompoundStmt", "COMPOUND_STMT", "TranslationUnitDecl", "TRANSLATION_UNIT", "translation_unit"}
 IRRELEVANT_PROPS = {"macro_expansion", "start_point", "end_point", "source_code", "location", "type"}
 IRRELEVANT_NODE_KINDS = {"comment", "Comment", "MacroDefinition", "MACRO_DEFINITION", "FullComment"}
+CLANG_JSON_NODE_COMPARER = NodeComparer(
+    is_relevant_property=lambda name: name not in IRRELEVANT_PROPS,
+    # The constructor of ClangJsonASTNode already leaves out the IRRELEVANT_NODE_KINDS.
+    is_relevant_node=lambda _node: True,
+)
 VERBOSE = False
 COMPILER_ENV_VAR = "RENAISSANCE_CLANG"
 # The libclang bindings used by ClangASTNode are pinned by this distribution, so its version is the reference.
@@ -122,6 +128,8 @@ class ClangJsonTranslationUnit:
 
 class ClangJsonASTNode(ASTNode[dict[str, Any], ClangJsonTranslationUnit]):
     """AI: ASTNode implementation backed by clang's JSON AST dump format."""
+
+    comparer = CLANG_JSON_NODE_COMPARER
 
     parse_args = [
         "-fparse-all-comments",

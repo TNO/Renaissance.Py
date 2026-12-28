@@ -29,18 +29,18 @@ class NodeComparer:
         They are when they have the same parser kind and equal relevant properties, and their relevant children are
         equal in number and pairwise structurally equal.
         """
-        if first.parser_kind != second.parser_kind or self._relevant_properties(first) != self._relevant_properties(second):
+        if first.parser_kind != second.parser_kind or self.relevant_properties(first) != self.relevant_properties(second):
             return False
-        first_children = self._relevant_children(first)
-        second_children = self._relevant_children(second)
+        first_children = self.relevant_children(first)
+        second_children = self.relevant_children(second)
         if len(first_children) != len(second_children):
             return False
         return all(self.are_nodes_equal(mine, other) for mine, other in zip(first_children, second_children, strict=True))
 
-    def _relevant_properties(self, node: NodeProtocol) -> dict[str, object]:
+    def relevant_properties(self, node: NodeProtocol) -> dict[str, object]:
         """Return the relevant properties of node by name."""
         return {name: value for name, value in node.properties.items() if self._is_relevant_property(name)}
 
-    def _relevant_children(self, node: NodeProtocol) -> list[NodeProtocol]:
+    def relevant_children(self, node: NodeProtocol) -> list[NodeProtocol]:
         """Return the relevant children of node, in source order."""
         return [child for child in node.children if self._is_relevant_node(child)]
