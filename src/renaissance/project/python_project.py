@@ -36,8 +36,8 @@ class PythonProject:
 
         In doubt the answer is True: modules are compared by the last part of their name only, an attribute with that name
         counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A name for
-        getattr only counts in a file that has the name of the module as a word. A file that changed since the previous
-        question is read again.
+        getattr counts for any module, unless a dict maps it to another one. A file that changed since the previous question
+        is read again.
         """
         origin = file.resolve()
         files = (Path(source).resolve() for source in self._scanner.find_sources())
@@ -65,24 +65,26 @@ class PythonProject:
         from_imports = match_pattern(root.children, self._pattern_factory.create_statements("from $module import $$names"))
         values = [node.properties.get("value") for node in nodes if node.parser_kind == "SimpleString"]
         strings = [value for value in values if isinstance(value, str)]
+        exports = [export for node in nodes if (export := _export(node))]
         return _Uses(
             imports=[_from_import(match) for match in from_imports],
             attributes={_attribute_name(node) for node in nodes if node.parser_kind == "Attribute"},
-            getattr_names=self._getattr_names(root, strings),
+            getattr_names=self._getattr_names(root, strings, exports),
+            exports=exports,
             dotted_strings=[string for string in strings if "." in string],
-            text=file.read_text(errors="replace"),
         )
 
-    def _getattr_names(self, root: PythonCstNode, strings: Sequence[str]) -> set[str]:
+    def _getattr_names(self, root: PythonCstNode, strings: Sequence[str], exports: Sequence[tuple[str, str]]) -> set[str]:
         """Return the values of strings, all strings in root, that root can give to getattr; none if it does not call it.
 
-        The name in a declaration, such as `T = TypeVar("T")`, is not one of them.
+        The name in a declaration, such as `T = TypeVar("T")`, is not one of them, and neither is a name in exports.
         """
         if not match_pattern(root.children, [self._pattern_factory.create_expression("getattr($object, $$name)")]):
             return set()
         declaration = self._pattern_factory.create_statements("$name = $constructor($text, $$args, **$$kws)")
         declared = (match for match in match_pattern(root.children, declaration) if match["$name"] == _string_value(match["$text"]))
-        return set(Counter(strings) - Counter(match["$name"] for match in declared))
+        explained = Counter(match["$name"] for match in declared) + Counter(name for name, _ in exports)
+        return set(Counter(strings) - explained)
 
 
 class _Uses(NamedTuple):
@@ -91,35 +93,39 @@ class _Uses(NamedTuple):
     Attributes:
         imports: The last part of the module of each from-import, and the names it imports, with `*` for a star import.
         attributes: The names of the attributes it reads.
-        getattr_names: The names it can read with getattr.
+        getattr_names: The names it can read with getattr from any module.
+        exports: The names that a dict maps to a module, each with the last part of that module.
         dotted_strings: The strings with a dot, which can hold an attribute as in `"types.T"`.
-        text: The whole text of the file.
 
     """
 
     imports: Sequence[tuple[str, set[str]]]
     attributes: set[str]
     getattr_names: set[str]
+    exports: Sequence[tuple[str, str]]
     dotted_strings: Sequence[str]
-    text: str
 
     def can_include(self, origin: Path, name: str) -> bool:
         """Return whether one of the uses can be name from the file origin."""
-        is_package = origin.name == "__init__.py"
-        module_name = origin.parent.name if is_package else origin.stem
         # `from . import T` and `from .. import T` name no module: they import from a package.
-        modules = {"", module_name} if is_package else {module_name}
+        modules = {"", origin.parent.name} if origin.name == "__init__.py" else {origin.stem}
         return (
             any(module in modules and not names.isdisjoint({name, "*"}) for module, names in self.imports)
-            or name in self.attributes
-            or (name in self.getattr_names and _has_word(self.text, module_name))
+            or name in self.attributes | self.getattr_names
+            or any(exported == name and module in modules for exported, module in self.exports)
             or any(re.search(rf"\.{re.escape(name)}(?!\w)", string) for string in self.dotted_strings)
         )
 
 
-def _has_word(text: str, word: str) -> bool:
-    """Return whether text has word, not as a part of a longer word."""
-    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
+def _export(node: PythonCstNode) -> tuple[str, str] | None:
+    """Return the name and the last part of the module if node is an item of a dict such as `"T": "pkg.types"`, else None."""
+    if node.parser_kind != "DictElement":
+        return None
+    match [child.properties.get("value") for child in node.children if child.parser_kind == "SimpleString"]:
+        case [str(name), str(module)] if re.fullmatch(r"[\w.]+", module):
+            return name, module.rpartition(".")[2]
+        case _:
+            return None
 
 
 def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
