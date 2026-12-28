@@ -33,7 +33,7 @@ https://github.com/TNO/Renaissance.Py/blob/main/LICENSE
     - `test/c_cpp/test_c_match_finder.py`
 - **Code file(s):** `src/renaissance/syntax_tree/match_finder.py`, `src/renaissance/syntax_tree/node_comparer.py`,
   `src/renaissance/syntax_tree/pattern_kind.py`, `src/renaissance/integrations/python/ast/factory.py`,
-  `src/renaissance/integrations/python/ast/rst_node.py`
+  `src/renaissance/integrations/python/ast/rst_node.py`, `src/renaissance/integrations/python/ast/cst_node.py`
 
 ## 2. Rewrite semantics
 

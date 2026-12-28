@@ -39,6 +39,8 @@ whereas their units can.
 
 1. The combination rules are stated over the consecutive units that the changes act on.
 1. Text ranges are used to describe the consequences of those rules, never to define them.
+   The one exception is a descendant beside the text that a replacement affects, such as a comment above a statement in LibCST:
+   its place in the tree does not tell that it is outside that text, so its text range decides that it is not contained.
 1. For zero consecutive units, which contain no units at all, the location determines identity.
 
 ## Impossible combinations of changes

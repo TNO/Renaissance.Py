@@ -32,6 +32,7 @@ lazy from renaissance.syntax_tree.ast_node import ASTReference
 IMPLICIT = {"ImplicitNode"}
 RST_NODE_COMPARER = NodeComparer(
     # ast keeps no positions in the properties and has no comment nodes, so everything is relevant.
+    # ast adds the `!r` that Python applies to `f"{x=}"`, so that is equal to `f"{x=!r}"` here, but not on PythonCstNode.
     is_relevant_property=lambda _name: True,
     is_relevant_node=lambda _node: True,
 )

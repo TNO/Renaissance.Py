@@ -131,11 +131,10 @@ class PythonRefactoring[NodeT: PythonRstNode | PythonCstNode = PythonRstNode](AS
 
     @property
     def body(self) -> Sequence[NodeT]:
-        """Return the module's top-level statements; with the CST backend, a simple statement comes as its whole line."""
+        """Return the module's top-level statements."""
         root = cast("NodeT", cast("object", self.root))
         if isinstance(root, PythonCstNode):
-            wrappers = root.translation_unit.wrappers
-            return cast("Sequence[NodeT]", [wrappers[statement] for statement in root.translation_unit.atu.body])
+            return cast("Sequence[NodeT]", [child for child in root.children if child.is_statement])
         return cast("Sequence[NodeT]", root.body)
 
     def run(self) -> None:
