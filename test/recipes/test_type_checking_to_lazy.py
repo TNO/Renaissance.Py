@@ -85,6 +85,11 @@ CONVERTED = [
         "def f():\n    X = None\n\n\nlazy from a import X\n",
         id="name-bound-in-a-function",
     ),
+    pytest.param(
+        "import os\ndef f(): ...\nif TYPE_CHECKING:\n    from a import X\ny = 1\n",
+        "import os\nlazy from a import X\ndef f(): ...\ny = 1\n",
+        id="block-after-a-function",
+    ),
 ]
 
 BOUND_BEFORE = [
