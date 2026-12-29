@@ -221,6 +221,8 @@ and no argument may have an effect.
 It parses each of the others once, and again when its content changes.
 `_Uses` holds what it then keeps of a file: the matches of `from $module import $$names`, the attributes, and the strings with a dot.
 When the file calls `getattr`, the values of its strings count too, except in a declaration such as `T = TypeVar("T")`.
+A name that a dict maps to a module of the project, as in `{"T": "pkg.shapes"}`, only counts for that module.
+The module must be written with a dot, because a single word can also be a label.
 It does not resolve `$module` to a file, but compares its last part with the name of the file or package.
 This keeps too much when two modules have the same name, but it needs no import roots, so a `src/` directory makes no difference.
 A file that libcst cannot parse counts as a use.

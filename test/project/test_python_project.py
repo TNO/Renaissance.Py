@@ -17,6 +17,9 @@ from renaissance.project.python_project import PythonProject
 
 DECLARATION = 'from typing import TypeVar\n\nT = TypeVar("T")\n'
 IMPORT = "from pkg.types import T\n"
+MODULE_GETATTR = "def __getattr__(name):\n    return getattr(importlib.import_module(EXPORTS[name]), name)\n"
+DYNAMIC_GETATTR = "for info in pkgutil.iter_modules(pkg.__path__, 'pkg.'):\n    getattr(importlib.import_module(info.name), 'T')\n"
+GETATTR_OF_LABELS = "from pkg import types\nvalues = [getattr(types, name) for name in LABELS]\n"
 
 
 def _uses_elsewhere(root: Path, files: dict[str, str], file: str) -> bool:
@@ -55,6 +58,14 @@ class TestUsesElsewhere:
             pytest.param("from pkg import types\ndef f(x: 'list[types.T]'): ...\n", id="attribute-in-a-string"),
             pytest.param(f"{DECLARATION}x = getattr(types, 'T')\n", id="getattr-next-to-its-own-declaration"),
             pytest.param("from pkg import types\nT = bytes(b'T')\nx = getattr(types, 'T')\n", id="getattr-next-to-bytes"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.types'}}\n{MODULE_GETATTR}", id="export-map"),
+            pytest.param(f"EXPORTS = {{'T': 'types'}}\n{MODULE_GETATTR}", id="export-map-with-module-name-only"),
+            pytest.param(f"LABELS = {{'T': 'a type parameter'}}\n{GETATTR_OF_LABELS}", id="map-to-text"),
+            pytest.param(f"LABELS = {{'T': 'parameter'}}\n{GETATTR_OF_LABELS}", id="map-to-a-word"),
+            pytest.param(f"LABELS = {{'T': 'other'}}\n{GETATTR_OF_LABELS}", id="map-to-a-word-that-is-also-a-module"),
+            pytest.param(f"LABELS = {{'T': 'typing.TypeVar'}}\n{GETATTR_OF_LABELS}", id="map-to-a-dotted-name-that-is-no-module"),
+            pytest.param(DYNAMIC_GETATTR, id="getattr-of-a-module-without-its-name"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.other_types'}}\n{DYNAMIC_GETATTR}", id="getattr-next-to-export-map-of-another-module"),
         ],
     )
     def test_finds_a_use_in_another_file(self, tmp_path: Path, source: str) -> None:
@@ -70,6 +81,7 @@ class TestUsesElsewhere:
             pytest.param("pkg/__init__.py", "main.py", "from pkg import T\n", id="package"),
             pytest.param("pkg/__init__.py", "pkg/other.py", "from . import T\n", id="package-of-the-importing-file"),
             pytest.param("pkg/__init__.py", "pkg/sub/other.py", "from .. import T\n", id="parent-package-of-the-importing-file"),
+            pytest.param("pkg/__init__.py", "main.py", "import pkg\nx = getattr(pkg, 'T')\n", id="getattr-of-a-package"),
         ],
     )
     def test_finds_a_use_wherever_the_files_are(self, tmp_path: Path, file: str, other_file: str, source: str) -> None:
@@ -87,11 +99,15 @@ class TestUsesElsewhere:
             pytest.param("from pkg.other_types import T\n", id="import-from-another-module"),
             pytest.param("from pkg.other_types import *\n", id="star-import-from-another-module"),
             pytest.param("from pkg.types import S\n\nT = 1\n", id="import-of-another-name"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.other_types'}}\n{MODULE_GETATTR}", id="export-map-of-another-module"),
+            pytest.param(f"EXPORTS = {{'T': '.other_types'}}\n{MODULE_GETATTR}", id="export-map-of-another-relative-module"),
+            pytest.param(f"EXPORTS = {{'T': 'pkg.sub'}}\n{MODULE_GETATTR}", id="export-map-of-another-package"),
         ],
     )
     def test_finds_no_use_in_an_unrelated_file(self, tmp_path: Path, source: str) -> None:
         """A file that has the same name, but not from the given file, does not use it."""
-        assert_that(not _uses_elsewhere(tmp_path, {"pkg/types.py": DECLARATION, "pkg/unrelated.py": source}, "pkg/types.py"))
+        files = {"pkg/types.py": DECLARATION, "pkg/unrelated.py": source, "pkg/other_types.py": "", "pkg/sub/__init__.py": ""}
+        assert_that(not _uses_elsewhere(tmp_path, files, "pkg/types.py"))
 
     @pytest.mark.parametrize(
         "source",

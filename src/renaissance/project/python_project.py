@@ -35,8 +35,9 @@ class PythonProject:
         """Return whether a file of the project other than file can use name from file.
 
         In doubt the answer is True: modules are compared by the last part of their name only, an attribute with that name
-        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A file that
-        changed since the previous question is read again.
+        counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A name for
+        getattr counts for any module, unless a dict maps it to another module of the project. A file that changed since
+        the previous question is read again.
         """
         origin = file.resolve()
         files = (Path(source).resolve() for source in self._scanner.find_sources())
@@ -64,23 +65,37 @@ class PythonProject:
         from_imports = match_pattern(root.children, self._pattern_factory.create_statements("from $module import $$names"))
         values = [node.properties.get("value") for node in nodes if node.parser_kind == "SimpleString"]
         strings = [value for value in values if isinstance(value, str)]
+        exports = self._exports(nodes)
         return _Uses(
             imports=[_from_import(match) for match in from_imports],
             attributes={_attribute_name(node) for node in nodes if node.parser_kind == "Attribute"},
-            getattr_names=self._getattr_names(root, strings),
+            getattr_names=self._getattr_names(root, strings, exports),
+            exports=exports,
             dotted_strings=[string for string in strings if "." in string],
         )
 
-    def _getattr_names(self, root: PythonCstNode, strings: Sequence[str]) -> set[str]:
+    def _exports(self, nodes: Sequence[PythonCstNode]) -> list[tuple[str, str]]:
+        """Return the name and the last part of the module for each dict item in nodes such as `"T": "pkg.types"`.
+
+        The module must have a dot and be in the project, because another string can be a label, as in `"T": "parameter"`.
+        """
+        items = [item for node in nodes if (item := _string_item(node)) and "." in item[1]]
+        if not items:
+            return []
+        modules = {name for source in self._scanner.find_sources() for name in _module_names(Path(source))}
+        return [(name, module.rpartition(".")[2]) for name, module in items if module.lstrip(".") in modules]
+
+    def _getattr_names(self, root: PythonCstNode, strings: Sequence[str], exports: Sequence[tuple[str, str]]) -> set[str]:
         """Return the values of strings, all strings in root, that root can give to getattr; none if it does not call it.
 
-        The name in a declaration, such as `T = TypeVar("T")`, is not one of them.
+        The name in a declaration, such as `T = TypeVar("T")`, is not one of them, and neither is a name in exports.
         """
         if not match_pattern(root.children, [self._pattern_factory.create_expression("getattr($object, $$name)")]):
             return set()
         declaration = self._pattern_factory.create_statements("$name = $constructor($text, $$args, **$$kws)")
         declared = (match for match in match_pattern(root.children, declaration) if match["$name"] == _string_value(match["$text"]))
-        return set(Counter(strings) - Counter(match["$name"] for match in declared))
+        explained = Counter(match["$name"] for match in declared) + Counter(name for name, _ in exports)
+        return set(Counter(strings) - explained)
 
 
 class _Uses(NamedTuple):
@@ -89,7 +104,8 @@ class _Uses(NamedTuple):
     Attributes:
         imports: The last part of the module of each from-import, and the names it imports, with `*` for a star import.
         attributes: The names of the attributes it reads.
-        getattr_names: The names it can read with getattr.
+        getattr_names: The names it can read with getattr from any module.
+        exports: The names that a dict maps to a module, each with the last part of that module.
         dotted_strings: The strings with a dot, which can hold an attribute as in `"types.T"`.
 
     """
@@ -97,6 +113,7 @@ class _Uses(NamedTuple):
     imports: Sequence[tuple[str, set[str]]]
     attributes: set[str]
     getattr_names: set[str]
+    exports: Sequence[tuple[str, str]]
     dotted_strings: Sequence[str]
 
     def can_include(self, origin: Path, name: str) -> bool:
@@ -106,8 +123,26 @@ class _Uses(NamedTuple):
         return (
             any(module in modules and not names.isdisjoint({name, "*"}) for module, names in self.imports)
             or name in self.attributes | self.getattr_names
+            or any(exported == name and module in modules for exported, module in self.exports)
             or any(re.search(rf"\.{re.escape(name)}(?!\w)", string) for string in self.dotted_strings)
         )
+
+
+def _string_item(node: PythonCstNode) -> tuple[str, str] | None:
+    """Return the key and the value of node if it is an item of a dict and both are strings, else None."""
+    if node.parser_kind != "DictElement":
+        return None
+    match [child.properties.get("value") for child in node.children if child.parser_kind == "SimpleString"]:
+        case [str(key), str(value)]:
+            return key, value
+        case _:
+            return None
+
+
+def _module_names(file: Path) -> set[str]:
+    """Return the names that can mean the module in file, such as `types`, `pkg.types` and `src.pkg.types`."""
+    parts = file.parent.parts if file.stem == "__init__" else file.with_suffix("").parts
+    return {".".join(parts[start:]) for start in range(len(parts))}
 
 
 def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
