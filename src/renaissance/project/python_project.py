@@ -36,8 +36,8 @@ class PythonProject:
 
         In doubt the answer is True: modules are compared by the last part of their name only, an attribute with that name
         counts on any object, also in a string, and so does the name in the text of a file that cannot be parsed. A name for
-        getattr counts for any module, unless a dict maps it to another one. A file that changed since the previous question
-        is read again.
+        getattr counts for any module, unless a dict maps it to another module of the project. A file that changed since
+        the previous question is read again.
         """
         origin = file.resolve()
         files = (Path(source).resolve() for source in self._scanner.find_sources())
@@ -65,7 +65,7 @@ class PythonProject:
         from_imports = match_pattern(root.children, self._pattern_factory.create_statements("from $module import $$names"))
         values = [node.properties.get("value") for node in nodes if node.parser_kind == "SimpleString"]
         strings = [value for value in values if isinstance(value, str)]
-        exports = [export for node in nodes if (export := _export(node))]
+        exports = self._exports(nodes)
         return _Uses(
             imports=[_from_import(match) for match in from_imports],
             attributes={_attribute_name(node) for node in nodes if node.parser_kind == "Attribute"},
@@ -73,6 +73,17 @@ class PythonProject:
             exports=exports,
             dotted_strings=[string for string in strings if "." in string],
         )
+
+    def _exports(self, nodes: Sequence[PythonCstNode]) -> list[tuple[str, str]]:
+        """Return the name and the last part of the module for each dict item in nodes such as `"T": "pkg.types"`.
+
+        The module must have a dot and be in the project, because another string can be a label, as in `"T": "parameter"`.
+        """
+        items = [item for node in nodes if (item := _string_item(node)) and "." in item[1]]
+        if not items:
+            return []
+        modules = {name for source in self._scanner.find_sources() for name in _module_names(Path(source))}
+        return [(name, module.rpartition(".")[2]) for name, module in items if module.lstrip(".") in modules]
 
     def _getattr_names(self, root: PythonCstNode, strings: Sequence[str], exports: Sequence[tuple[str, str]]) -> set[str]:
         """Return the values of strings, all strings in root, that root can give to getattr; none if it does not call it.
@@ -117,15 +128,21 @@ class _Uses(NamedTuple):
         )
 
 
-def _export(node: PythonCstNode) -> tuple[str, str] | None:
-    """Return the name and the last part of the module if node is an item of a dict such as `"T": "pkg.types"`, else None."""
+def _string_item(node: PythonCstNode) -> tuple[str, str] | None:
+    """Return the key and the value of node if it is an item of a dict and both are strings, else None."""
     if node.parser_kind != "DictElement":
         return None
     match [child.properties.get("value") for child in node.children if child.parser_kind == "SimpleString"]:
-        case [str(name), str(module)] if re.fullmatch(r"[\w.]+", module):
-            return name, module.rpartition(".")[2]
+        case [str(key), str(value)]:
+            return key, value
         case _:
             return None
+
+
+def _module_names(file: Path) -> set[str]:
+    """Return the names that can mean the module in file, such as `types`, `pkg.types` and `src.pkg.types`."""
+    parts = file.parent.parts if file.stem == "__init__" else file.with_suffix("").parts
+    return {".".join(parts[start:]) for start in range(len(parts))}
 
 
 def _from_import(match: PatternMatch) -> tuple[str, set[str]]:
