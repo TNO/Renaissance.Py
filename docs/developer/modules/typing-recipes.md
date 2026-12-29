@@ -53,7 +53,7 @@ The feature pages describe what they change and refuse; this page says where it 
   `body` holds the top-level statements of the module.
   `outcomes` holds what the last `run()` decided about each subject, and `record` adds one.
   `has_byte_order_mark` tells whether the file starts with a UTF-8 byte order mark, which makes an edit unsafe on the CST backend.
-  `captured` returns the nodes that placeholders capture in a match, and `comment_after` the comment on the last line of a statement.
+  `captured` returns the nodes that placeholders capture in a match, and `comment_after` the comment on the last line of a simple statement.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
   `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
