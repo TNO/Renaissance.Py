@@ -10,7 +10,7 @@ import itertools
 from functools import partial
 lazy from collections.abc import Sequence
 
-from renaissance.recipes.python_refactoring import PythonRefactoring, captured
+from renaissance.recipes.python_refactoring import PythonRefactoring, captured, comment_after
 from renaissance.syntax_tree.match_finder import match_pattern
 lazy from renaissance.integrations.python.ast.cst_node import PythonCstNode
 
@@ -76,7 +76,9 @@ def add_imports_at_top(recipe: PythonRefactoring[PythonCstNode], imports: str) -
     """Queue imports below the last import at the top of the module, or before the first statement if there is none."""
     present = [statement for statement in top_of_module(recipe) if _is_import(recipe, statement)]
     if present:
-        recipe.insert_after(f"\n{imports}", [present[-1]], include_whitespace=False, include_comments=True)
+        # `include_comments` would also skip the other code in `import os; x = 1  # one`.
+        last = [present[-1], *comment_after(present[-1])]
+        recipe.insert_after(f"\n{imports}", last, include_whitespace=False, include_comments=False)
     else:
         recipe.insert_before(f"{imports}\n", [_first_statement(recipe.body)], include_whitespace=False, include_comments=False)
 

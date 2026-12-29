@@ -160,6 +160,6 @@ def captured(match: PatternMatch, *placeholders: str) -> list[PythonCstNode]:
 
 
 def comment_after(statement: PythonCstNode) -> list[PythonCstNode]:
-    """Return the comment on the line where statement ends, in a list that is empty if there is none."""
+    """Return the comment on the line where a simple statement ends, in a list that is empty if there is none."""
     line_ends = (child for child in statement.children if child.parser_kind == "TrailingWhitespace")
     return [node for line_end in line_ends for node in line_end.children if node.parser_kind == "Comment"]
