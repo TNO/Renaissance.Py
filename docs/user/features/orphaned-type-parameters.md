@@ -135,7 +135,7 @@ For `T` in `shapes.py`, each of these counts:
 - an import of `T` or `*` from any module whose last part is `shapes`, such as `from pkg.shapes import T`;
 - an attribute `T` of any object, such as `shapes.T`, also in a string such as `"shapes.T"`;
 - the string `"T"` in a file that calls `getattr`, unless it is part of a declaration such as `T = TypeVar("T")`,
-  or a dict maps it to another module, as in `{"T": "pkg.circles"}`;
+  or a dict maps it to another module of the project, written with a dot, as in `{"T": "pkg.circles"}`;
 - the word `T` or an `import *` in a file that cannot be parsed.
 
 **What to do:** remove unused imports first with `ruff` rule F401, since an import counts even when nothing uses it.
