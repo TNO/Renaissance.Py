@@ -57,7 +57,7 @@ CONVERTED = [
     ),
     pytest.param(
         "if TYPE_CHECKING:\n    import os\nx = 1\nif typing.TYPE_CHECKING:\n    import sys\n",
-        "lazy import os\nx = 1\nlazy import sys\n",
+        "lazy import sys\nlazy import os\nx = 1\n",
         id="two-blocks",
     ),
     pytest.param(
@@ -81,14 +81,39 @@ CONVERTED = [
         id="name-bound-after-the-block",
     ),
     pytest.param(
-        "def f():\n    X = None\n\n\nif TYPE_CHECKING:\n    from a import X\n",
-        "def f():\n    X = None\n\n\nlazy from a import X\n",
+        "def f():\n    X = None\nif TYPE_CHECKING:\n    from a import X\n",
+        "lazy from a import X\ndef f():\n    X = None\n",
         id="name-bound-in-a-function",
     ),
     pytest.param(
         "import os\ndef f(): ...\nif TYPE_CHECKING:\n    from a import X\ny = 1\n",
         "import os\nlazy from a import X\ndef f(): ...\ny = 1\n",
         id="block-after-a-function",
+    ),
+    pytest.param(
+        "import os  # paths\nx = 1\nif TYPE_CHECKING:\n    from a import X  # noqa: F401\n    # between\n    import b  # last\ny = 1\n",
+        "import os  # paths\nlazy from a import X  # noqa: F401\n# between\nlazy import b  # last\nx = 1\ny = 1\n",
+        id="comments-after-code",
+    ),
+    pytest.param(
+        "import os\nx = 1\nif TYPE_CHECKING:\n    import a\ny = 1\nif TYPE_CHECKING:\n    import b\nz = 1\n",
+        "import os\nlazy import a\nlazy import b\nx = 1\ny = 1\nz = 1\n",
+        id="two-blocks-after-code",
+    ),
+    pytest.param(
+        "import os\nx = 1\nimport re\nif TYPE_CHECKING:\n    import a\n",
+        "import os\nlazy import a\nx = 1\nimport re\n",
+        id="import-after-code",
+    ),
+    pytest.param(
+        '"""Shapes."""\n@cache\ndef f(): ...\nif False:\n    import a\ny = 1\n',
+        '"""Shapes."""\nlazy import a\n@cache\ndef f(): ...\ny = 1\n',
+        id="docstring-and-decorator-without-imports",
+    ),
+    pytest.param(
+        '"""Shapes."""\n__all__ = ["f"]\nimport os\ntry:\n    import a\nexcept OSError:\n    pass\nif TYPE_CHECKING:\n    import b\n',
+        '"""Shapes."""\n__all__ = ["f"]\nimport os\ntry:\n    import a\nexcept OSError:\n    pass\nlazy import b\n',
+        id="block-at-the-top",
     ),
 ]
 
@@ -142,7 +167,7 @@ class TestTypeCheckingToLazy:
 
     @pytest.mark.parametrize(("source", "expected"), CONVERTED)
     def test_converts_the_block_to_lazy_imports(self, mocker: MockerFixture, source: str, expected: str) -> None:
-        """Each import of a module-level TYPE_CHECKING block becomes a lazy import, and the if is removed."""
+        """Each import of a module-level TYPE_CHECKING block becomes a lazy import at the top of the module, and the if is removed."""
         assert_that(run_recipe(mocker, source), equal_to(expected))
 
     @pytest.mark.parametrize(
@@ -194,6 +219,8 @@ class TestTypeCheckingToLazy:
     @pytest.mark.parametrize(
         "source",
         [
+            pytest.param("", id="empty"),
+            pytest.param('"""Shapes."""\n', id="only-a-docstring"),
             pytest.param("import os\n", id="no-block"),
             pytest.param("if TYPE_CHECKING:\n    X = int\n", id="block-without-imports"),
             pytest.param("if TYPE_CHECKING:\n    if condition:\n        import os\n", id="import-nested-in-the-block"),
