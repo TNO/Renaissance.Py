@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.python_refactoring import PythonRefactoring, comment_after
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.recipes.type_variable_declarations import reason_to_keep_declaration
 from renaissance.syntax_tree.match_finder import match_pattern
@@ -64,7 +64,7 @@ class RemoveOrphanedTypeParameters(PythonRefactoring[PythonCstNode]):
         reason = reason_to_keep_declaration(self, declaration, constructor) or self._reason_to_keep_name(declaration, name.name)
         self.record(name.name, reason, kind=constructor.name)
         if reason is None:
-            self.remove([declaration, *_comment_after(declaration)], include_comments=False)
+            self.remove([declaration, *comment_after(declaration)], include_comments=False)
 
     def _reason_to_keep_name(self, declaration: PythonCstNode, name: str) -> UnsafeReason | None:
         """Return why name, which declaration declares, has to stay, or None if it can go."""
@@ -87,12 +87,6 @@ def _has_in_string(statement: PythonCstNode, name: str) -> bool:
     # A docstring is the only child of an expression statement.
     parts = (child for node in traverse(statement) if node.parser_kind != "Expr" for child in node.children)
     return any(part.parser_kind == "SimpleString" and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", part.signature) for part in parts)
-
-
-def _comment_after(declaration: PythonCstNode) -> list[PythonCstNode]:
-    """Return the comment on the line where declaration ends, in a list that is empty if there is none."""
-    line_ends = (child for child in declaration.children if child.parser_kind == "TrailingWhitespace")
-    return [node for line_end in line_ends for node in line_end.children if node.parser_kind == "Comment"]
 
 
 def _shares_its_line(declaration: PythonCstNode) -> bool:

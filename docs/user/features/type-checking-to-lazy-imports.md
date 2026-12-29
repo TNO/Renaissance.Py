@@ -46,6 +46,9 @@ Before 3.15, `lazy` is a syntax error.
 - A block `if TYPE_CHECKING:`, `if typing.TYPE_CHECKING:` or `if False:` (the older form) is replaced by its imports,
   each with `lazy` in front and dedented to module level.
   An import that is already lazy keeps a single `lazy`.
+- If other code stands above the block, such as a function, the imports move to the top of the module.
+  They come below the last import there, or below the docstring if there is none.
+  Otherwise `ruff` would report them as E402.
 - The file is changed in place.
 - `from typing import TYPE_CHECKING` stays.
     `ruff check --select F401 --fix` removes it once nothing uses it.
@@ -54,13 +57,14 @@ Before 3.15, `lazy` is a syntax error.
 
 - The comment on the `if` line and the comments between the `if` and its first import are lost.
   A comment above the `if`, a comment after an import and a comment between two imports are kept.
+- A comment above the `if` stays in its place when the imports move.
 - A comment after the last import, and the lines inside the parentheses of an import that spans several lines, keep their indentation.
   The code stays valid, and `ruff format` dedents them.
 - Any name `TYPE_CHECKING` is matched, also a variable of the project with that name.
 - `if t.TYPE_CHECKING:` after `import typing as t` is not converted.
 - A name bound by an earlier `from module import *` is not seen, so a lazy import can replace it.
-- The imports take the place of the block.
-  After other code, such as a function, `ruff` reports them as E402.
+- Code between the top of the module and the old place of the block can now find the names.
+  If it evaluates annotations, as a Pydantic model does, it can load the module at once.
 - The recipe does not check whether a module exists, see [When to keep the block](#feature-type-checking-to-lazy-imports-keep-block).
 
 ## Constraints
@@ -126,6 +130,7 @@ The recipe converts these blocks too.
 
 - [Typing recipes](../../developer/modules/typing-recipes.md)
 - `src/renaissance/recipes/type_checking_to_lazy.py`
+- `src/renaissance/recipes/import_edits.py`
 - `src/renaissance/recipes/type_parameter_rules.py`
 - `src/renaissance/recipes/python_refactoring.py`
 - `src/renaissance/integrations/python/ast/cst_names.py`

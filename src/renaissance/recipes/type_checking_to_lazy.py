@@ -12,27 +12,21 @@ lazy from pathlib import Path
 
 from renaissance.integrations.python.ast.cst_names import names_bound
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.python_refactoring import PythonRefactoring
+from renaissance.recipes.import_edits import IMPORT, TYPE_CHECKING_BLOCKS, add_imports_at_top, top_of_module
+from renaissance.recipes.python_refactoring import PythonRefactoring, captured, comment_after
 from renaissance.recipes.type_parameter_rules import UnsafeReason
+from renaissance.syntax_tree.ast_rewriter import ASTRewriter
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 
 PEP_810_MINIMUM = (3, 15)
-
-# `if False:` is the older form of `if TYPE_CHECKING:`, with the same meaning at runtime.
-TYPE_CHECKING_BLOCKS = (
-    "if TYPE_CHECKING:\n    $$includes",
-    "if typing.TYPE_CHECKING:\n    $$includes",
-    "if False:\n    $$includes",
-)
-
-# Matches every import statement, also one with `from` or `lazy`.
-IMPORT = "import $$names"
 # The imports that PEP 810 does not allow to be lazy.
 NEVER_LAZY_IMPORTS = ("from $module import *", "from __future__ import $$names")
 
 
 class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
     """Replace each module-level `if TYPE_CHECKING:` or `if False:` block that only holds imports by them, made lazy.
+
+    The imports take the place of the block, or move to the top of the module if E402 of ruff would report them there.
 
     A block stays unchanged when it has an `else` or `elif`, holds a statement that is not an import, a star import
     or a `__future__` import, imports a name that a builtin or an earlier statement already binds, or is not at module
@@ -51,13 +45,26 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
         self.outcomes = []
         # `$$others` is empty for a block without `else`, and also holds an `elif`.
         blocks = [self.pattern_factory.create_statements(f"{text}\nelse:\n    $$others") for text in TYPE_CHECKING_BLOCKS]
+        end_of_top = len(top_of_module(self))
+        at_top: list[PatternMatch] = []
+        below: list[tuple[PythonCstNode, PatternMatch]] = []
         for position, statement in enumerate(self.body):
             for match in (match for block in blocks for match in match_pattern([statement], block, recursive=False)):
-                self._convert(match, position)
+                if not self._can_convert(match, position):
+                    continue
+                if position < end_of_top:
+                    at_top.append(match)
+                else:
+                    below.append((statement, match))
+        # Edits at the same place are applied in the order of the calls, so the imports that move come first.
+        if below:
+            add_imports_at_top(self, "\n".join([self._take_out(statement, block) for statement, block in below]))
+        for block in at_top:
+            self.replace("$$includes", block, include_comments=False, transforms={"$$includes": _make_lazy})
         self.commit()
 
-    def _convert(self, block: PatternMatch, position: int) -> None:
-        """Replace block, the statement of the module at position, by its imports made lazy, if that is safe.
+    def _can_convert(self, block: PatternMatch, position: int) -> bool:
+        """Return whether block, the statement of the module at position, can be replaced by its imports made lazy.
 
         Either way, add an Outcome for each import statement directly in it.
         """
@@ -66,8 +73,18 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
         for statement in statements:
             if self._matches(statement, IMPORT):
                 self.record(_without_lazy(statement), reason)
-        if reason is None:
-            self.replace("$$includes", block, include_comments=False, transforms={"$$includes": _make_lazy})
+        return reason is None
+
+    def _take_out(self, statement: PythonCstNode, block: PatternMatch) -> str:
+        """Queue the removal of statement, which block matches, and return its imports made lazy.
+
+        The comment on the last line of statement goes along with the imports.
+        """
+        comment = comment_after(captured(block, "$$includes")[-1])
+        self.remove([statement, *comment], include_comments=False)
+        rewriter = ASTRewriter(statement)
+        rewriter.replace("$$includes", block, include_comments=False, transforms={"$$includes": _make_lazy})
+        return "  ".join([rewriter.apply_to_string(), *(node.signature for node in comment)])
 
     def _reason_to_keep(self, statements: Sequence[PythonCstNode], others: Sequence[PythonCstNode], position: int) -> UnsafeReason | None:
         """Return why the block at position in the module has to stay, or None if it can be replaced.
