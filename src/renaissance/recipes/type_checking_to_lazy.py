@@ -13,7 +13,7 @@ lazy from pathlib import Path
 from renaissance.integrations.python.ast.cst_names import names_bound
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
 from renaissance.recipes.import_edits import IMPORT, TYPE_CHECKING_BLOCKS, add_imports_at_top, top_of_module
-from renaissance.recipes.python_refactoring import PythonRefactoring, comment_after
+from renaissance.recipes.python_refactoring import PythonRefactoring, captured, comment_after
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.syntax_tree.ast_rewriter import ASTRewriter
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
@@ -47,14 +47,18 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
         blocks = [self.pattern_factory.create_statements(f"{text}\nelse:\n    $$others") for text in TYPE_CHECKING_BLOCKS]
         end_of_top = len(top_of_module(self))
         at_top: list[PatternMatch] = []
-        below: list[PatternMatch] = []
+        below: list[tuple[PythonCstNode, PatternMatch]] = []
         for position, statement in enumerate(self.body):
             for match in (match for block in blocks for match in match_pattern([statement], block, recursive=False)):
-                if self._can_convert(match, position):
-                    (at_top if position < end_of_top else below).append(match)
+                if not self._can_convert(match, position):
+                    continue
+                if position < end_of_top:
+                    at_top.append(match)
+                else:
+                    below.append((statement, match))
         # Edits at the same place are applied in the order of the calls, so the imports that move come first.
         if below:
-            add_imports_at_top(self, "\n".join([self._take_out(block) for block in below]))
+            add_imports_at_top(self, "\n".join([self._take_out(statement, block) for statement, block in below]))
         for block in at_top:
             self.replace("$$includes", block, include_comments=False, transforms={"$$includes": _make_lazy})
         self.commit()
@@ -71,11 +75,14 @@ class TypeCheckingToLazy(PythonRefactoring[PythonCstNode]):
                 self.record(_without_lazy(statement), reason)
         return reason is None
 
-    def _take_out(self, block: PatternMatch) -> str:
-        """Queue the removal of block and the comment on its last line, and return its imports made lazy, with that comment."""
-        comment = comment_after(block.expansions["$$includes"][-1])
-        self.remove([*block.nodes, *comment], include_comments=False)
-        rewriter = ASTRewriter(block.nodes[0])
+    def _take_out(self, statement: PythonCstNode, block: PatternMatch) -> str:
+        """Queue the removal of statement, which block matches, and return its imports made lazy.
+
+        The comment on the last line of statement goes along with the imports.
+        """
+        comment = comment_after(captured(block, "$$includes")[-1])
+        self.remove([statement, *comment], include_comments=False)
+        rewriter = ASTRewriter(statement)
         rewriter.replace("$$includes", block, include_comments=False, transforms={"$$includes": _make_lazy})
         return "  ".join([rewriter.apply_to_string(), *(node.signature for node in comment)])
 
