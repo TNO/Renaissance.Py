@@ -106,9 +106,14 @@ CONVERTED = [
         id="import-after-code",
     ),
     pytest.param(
+        "import os; x = 1\nif TYPE_CHECKING:\n    import a\n",
+        "import os\nlazy import a; x = 1\n",
+        id="code-on-the-line-of-the-last-import",
+    ),
+    pytest.param(
         "import os; x = 1  # one\nif TYPE_CHECKING:\n    import a\n",
         "import os\nlazy import a; x = 1  # one\n",
-        id="code-on-the-line-of-the-last-import",
+        id="code-and-comment-on-the-line-of-the-last-import",
     ),
     pytest.param(
         '"""Shapes."""\n@cache\ndef f(): ...\nif False:\n    import a\ny = 1\n',
