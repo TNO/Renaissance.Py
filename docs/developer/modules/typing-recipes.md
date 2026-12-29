@@ -48,11 +48,12 @@ The feature pages describe what they change and refuse; this page says where it 
 - `src/renaissance/recipes/import_edits.py`: `add_future_annotations` and `add_type_checking_import`,
   which add an import to the module of any recipe on the CST backend, and `imports_name`,
   which tells whether a statement imports a name from a module.
+  `top_of_module` returns the statements that E402 of `ruff` allows above an import, and `add_imports_at_top` adds imports there.
 - `src/renaissance/recipes/python_refactoring.py`: the base class.
   `body` holds the top-level statements of the module.
   `outcomes` holds what the last `run()` decided about each subject, and `record` adds one.
   `has_byte_order_mark` tells whether the file starts with a UTF-8 byte order mark, which makes an edit unsafe on the CST backend.
-  `captured` returns the nodes that placeholders capture in a match.
+  `captured` returns the nodes that placeholders capture in a match, and `comment_after` the comment on the last line of a statement.
 - `src/renaissance/recipes/outcome.py`: `Outcome`, one decision of a recipe: its subject, whether it changed, and why not.
 - `src/renaissance/integrations/python/ast/cst_names.py`: `variables`, the names in a `PythonCstNode` that stand for a variable,
   `expression_in_string`, the expression that a string such as an annotation holds, `names_used`, the names in both, and `names_bound`,
@@ -167,6 +168,8 @@ A block also stays when it imports a name that is already bound.
 `names_bound` reads the names that statements bind from their `symtable`.
 `replace` puts the captured statements in place of the `if`, with `include_comments=False` so the comment above it stays,
 and with `_make_lazy` as the transform of `$$includes`.
+For a block below `top_of_module`, `_take_out` removes the block instead and returns its lazy imports with their comments.
+`add_imports_at_top` then adds those of all such blocks in one edit.
 
 ### Self type
 
