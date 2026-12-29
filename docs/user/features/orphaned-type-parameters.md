@@ -86,6 +86,9 @@ def lookup(items: dict[KeyT, int], key: KeyT) -> int:
 - Another file can build the name at run time, as in `getattr(shapes, prefix + "T")`.
     That is not seen as a use.
 
+- A dict can map the name to one module of the project, while `getattr` reads it from another.
+    With `{"T": "pkg.circles"}`, `getattr(shapes, name)` for each name in the dict is not seen as a use of `T` in `shapes.py`.
+
 - Another project can import the name.
     Only a declaration that is in `__all__` is kept for that.
 
