@@ -12,9 +12,8 @@ lazy from pathlib import Path
 
 from renaissance.integrations.python.ast.cst_names import expression_in_string, names_used, variables
 from renaissance.integrations.python.ast.cst_node import PythonCstNode
-from renaissance.recipes.import_edits import IMPORT, add_future_annotations, add_type_checking_import, imports_name
+from renaissance.recipes.import_edits import IMPORT, TYPE_CHECKING_BLOCKS, add_future_annotations, add_type_checking_import, imports_name
 from renaissance.recipes.python_refactoring import PythonRefactoring, captured
-from renaissance.recipes.type_checking_to_lazy import TYPE_CHECKING_BLOCKS
 from renaissance.recipes.type_parameter_rules import UnsafeReason
 from renaissance.syntax_tree.match_finder import PatternMatch, match_pattern
 from renaissance.utils.ast_utils import traverse
